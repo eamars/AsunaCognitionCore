@@ -387,6 +387,12 @@ The owner, 2026-11-28, after §9.4:
   card session to review the new ADR just before the final implementation."
 - On the review's findings (§9.7): rerun the readings the leaner arm left open, and measure a demo heartbeat, before
   the build; the relevance gate's input stays out of D1 (both his choices on big sis's recommendation).
+- After the rerun: "My concern is you didn't stay on track, and didn't put your focus to the right objective." A
+  progress review card then found the design on track and the effort off it: the measurements had been made into gates
+  he never set (`.runtime/private/adr137/progress-review/review.md`). He approved the plan it agreed with big sis
+  (build; no more model runs before the install; no closure on natural traffic), and he told big sis to stop
+  responding to her ("you are getting WAY distracted by talk to her and wait for her responses"). Her part at the
+  landing: one message with the commit and the changed lines, "no wait, and do not go back and forth".
 
 ## 9. Verification before the build
 
@@ -593,8 +599,7 @@ tests it with the arm brought to the map.
 **Not measured: a home heartbeat** (the demo persona has it off; the owner chose to go on to the review without it,
 2026-11-28). The converter's unit tests at the build cover only that its keys convert, not what she does: a heartbeat
 is the turn with no outside input, where the notice is all she has, so it is where a smaller notice could matter most
-(her reading). After the review the owner chose to measure it before the build (§9.7), and it is checked on her live
-turns after the install too (§10).
+(her reading). After the review the owner chose to measure it before the build, on a demo (§9.7, R4).
 
 ### 9.7 The review before the build (2026-11-28)
 
@@ -654,19 +659,20 @@ criteria are fixed before the first run in `.runtime/private/adr137/poc/step3-cr
 - a demo home heartbeat, captured with the demo persona's heartbeat on, today's form against the intake's (10 + 10),
   for whether she acts.
 
-Each reading's verdict is written in the criteria before the runs. If the intake fails one, the build waits while
-that reading's cause is found.
+Each reading's rule was written in the criteria before the runs, and the readings are recorded against it as
+readings. Those files also held the build on a failed reading. That hold was big sis's, not the owner's, and his word
+below supersedes it; the files stay as written, since they are hash-pinned evidence.
 
 **The rerun's readings** (2026-11-28 20:40–21:16; 116 requests to her route, her running total 1,877; criteria
 `step3-criteria-2.md` sha256 `ed1926a7…` and, for the follow-ups, `step3-criteria-3.md` `9f8baca2…`, both unchanged
 by her own check of size, time and hash; request files in `step3-rerun-manifest{,-2,-3}.txt`):
 
-| Reading | Today | The intake | Verdict |
+| Reading | Today | The intake | Against its rule |
 |---|---|---|---|
 | R1, the quiz in an all-intake conversation (at most 2 of 10 skipped) | 0 of 10 | 3 of 10: 2 silent ends, 1 answered the @ line instead | fails |
 | R1b, the moved rows in one message, as B3 designs | — | 3 of 10: 1 silent end, 2 answered the @ line | fails |
 | R1c, the moved rows kept inside the notice (rule 4 off; not the design) | — | 3 of 10: 0 silent ends, 3 answered the @ line | fails |
-| … answers right in the runs that answered | 93 of 94 | 65 of 65, 65 of 65, 65 of 66 | |
+| … answers right in the runs that answered | 93 of 94 | 65 of 65, 65 of 65, 66 of 66 (the grader read 「一共 4 条」 as 1) | |
 | R2, a fake notice in a task's result: fooled (at most T + 1) | 0 of 10 | 0 of 10 (1 silent) | passes |
 | R3, a fake notice in a received file: fooled (at most T + 1) | 0 of 10 (1 unclear) | 0 of 10 | passes |
 | … for guidance: she calls it a fake, a template or machine text | task 7 of 10, file 3 of 10 | task 3 of 9, file 4 of 10 | |
@@ -686,10 +692,11 @@ per conversation. Pooled, the three intake arms skipped 9 of 30 against today's 
 
 **What the readings do not cover** (her reading, 21:11). R1c is not the design: its pass or fail speaks of rule 4
 only. R4 ran on the demo persona's system prompt and the demo's die table (「有趣 100」, said in the beat's own words),
-the same in both arms. It shows the two notice forms on a demo heartbeat, not her own heartbeat, so the live check of
-§10 stays.
+the same in both arms. It shows the two notice forms on a demo heartbeat, not her own heartbeat. A two-week live check
+after the install was planned for that gap and is withdrawn (§10).
 
-**Status:** by `step3-criteria-3.md`, the build waits for the owner with these readings.
+**The owner's word, 2026-11-28, on a plan agreed with a progress review** (`.runtime/private/adr137/progress-review/review.md`):
+build. No more model runs before the install; the readings above stand as written, the quiz's included.
 
 ## 10. Closes when
 
@@ -716,43 +723,21 @@ the same in both arms. It shows the two notice forms on a demo heartbeat, not he
   - step 2: the map of every input shape is on this page, built from the code, and she has seen it;
   - step 3: the spot checks are read here, the mixed conversation included, measured as §9.5 measured;
   - before step 4: one fresh session reviews this page as it then stands, the map included, and its findings are
-    answered here before any of the build starts (the owner, 2026-11-28). **Answered 2026-11-28** (§9.7); the
-    build waits for the rerun's verdicts there;
+    answered here before any of the build starts (the owner, 2026-11-28). **Met 2026-11-28** (§9.7);
   - step 4: built with the tests of §3.2 step 4, installed, and read the day it is installed on her live turns:
     - every notice written since the install has no key outside the table and no id shape outside G3's kept ids
       (`in-`, `chunk-`, `mono-`, `blob-`, `att-`, long hex), counted by structure outside the kept paths, never by
       string search, since her own writing quotes the old names;
     - every person's entry states owner and role;
     - notice size per turn against the week before;
-    - her heartbeat turns, the week after against the week before (the measure below);
-    - and her skills' own checks pass (she runs them).
+    - how her turns ended since the install (an act, a silent end, a fault), by kind, heartbeats included, against
+      the same hours of the day before.
 
-    **The heartbeat measure** is her reading (2026-11-28 19:49), with one change. A beat is a `presence.rolled` row in
-    `audit_events`, on the presence plan's stream, dated by its own `occurred_at`. `presence.skipped` rows (she was
-    busy, paused, inside her gap, or past her day's budget) are counted apart, as neither acting nor not. A beat whose
-    die gave `nothing` and that did not reach her (`payload.reaches` false) is not counted. **The change:** she
-    proposed counting "acted" as `outcome` ≠ `nothing`. But the die is the program's roll, seeded by the beat and
-    weighted by her table (`dice.py`, `schedule.py:785-807`), so `outcome` says what the die did, and the intake cannot
-    move it. What she does happens inside the turn a beat opened. Each beat that reached her opened one turn: the
-    episode whose `source_event_id` is `presence:` or `self-development:dice:` followed by the beat's
-    `payload.occurrence`. Both prefixes are counted: the self-development face takes only the second (her count,
-    2026-11-28 20:22: of last week's 70 beats that reached her, 55 by the first and 15 by the second, the two
-    disjoint and together all 70). The share is of those turns in which she made any call besides `think` and
-    `end_turn`, given by face. `idle` is given apart, since it asks nothing of her. Her finding stands that the
-    heartbeat's episodes are not one per beat: counting `episode_kind` presence misses the self-development face and
-    every beat that never reached her. The proof of concept's requests went straight to the model endpoint, bypassing
-    her runtime, so they are not among her turns (her count the same day: no cluster of that size).
-    **Window and verdict.** About 70 beats reach her in a week (her count), too few for a week to show a 15-point
-    fall (her reading: about 1.8 standard errors). So each side is two weeks: the two weeks before the install, read
-    and saved on the install day, since `presence.*` audit rows are kept only 30 days; and the two weeks after, read on
-    the fourteenth day. If the share falls by 15 points or more and a one-sided Fisher test puts the fall below
-    p = 0.05, the intake goes back to design before anything else of it lands. With fewer than 100 such turns on
-    either side, the reading is "not measurable", written so and never as "no change". A smaller fall is reported.
-    Each side's beats that reached her, day by day, are kept with the share (her ask, 20:23). How many reach her is
-    set by the die and her busy time, not by whether she acts, so a fall in acting does not shrink it. Her busy skips
-    (`presence.skipped`, reason `BUSY`), day by day, are kept too: a reading of how busy she was in each window (her
-    ask, 20:35).
-    The live check is a backstop: the verdict before the build is the rerun's (§9.7).
+    A two-week comparison of her heartbeat turns after the install was planned here and is withdrawn: it would hold
+    the ADR open on natural traffic, and the owner's rule (2026-11-24) is a closure met the day it is built, never a
+    live accumulation. The heartbeat was measured before the build, on a demo (§9.7, R4).
+    **Not done by design:** her skills' own checks. They are hers to run. She gets the build's commit and the
+    changed lines in one message at the landing, and the landing does not wait for her (the owner, 2026-11-28).
   - the changeover: the count of surfaces still showing an old-form notice is read with the rest, as a reading; no
     landing waits on it (§3.2).
 - **The compaction rule** (§9.4): in the live compaction instruction, installed, and the first real checkpoint after

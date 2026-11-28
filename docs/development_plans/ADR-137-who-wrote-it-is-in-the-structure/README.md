@@ -714,6 +714,8 @@ that reading's cause is found.
     the fourteenth day. If the share falls by 15 points or more and a one-sided Fisher test puts the fall below
     p = 0.05, the intake goes back to design before anything else of it lands. With fewer than 100 such turns on
     either side, the reading is "not measurable", written so and never as "no change". A smaller fall is reported.
+    Each side's beats that reached her, day by day, are kept with the share (her ask, 20:23). How many reach her is
+    set by the die and her busy time, not by whether she acts, so a fall in acting does not shrink it.
     The live check is a backstop: the verdict before the build is the rerun's (§9.7).
   - the changeover: the count of surfaces still showing an old-form notice is read with the rest, as a reading; no
     landing waits on it (§3.2).

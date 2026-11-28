@@ -718,7 +718,11 @@ build. No more model runs before the install; the readings above stand as writte
   touch it.
 - **D2b:** built after the staged look at a group page and the owner's word, installed, and read the day it is
   installed: group turns that announce pictures carry them, in their own message before the notice, and no notice
-  carries an image part (counts).
+  carries an image part (counts). **Met 2026-11-28.** Installed at 10:50:45 (`loaded.commit` `d0bde28af`); read at
+  21:39 (`scripts/d2b_count.py`, `.runtime/private/adr137/`; her 15 session files changed since the install, through
+  the structure reader, counts only). Of 79 turn notices, 6 announced pictures (10 in all). Each came right after its
+  own pictures message, and that message carried as many image parts as the notice announced (6 of 6). No notice
+  carried an image part.
 - **D1, the intake,** by the owner's four steps (§3.2), each closed by what it leaves on this page:
   - step 2: the map of every input shape is on this page, built from the code, and she has seen it;
   - step 3: the spot checks are read here, the mixed conversation included, measured as §9.5 measured;

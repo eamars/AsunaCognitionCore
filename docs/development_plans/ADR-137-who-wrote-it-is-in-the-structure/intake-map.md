@@ -33,7 +33,9 @@ are in.
     「记忆 4」「图 2」「文件 1」「开关 1」「想法 5」「留意 1」「心情 3」).
 
   **A handle is stable for good:** one number per object, assigned once from a counter per kind, stored with the
-  object, the same in every conversation, never reused and never renumbered. She writes handles into her ledgers,
+  object, the same in every conversation, never reused and never renumbered. Pictures, files and stickers are
+  numbered by their content: the same bytes (sha256) stored twice, in two conversations or twice in one, are one
+  handle, so 「图 2」 and 「图 7」 are always two different pictures (her reading: she cites by content today). She writes handles into her ledgers,
   group notes and notes, so a handle copied from one conversation into another, or read a month later, still names
   the same thing. Its lifecycle:
   - *create:* the counter assigns it when the object is created; objects that exist at the install get theirs once,
@@ -47,9 +49,10 @@ are in.
   never left without one. A place is named by its name (as `note.to` already takes 「家里」), never by its `g…` id.
   Document sections keep one name, 「节」 (today `section` in ledgers and `sid` in group notes, for the same thing).
   Lines keep 〔n〕; 「这条」 is the line that called her.
-  **Build order:** every tool that takes an id accepts the new handle first, and keeps accepting today's ids until
-  the changeover closes, because old-form notices stay on her surface until their conversation's next compaction.
-  Only then does a notice stop showing today's id (`ref_index`, `event_id`).
+  **Build order:** every tool that takes an id accepts the new handle first, and **keeps accepting today's ids for
+  good**: her ledgers, group notes and notes already hold many (`blob-…`, `in-ep-…`, event ids, `doc:…`), and she
+  looks things up by them (her reading, 2026-11-28). Only the notices change: from the install they show handles; a
+  notice stops showing today's ids (`ref_index`, `event_id`) once the tools accept the handles.
 - **G4 People's words.** A line of this conversation arrives as a line, with its 〔n〕 at the end of its head (the
   conversation's own number, which only grows), and is pointed at by that number. Words from elsewhere
   (another conversation, a memory, a peer line, a task's result) are a row with its speaker, where and when beside it.
@@ -212,8 +215,16 @@ Every key in this section appears only in home turns, each under its own conditi
 - **Model-facing text that names a key by its code name** (about 45 places: the guide, tool descriptions, refusals such
   as `affect.py:583`, `compaction.js:77`): each names the key by its new wording, from the same table; the guide goes
   (README §3.2, rule 1), the memory-source rules stay.
-- **Her skills**: `image_artifacts_from_program` in 6 files (`asuna-image-generation-and-display`, `asuna-turret-frame`)
-  and `restart_from_program` in 3 (`asuna-running-version`). Hers to change; she gets this map before the build.
+- **Her skills**: three skills, nine files: `image_artifacts_from_program` in 6 (`asuna-image-generation-and-display`,
+  `asuna-turret-frame`) and `restart_from_program` in 3 (`asuna-running-version`). A wider search also matched
+  `asuna-daily-review/check_skill.py`, on `fetch_groups_from_program`, which is not a notice key. Hers to change; she
+  gets this map before the build, and the build's commit and changed lines when it lands, so she changes her
+  self-checks with the names and publishes when they pass.
+- **The changeover's names.** Until the changeover closes (no surface carries an old-form notice, a count), a
+  conversation can hold notices of both forms. So model-facing text that names a key gives both names, the new one
+  first and today's code name after it in brackets, and her skills can do the same; when the count reaches zero, a
+  small second landing drops the old names and she is told the day. The mixed conversation of step 3 is the check: does
+  she read an old-form key as what its new name says.
 
 ## 9. Found on the way (fixed by the intake, or a small fix of their own)
 

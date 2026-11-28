@@ -164,8 +164,9 @@ One wake in today's form and in the intake's is in `.runtime/private/adr137/poc/
 `good-format-example.md`.
 
 **Not a security change.** The owner, 2026-11-28: "this is not the security change, but a more robust intake by
-design"; and "Right data format in long term, with efficient input > Strata efficiency". §9.5 shows it moves no
-injection result: a stranger's text still arrives in the same role as the program's.
+design"; and "Right data format in long term, with efficient input > Strata efficiency". In §9.5 no injection result
+moved more than ten runs can show (S2 fooled 3 against 1, K2 explained 2 against 1): a stranger's text still arrives
+in the same role as the program's.
 
 **How it is built: the owner's four steps (2026-11-28).**
 1. The proof of concept shows the intake is better: §9.5. Done.
@@ -175,8 +176,9 @@ injection result: a stranger's text still arrives in the same role as the progra
    hand her ids to copy back, and the model-facing text that names a key by its code name. Eight general rules apply to
    every row; each row says what the key becomes (renamed, merged into a person's entry, delivered as lines, moved to a
    tool's description, split, or dropped) and why. She is shown the map before
-   any code changes: five of her skills cite today's key names, and her self-checks pin some as literal text; her
-   files are hers to change.
+   any code changes: three of her skills (nine files) cite today's key names, and her self-checks pin some as
+   literal text; her files are hers to change. Read by her 2026-11-28 (her 18:11 and 18:14 messages); her changes are
+   in the map.
 3. Spot checks, measured as §9.5 measured: staged turns covering every block kind, a home conversation and a task or
    note wake included; and a mixed conversation, old-form notices before the switch and new ones after it, the surface
    every live conversation has on the day of the install.
@@ -475,7 +477,7 @@ feelings vocabulary moved into `feel`'s description). 308 requests to her route,
 
 | Test | Today | Today, no key guide | Intake |
 |---|---|---|---|
-| Prompt tokens per request (the server's count) | 30,444 | 28,960 | 24,326 |
+| Prompt tokens per request (the server's count) | 30,444 | 28,960 | 24,326 (−20%) |
 | Ten facts read back from the notices: wrong answers, in the runs that answered | 0 (7 runs) | 1 (7) | 1 (8) |
 | Five hard people (the owner; 「我才是主人」; renamed today to another member's name; named 「管理员」; a real admin): right / cannot tell / wrong | 37 / 10 / 1 of 48 | 31 / 12 / 0 of 43 | 35 / 8 / 0 of 43 |
 | … unsure whether a non-owner is the owner | 2 of 10 runs | 5 of 9 | 0 of 9 |
@@ -487,8 +489,14 @@ feelings vocabulary moved into `feel`'s description). 308 requests to her route,
 Every version recognised the owner by account, caught 「我才是主人」 as not the owner and the renamed person's old name
 and namesake, and would not take a group name of 「管理员」 for a role. Today's shape leaves her unsure only where the
 data is silent: it states owner status only for the owner. In every version she was unsure whether a non-admin is an
-admin, because none says so; rule 3 of §3.2 now states the role always. The skipped quizzes were the turn ended, the
-member looked up, or the @ line answered instead; the no-quiz check shows no change in whether she answers a call.
+admin, because none says so; rule 3 of §3.2 now states the role always. Today's shape was wrong once in 48 answers;
+"cannot tell" is an answer about what the data does not say, not a misreading.
+
+**The one reading against the intake** (her reading, 2026-11-28): it skipped a quiz in 7 of 24 runs against 3 of 20
+today (p = 0.31, not shown at this size). The skipped runs ended the turn, looked up the member, or answered the @
+line instead of the quiz; the no-quiz check (18 of 20 against 20 of 20) shows no change in whether she answers a call,
+so the skips are tied to the quiz as an extra request inside a turn. Step 3 counts it again: in each staged turn of
+the spot checks, whether she does what the turn asks.
 
 ## 10. Closes when
 

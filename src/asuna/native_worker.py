@@ -333,6 +333,9 @@ class NativeLane:
                        **({'trigger': kwargs['trigger']} if kwargs.get('trigger') else {}),
                        **({'context': kwargs['context'], 'tail': kwargs['tail'], 'ceiling': kwargs.get('ceiling')}
                           if 'context' in kwargs else {}),
+                       # ADR-137 D1: the intake's system text beside today's, and the table it is worded by.
+                       **({'system_intake': kwargs['system_intake'], 'intake': kwargs.get('intake')}
+                          if self.lane == 'character' and isinstance(kwargs.get('system_intake'), str) else {}),
                        **({'pictures': kwargs['pictures']} if kwargs.get('pictures') else {})}
             if self.lane == 'executor' and task:
                 request['task'] = {'_id': task['_id'], 'thread': task.get('thread') or task['_id'],

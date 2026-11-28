@@ -60,13 +60,15 @@ def compose(common, persona_content, voice_content, cls, place=None) -> str:
     return text + ('\n' + voice if voice else '')
 
 
-def role_text(config, rendered, faces=True, outside=False):
+def role_text(config, rendered, faces=True, outside=False, intake=False):
     """Her role system prompt: the persona render, then how a turn goes and what its blocks are (block_guide.py,
     ADR-056). The persona budget bounds the render alone: the guide is the core's, the same for every persona.
     `faces`: it can carry the platform's own faces (stickers.has_faces); the guide says what that block is
-    only there, so a conversation with no QQ does not pay for a QQ-only definition."""
+    only there, so a conversation with no QQ does not pay for a QQ-only definition. `intake`: the intake's
+    (ADR-137 D1), with no guide to the keys."""
     from .block_guide import guide
-    return rendered + '\n\n' + guide(config, faces, outside)     # outside: home-only blocks unexplained (ADR-135 D4)
+    # outside: home-only blocks unexplained (ADR-135 D4)
+    return rendered + '\n\n' + guide(config, faces, outside, intake)
 
 
 def largest(common, persona_content, voice_content):
@@ -191,16 +193,18 @@ def budget_gate(store, persona, *, refuse):
     return gate(store, persona, refuse=refuse)
 
 
-def system_for(store, ref: dict, *, stream: str | None = None, scope: str = 'operator') -> str:
+def system_for(store, ref: dict, *, stream: str | None = None, scope: str = 'operator', intake: bool = False) -> str:
     """Re-render the system prompt an episode fixed at preparation time: the sections its ref recorded as carried, from
     the revisions it names.
 
     A published core prompt change between stages yields a fresh render; the
-    drift is audited rather than failing the turn.
+    drift is audited rather than failing the turn. `intake`: the same in the intake's form (ADR-137 D1): the core's
+    own text names a key by its wording, and there is no guide to the keys; its drift is today's text's.
     """
     from .carried import placed, sections, system_text
+    key = ref['render_sha256'] + (':intake' if intake else '')
     with _LOCK:
-        cached = _CACHE.get(ref['render_sha256'])
+        cached = _CACHE.get(key)
     if cached is not None:
         return cached
     revisions = {}
@@ -221,6 +225,16 @@ def system_for(store, ref: dict, *, stream: str | None = None, scope: str = 'ope
         found = {slug: sections(placed(store, persona, slug, content) if persona else content, cls, place)
                  for slug, content in revisions.items()}
     common = common_text(store.config)
+    if intake:
+        from . import intake as _intake
+        text = role_text(store.config, system_text(_intake.prose(common), found, revisions), ref.get('faces', True),
+                         bool(ref.get('outside_guide')), intake=True)
+        with _LOCK:
+            _CACHE[key] = text
+            _CACHE.move_to_end(key)
+            while len(_CACHE) > _CACHE_LIMIT:
+                _CACHE.popitem(last=False)
+        return text
     text = role_text(store.config, system_text(common, found, revisions), ref.get('faces', True),
                      bool(ref.get('outside_guide')))           # a ref from before the flag: the whole guide, as written
     digest = _remember(text)
@@ -230,9 +244,11 @@ def system_for(store, ref: dict, *, stream: str | None = None, scope: str = 'ope
     return text
 
 
-def episode_system(store, ep: dict) -> str:
-    """Stage system prompt, re-rendered from the episode's system_ref (drift is audited)."""
-    return system_for(store, ep['system_ref'], stream=ep.get('_id'), scope=ep.get('scope_key', 'operator'))
+def episode_system(store, ep: dict, intake: bool = False) -> str:
+    """Stage system prompt, re-rendered from the episode's system_ref (drift is audited); `intake`: in the intake's
+    form (ADR-137 D1)."""
+    return system_for(store, ep['system_ref'], stream=ep.get('_id'), scope=ep.get('scope_key', 'operator'),
+                      intake=intake)
 
 
 def action_values(store, persona=None, cls=visibility.PUBLIC, place=None) -> str:

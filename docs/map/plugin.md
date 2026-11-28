@@ -271,6 +271,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
 - def `imagesOf` — Pictures attached to the owner's local messages (DSH keeps them in her conversation, so she sees them), read back for the program's own record: history, her action brain's read_image, an image she may send on.
 - def `pictureParts` — The pictures that come with a turn, saved as DSH attachments, each under the head of the line it came from (its `head`, the first line her conversation shows for that line), pictures of one line under one head: one that cannot be saved is l
 - def `picturesMessage` — A group turn's pictures as a message of their own, which goes after the lines and before her notice (ADR-137 D2).
+- def `linesMessage` — The rows a notice drawn in the intake no longer carries, as a message of their own before it: each under its line's head, in the form of the lines around it, with what it shows recorded in its own `source.carried` (ADR-137 D1, B3).
 - def `stageView`
 - def `thinkingOf` — ADR-099: the model's own thinking in one response: its reasoning blocks that are neither redacted nor empty, joined, and whether any was redacted.
 - def `firstThinking` — ADR-099: with her first call of a stage that offers no think (and is not a repair), the thinking of the response that made it; undefined otherwise.
@@ -317,6 +318,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `next` — The worker's next event for this conversation: a stage queued behind is taken first, unless `inputs` is given (her own input being admitted: only the worker's answer to those messages, never a stage that waits).
   - `message`
   - `restored` — A compaction committed since her notice was composed: what of its context the surface (with the messages this step adds) no longer shows, as a follow-up notice; null when nothing fell out.
+  - `drawIntake` — A composed context drawn in the intake (intake.js).
   - `relay` — Her words for a running action session (collab.js), marked so its claim can be acknowledged.
   - `onEvent`
   - `startStage` — The stage's message goes to DSH for the next turn: it is current from here.
@@ -349,6 +351,26 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `attachAction`
   - `dispose`
 - def `apply`
+
+## `intake.js`
+
+[packages/cognition-core/src/intake.js](../../packages/cognition-core/src/intake.js)
+
+The intake (ADR-137 D1): her turn notice with every key in her words, drawn from the context the worker prepares.
+
+- def `TABLE_PATH`
+- def `TABLE`
+- def `INTAKE_VERSION`
+- def `drawsIntake` — Whether a stage is drawn in the intake: the worker sent the intake's system text with this table's version.
+- def `systemOf` — The system text a stage runs with.
+- def `ALWAYS_INTAKE` — Blocks always sent under the intake besides context-delivery's own: what woke her and the freedom it hands her (G8: never skipped as unchanged).
+- def `HANDLES_INTAKE` — The item fields the intake's own lists are acted on by (context-delivery's HANDLES gains them under the intake).
+- def `intakeContext` — The internal context composition runs on under the intake.
+- def `blockName` — A block's name as her lists name it (这几块整块没变, 程序的规矩's 属于): its own words, or a part's.
+- def `renderIntake` — The composed context drawn in her words.
+- def `rowLine` — A row the notice no longer carries, as a line: its head (who, when, where when not here, its number) and the text indented below it, in the form of the label lines around it; hers headed 你.
+- def `linesText` — The lines a notice no longer carries, as the text of their own message.
+- def `prose` — Program text that names a key by its code name, with her wording instead (map §8).
 
 ## `log-sink.js`
 

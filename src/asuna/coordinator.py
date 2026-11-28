@@ -70,6 +70,16 @@ UNSENT_CHARS = 40
 REPLY_THINK_NOTE = '这一次还没写心里话：先调用 think，再用 speak 说话；不说就不再调用工具。'
 
 
+def _intake_cause(diagnostic):
+    """What stopped a turn, in words (ADR-137 D1, map §10): the stored failure's first line without paths or a
+    traceback; the record keeps the whole."""
+    first = next((line.strip() for line in str(diagnostic or '').splitlines() if line.strip()
+                  and not line.startswith(('Traceback', '  File ', '    '))), '')
+    import re
+    first = re.sub(r'([A-Za-z]:)?[\\/][^\s，。；]+', '', first).strip()
+    return (first[:200] or '没留下原因') + '。'
+
+
 def prepared_record(manifest, person_id, policy_epoch):
     """context.prepared (ADR-067): the manifest (what was selected, the context's hash) and who the turn is with, as
     the memory view looks it up (native_cognition); the context itself is the episode's own."""
@@ -252,8 +262,13 @@ class Coordinator:
             encoding='utf-8') if own else ''
         if ep.get('resume_diagnostic'):
             # The stored failure (often a traceback with paths) is read only at home; elsewhere she is told plainly
-            # that the turn did not finish, in words she could repeat without giving away the machine (ADR-050).
-            if (ep.get('manifest') or {}).get('session_class')==visibility.OWNER_PRIVATE:
+            # that the turn did not finish, in words she could repeat without giving away the machine (ADR-050). Under
+            # the intake (ADR-137 D1, map §10) home is told what failed in words, never the traceback.
+            from . import intake as _intake
+            home=(ep.get('manifest') or {}).get('session_class')==visibility.OWNER_PRIVATE
+            if home and _intake.on():
+                extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+_intake_cause(ep['resume_diagnostic'])
+            elif home:
                 extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+ep['resume_diagnostic'][:1200]
             else:
                 extra+='\n这一次上次没做完（不是新的消息；接着把原来的事做完）。'
@@ -421,8 +436,13 @@ class Coordinator:
         from . import local_time
         context=local_time.for_model(context,local_time.her_zone(self.store))
         # What each block is for is in her system prompt; a block saying the same again arrives without it (ADR-056).
-        from . import block_guide
-        context=block_guide.strip(context)
+        # Under the intake (ADR-137 D1) there is no guide to the keys: the plugin puts each block's note with the
+        # program's rules or in its tool's description.
+        from . import block_guide, intake
+        composes=getattr(self.character,'composes_context',False)
+        drawn=intake.on() and composes
+        if not drawn:
+            context=block_guide.strip(context)
         if pulled:
             fresh=episode_records.get(self.store, ep['_id'])
             self._update(fresh,looked=[*dict.fromkeys([*(fresh.get('looked') or []),*(ref for ref,_,_ in pulled)])])
@@ -442,6 +462,9 @@ class Coordinator:
             # Each under the first line of the line it came from, in a message of their own before her notice.
             delivery['pictures']=[{'ref':ref,**payload['image'],'head':head} for ref,payload,head in pulled]
         body=(json.dumps(context,ensure_ascii=False,default=str)+('\n'+text if text else '')) if first and 'context' not in delivery else text
+        if drawn:
+            # Both texts go: the plugin draws the intake, and runs with its system text, only when it knows the table.
+            delivery={**delivery,'system_intake':episode_system(self.store,ep,intake=True),'intake':intake.version()}
         value=self.character.generate(self._binding(ep),operation,'TURN' if first else 'REPAIR',body,
                                       episode_system(self.store,ep),tools=names,handler=handler,
                                       trigger='note' if ep['context'].get('note_from_program')

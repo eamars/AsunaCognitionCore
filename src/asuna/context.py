@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from . import clock
 from .config import excerpt, redact_text
 from . import errands as _errands, visibility
+from . import intake as _intake
 from . import handover as _handover
 from .render import render_system, readable_sections, model_and_policy
 from .documents import DocumentStore, render_markdown
@@ -44,6 +45,10 @@ PROACTIVE_NOTE = ('这是一段没有@你的群讨论。程序按这个场景的
                   '说多少、还是继续旁听，都由你定。沉默不需要理由，也不因为"有机会"就该开口。'
                   'related_messages 里带 topic_id 的是这条话题线到目前为止的原话（含没@你的旁听行），'
                   '谁说的以行上的 speaker 为准。')
+# The same in the intake's words (ADR-137 D1, map §10, her addition 「（里面有没@你的）」).
+PROACTIVE_NOTE_INTAKE = ('这是一段没有@你的群讨论。程序按这个群的闸门（安静时段、群里现在的语速、同一话题没人接之前只试一次、'
+                         '不催问）判断现在可以问你一句；值不值得说、说多少、还是继续旁听，都由你定。沉默不需要理由，'
+                         '也不因为"有机会"就该开口。这条话题线到目前为止的原话在前面（里面有没@你的），是谁说的看每行的标签。')
 
 # ADR-018 §5.7 (owner 2026-10-07): one sentence in public turns. No content from her other conversations.
 # ADR-064 phase 2: where she speaks only through reply.
@@ -147,6 +152,15 @@ MEMORY_SOURCE_RULES = ('reported_speech 是那个人说过的话，不是核实�
                        'source_event_ids 能回读原文；它只证明那段里说过什么，和同一人较新的明确说法冲突时以说法为准，'
                        '要细节就回读。摘要的 who 是那段里说话的人，about_current_speaker 说明它算不算眼前这个人的话；'
                        'corrections 和 corrected_by 是程序按真实回复算出的更正，有就以更正后的为准。人按标签分，名字会重复、会改，标签不会。')
+# The same rules in the intake's words (ADR-137 D1): each names what her notice shows.
+MEMORY_SOURCE_RULES_INTAKE = ('算作「别人说的」是那个人说过的话，不是核实过的事实；同一个人的原话按那一行的编号从旧到新排，'
+                              '这个人自己的东西、喜好和更正，以这个人较新的明确说法为准。「我说出口的」只证明说过，答应不等于做到；'
+                              '「我自己的判断」是你当时的理解或猜测。旧说法再出现不推翻已有的更正；旧记录是历史，再想起它不是新经历。'
+                              '「整理出来的摘要」是程序从一段原文整理的：「盖到的那一段」是它覆盖的那几行，原文能用 recall 回读；'
+                              '它只证明那段里说过什么，和同一个人较新的明确说法冲突时以说法为准，要细节就回读。'
+                              '摘要的「这段里说话的人」是那段里说话的人，「和眼前这个人」说它算不算眼前这个人的话；'
+                              '「后来的更正」和「被哪条更正了」是程序按真实回复算出的更正，有就以更正后的为准。'
+                              '人按标签分，名字会重复、会改，标签不会。')
 
 def refs(context):
     """Every id she may cite in this turn: the turn's own event, ref_index, the document sections, and the memories and
@@ -293,6 +307,16 @@ class ContextBuilder:
                                      row.get('scene_id', ''), row.get('scene_seq') or 0),
                     reverse=True)
         return merged[:12]
+
+    def _line_place(self, scene, memory_id):
+        """Where the line a chunk memory was cut from is (ADR-137 D1, map G3): 〔n〕 here, or the conversation's name and
+        its number there; None for a memory that is not one person's line."""
+        unit = memory_records.get(self.store, memory_id, fields=['kind', 'scene_seq', 'scope_key', 'source_event_ids']) \
+            if memory_id else None
+        if not unit or unit.get('kind') != 'chat_chunk' or not isinstance(unit.get('scene_seq'), int):
+            return None
+        where = '' if unit.get('scope_key') == scene['scope_key'] else (People(self.store)._scope_title(unit.get('scope_key'), scene) or '')
+        return '%s〔%d〕' % (where, unit['scene_seq'])
 
     def recent_thoughts(self, scope, zone):
         """Her last thoughts here, each with when she had it on her clock face: a stamp, not "how long ago", which would
@@ -536,6 +560,13 @@ class ContextBuilder:
             # and the source ids she reads the original lines back by; storage state, ordering numbers and a second
             # copy of the time stay the program's.
             fact['from']=MEMORY_FROM.get(fact.pop('epistemic_type',None),'别处来的')
+            if _intake.on() and fact.get('kind')=='chat_chunk' and isinstance(fact.get('scene_seq'),int) \
+                    and len(fact.get('source_event_ids') or [])==1:
+                # ADR-137 D1 (map G3): a memory that is a person's line is named by that line, and by which part of it
+                # when the line is longer than one chunk; where it is said with the other names (_finish).
+                fact['line_seq']=fact['scene_seq']
+                if (fact.get('segment_count') or 1)>1:
+                    fact['line_part']='第 %d 段，共 %d 段'%(int(fact.get('segment_index') or 0)+1,int(fact['segment_count']))
             for key in ('status','kind','scene_seq','segment_index','segment_count'):
                 fact.pop(key,None)
             if not fact.get('historical_sources'):fact.pop('historical_sources',None)
@@ -686,8 +717,10 @@ class ContextBuilder:
         # The lines this turn delivers, for the presence cue (ADR-097 D2), before their numbers are dropped.
         history_lines=[(row.get('scene_seq'),row.get('text') or '',row.get('direction')) for row in history]
         for row in history:
-            # A native role session leaves out rows (and its own replies) it still shows; it needs the ids.
-            row.pop('scene_seq',None)
+            # A native role session leaves out rows (and its own replies) it still shows; it needs the ids. Under the
+            # intake (ADR-137 D1) a row keeps its number: it arrives as a line under its head.
+            if not _intake.on():
+                row.pop('scene_seq',None)
             row['text']=excerpt(row.get('text'),HISTORY_ROW_CHARS)
             if row.get('direction')!='outbound':
                 row.pop('episode_id',None)
@@ -973,10 +1006,25 @@ class ContextBuilder:
             # Who is speaking, by account (people.py): label, notes, names in quotes; never a QQ number.
             line=people.identity_line(scene,source)
             if line:context['sender_identity']=line
+        if _intake.on() and (event.get('episode_kind') or 'external')=='external':
+            # ADR-137 D1 (rules 2, 3): who spoke, as fields of their own: what the program checked (owner, the group
+            # role as the platform reported it) apart from what the person chose (names).
+            facts=people.facts(scene,source,event['person_id'])
+            if facts:context['speaker_facts']=facts
         if source:
             # 这条消息里出现过什么非文本段：只给有界事实与「能不能按需拉」，不替她决定要不要看图。
             from .vision import media_note
             media=media_note(source,self.store.config)
+            if media and _intake.on() and source.get('scene_seq'):
+                # ADR-137 D1 (map G3): each thing by the line it came with and its place on it.
+                seen={}
+                for item in media.get('items') or []:
+                    kind=item.get('type') or 'image'
+                    seen[kind]=seen.get(kind,0)+1
+                    item['line']='〔%d〕'%source['scene_seq']
+                    item['place']='第 %d %s%s'%(seen[kind],'张' if kind in ('image','sticker','mface') else '个',
+                                                {'image':'图','video':'视频','file':'文件','record':'语音','audio':'语音',
+                                                 'sticker':'表情包','mface':'表情包'}.get(kind,kind))
             if media:context['media_from_program']=media
         # 本轮可随这条消息发出去的图片：程序给出的 artifact，不是文件路径；方向不对或没图就不出现。
         # A read that fails says so in the block (ADR-119 F1): never the absence of a block, which reads as no picture.
@@ -1248,6 +1296,10 @@ class ContextBuilder:
                 if source and event.get('episode_kind')!='visit' else []
             self._reply_context(speaker_tail, scene)
             for row in [*related, *speaker_tail]:
+                if _intake.on():
+                    # ADR-137 D1: a thread's line arrives as a line, under its head with when it was said.
+                    stamp = schedule_rules.line_stamp(schedule_rules.her_zone(self.store.config), caught_up.said_at(row))
+                    if stamp: row['at'] = stamp
                 for key in ('occurred_at', 'receipt_at', 'received_at'):
                     row.pop(key, None)
                 # Her own line keeps its turn's id: the Host leaves it out while that turn is still visible.
@@ -1256,8 +1308,14 @@ class ContextBuilder:
                 row['text']=excerpt(row.get('text'),HISTORY_ROW_CHARS)
             continuity = {**group, 'related_messages': related,
                           'current_speaker_tail': list(reversed(speaker_tail))}
+            if _intake.on() and group.get('reply_message_id'):
+                # ADR-137 D1: the line it answers, by its number.
+                parent = next((row for row in related if row.get('_id') == group['reply_message_id']), None) \
+                    or message_records.get(self.store, group['reply_message_id'], scene=scene['_id'], fields=['scene_seq'])
+                if (parent or {}).get('scene_seq'):
+                    continuity['reply_line'] = '〔%d〕' % parent['scene_seq']
             if str(group.get('wake_reason') or '').startswith('proactive'):
-                continuity['proactive_from_program'] = PROACTIVE_NOTE
+                continuity['proactive_from_program'] = PROACTIVE_NOTE_INTAKE if _intake.on() else PROACTIVE_NOTE
             elif group.get('wake_reason') == 'chain' and isinstance(group.get('chain'), dict):
                 # Owner 2026-10-06: a chain forming is when joining fits; she decides, once per chain.
                 chain = group['chain']
@@ -1523,8 +1581,18 @@ class ContextBuilder:
             open_events=[{'event_id':e['_id'][:SHORT_ID],'feeling':kind_label(ledger.model,e.get('kind')),'why':e.get('why'),'ts':e.get('ts')}
                          for e in ledger.events() if e.get('open')
                          and not amendments_of(self.store,target=e['_id'],ops=['close','void']).first(fields=['_id'])] if ledger.enabled else []
+            candidates=memory_tiers.candidates(self.store,effective(model,'memory.promotion.window_days',policy) or 7)
+            if _intake.on():
+                # ADR-137 D1: `ts` on her clock (G6); a candidate that is a person's line named by that line (G3),
+                # and how many turns it came back in rather than their ids.
+                for item in open_events:
+                    item['ts']=schedule_rules.line_stamp(schedule_rules.her_zone(self.store.config),item.get('ts'))
+                for item in candidates:
+                    item['line_place']=self._line_place(scene,item.get('memory_id'))
+                    if item['line_place'] is None:item.pop('line_place')
+                    item['episode_count']=len(item.pop('episodes',None) or [])
             context['settlement_from_program']={'open_affect_events':open_events,
-                'promotion_candidates':memory_tiers.candidates(self.store,effective(model,'memory.promotion.window_days',policy) or 7),
+                'promotion_candidates':candidates,
                 'promotion_quota':effective(model,'memory.promotion.daily_quota',policy) or 0,
                 'note':'夜间沉淀：挂着的事可以 close / void（写理由）或保留；值得长期记住的可以 promote（fact/appraisal/signal + source_ids），配额与来源要求由程序检查。'}
             # ADR-096: each group's notes refold at settlement (and on her writes), not every turn.
@@ -1566,6 +1634,10 @@ class ContextBuilder:
         from .wake_words import woken_by
         woken=woken_by(self.store,persona,event)
         people.relabel(context,scene,event['person_id'],speaking=woken is None)
+        if _intake.on():
+            for fact in context.get('memories') or []:
+                if isinstance(fact,dict) and isinstance(fact.get('line_seq'),int):
+                    fact['line_place']=(fact.get('scene') or '')+'〔%d〕'%fact.pop('line_seq')
         if woken:
             context['woken_by_program']=woken
         context=order_context(context,effective(model,'recall_protocol.order',policy))

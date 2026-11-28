@@ -46,7 +46,8 @@ def _member(raw, account):
     user = str(raw.get('user_id') if isinstance(raw, dict) else '')
     if not account.fullmatch(user):
         return None
-    role = raw.get('role') if raw.get('role') in ROLES else 'member'
+    # The role as the platform reported it; one it did not report stays unknown (ADR-137 D1, N5), never 'member'.
+    role = raw.get('role') if raw.get('role') in ROLES else None
     out = {'user_id': user, 'nickname': safe_name(raw.get('nickname'))[:60], 'card': safe_name(raw.get('card'))[:60],
            'role': role}
     for key in ('last_sent_time', 'join_time'):

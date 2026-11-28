@@ -97,6 +97,19 @@ What her turns' blocks are for, said once in her role system prompt (ADR-056 rul
 - def `strip` — The context without the explanations the guide already gives.
 - def `guide` — The fixed text of her turns: how a turn goes, what each block is, how to read memories.
 
+## `intake`
+
+[src/asuna/intake.py](../../src/asuna/intake.py)
+
+The intake (ADR-137 D1): the plugin's table of her words for the program's keys, as the Host hands it to the worker.
+
+- def `table` — The table the Host named, or None (no table named, or none readable there).
+- def `version` — The table's version, or None without one.
+- def `on` — Whether this worker words its side for the intake.
+- def `wording` — A block's wording in her notices, or None (no table, or a key it does not name).
+- def `named` — How a refusal names a notice key: by its wording with the code name in brackets while either form can be on her surface (map §8), or by the code name alone without the table.
+- def `prose` — Program text that names a key by its code name, with her wording instead (the table's `prose`, map §8); the text as it is without the table.
+
 ## `render`
 
 [src/asuna/render.py](../../src/asuna/render.py)
@@ -117,7 +130,7 @@ Role system prompt rendering (ADR-009 §8.1).
 - def `report_budget` — Audit, once for each state of it, a pair whose identity layer is over its limit.
 - def `budget_gate` — For DocumentStore.apply, adopt_seed and promote_memory: growth of a note already far over its own limit is refused; growth of her identity layer in a pair over its limit is planned for her writes (`refuse` False) and refused for a persona j
 - def `system_for` — Re-render the system prompt an episode fixed at preparation time: the sections its ref recorded as carried, from the revisions it names.
-- def `episode_system` — Stage system prompt, re-rendered from the episode's system_ref (drift is audited).
+- def `episode_system` — Stage system prompt, re-rendered from the episode's system_ref (drift is audited); `intake`: in the intake's form (ADR-137 D1).
 - def `action_values` — Action-brain system suffix (ADR-009 §8.3, revised by the owner 2026-10-04).
 
 ## `carried`

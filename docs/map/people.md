@@ -144,6 +144,7 @@ Who is who in a scene, as the character reads it.
   - `transcript` — One platform message as it enters her conversation: the speaker's label line, then the message, indented.
   - `label_line` — The first line `transcript` writes for a platform message: the speaker's label, when it was said, how they came in, its number, and the mark of a platform notice.
   - `identity_line` — The current speaker, in full: label, notes, names in quotes, and how the owner is known.
+  - `facts` — Who spoke, as fields of their own (ADR-137 D1, rules 2 and 3): what the program checked (whether this is the owner, by account; the group role as the platform reported it, None when it did not) apart from what the person chose (names, from 
   - `scene_title` — A conversation as she reads it: 家里·私聊, 群聊「name」 or 私聊 with the person's label; never an id.
   - `relabel` — Turn the author ids in her context blocks into the labels her conversation uses.
   - `memories` — Recalled memories as she reads them, in a turn's context (relabel) and in her recall's result alike: where each is from when not from here, who said it, @ as labels, who is in a summary and whether the current speaker (`author`) is.

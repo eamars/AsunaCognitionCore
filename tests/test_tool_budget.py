@@ -108,6 +108,7 @@ def test_every_length_she_can_be_refused_for_is_stated(tmp_path):
 # raises its number here in the same change, with the cost stated in its ADR; a new file gets a line.
 PROMPTS = {'common.md': 418, 'turn.md': 639, 'turn_consult.md': 187, 'executor.md': 680, 'stage_attend.md': 349,
            'turn_thinking.md': 639, 'turn_consult_thinking.md': 187,          # ADR-099: their tool-mode twins' budgets
+           'turn_intake.md': 639, 'turn_intake_thinking.md': 639,         # ADR-137 D1: the intake's turn text, as turn.md's
            'stage_appraise.md': 416,
            'turn_task_time.md': 219, 'turn_task_time_thinking.md': 211,   # ADR-112 §12.2: the program asks her at a stage's limit
            'classify_inbound.md': 232, 'classify_outbound.md': 296}        # ADR-135 D9: the classifier's two policies

@@ -80,7 +80,9 @@ are in.
     reading: an @ is not an IOU). The class: `role_tools.CALLED_NOTE` (「有人叫了你。回不回、什么时候回、回多少，由你定；
     先放着也可以，只是对方不会知道。」, today sent once per conversation), `context.CHAIN_NOTE` (「…跟不跟、怎么跟由你定…」),
     `context.PROACTIVE_NOTE` (「…值不值得说、说多少、还是继续旁听，都由你定…」, reworded for the intake, §10), the
-    awaited note (「…是不是在回你由你判断。」) and the caught-up text (whether the old line still needs an answer).
+    awaited note (「…是不是在回你由你判断。」) and the caught-up text (「…现在还用不用答。」: it has no 「由你定」, but it hands
+    her the same choice, so it is in the class and never skipped). The relevance gate's own sentence (`attend.py:44`)
+    is not: it is the gate's, in its own call (§10).
 - **G9 Order.** A notice reads from where she is to what woke her and what it brings. First 在哪 with 这里算不算家里.
   Then what woke her (是什么叫醒了你, or 为什么叫醒你), then 叫醒你的那一行 and its facts, with G8's freedom sentence.
   Next the delivery's own lists (这几块整块没变, 这些行前面给过, 对话刚整理过), where the plugin puts them today
@@ -284,16 +286,16 @@ and she reads it with the build's commit.
 
 | Today | When | Becomes | Her key | Notes |
 |---|---|---|---|---|
-| `group_continuity_from_program.proactive_from_program` | a proactive wake | R | 程序为什么来问你 | the freedom class (G8). `PROACTIVE_NOTE` names `related_messages`, `topic_id` and `speaker` by code, which become lines and labels; proposed: 「这是一段没有@你的群讨论。程序按这个群的闸门（安静时段、群里现在的语速、同一话题没人接之前只试一次、不催问）判断现在可以问你一句；值不值得说、说多少、还是继续旁听，都由你定。沉默不需要理由，也不因为"有机会"就该开口。这条话题线到目前为止的原话在前面，是谁说的看每行的标签。」 |
+| `group_continuity_from_program.proactive_from_program` | a proactive wake | R | 程序为什么来问你 | the freedom class (G8). `PROACTIVE_NOTE` names `related_messages`, `topic_id` and `speaker` by code, which become lines and labels; proposed: 「这是一段没有@你的群讨论。程序按这个群的闸门（安静时段、群里现在的语速、同一话题没人接之前只试一次、不催问）判断现在可以问你一句；值不值得说、说多少、还是继续旁听，都由你定。沉默不需要理由，也不因为"有机会"就该开口。这条话题线到目前为止的原话在前面（里面有没@你的），是谁说的看每行的标签。」 (「（里面有没@你的）」 her addition, 20:33: the old sentence said these lines were not to her) |
 | `…chain_from_program` | a chain wake | R | 群里在跟的队形 (`what` 跟的是什么, `people` 几个人接连发了) | `CHAIN_NOTE` is of the freedom class (G8) |
 | `…caught_up_from_program` | a missed line read after a reconnect | R | 补读进来的旧话 | already words; of the freedom class |
 | `…awaited_from_program` | her last line @'d or answered this person | R | 可能是在回你 | its note is of the freedom class (G8) |
 | `…blocked` | the line is from someone she blocked | R | 这个人你屏蔽了 | the wake code it holds in words (`attend.GATED`, G5) |
 | `event.trusted_context_events`, kind `action_question` | her action side asks her | R | 你动手时被问的问题 (`question` 问的是什么, `action_context` 当时在做的) | |
-| … kind `task_time` | a task's time is reported | R | 任务用的时间 | `version`, `ran`, `steps`, `lately`, `queue`, `more_so_far`, `window` each in words |
+| … kind `task_time` | a task's time is reported | R | 任务用的时间 | `version`, `ran`, `steps`, `lately`, `queue`, `more_so_far` each in words; `window` → 算的是哪一段时间 (her ask: a count says its window) |
 | … kind `development_publish_result` | a publish of hers finished | R | 你发布改动的结果 | `task_id`, `candidate` and `changed_files` as stored (G3); `state` in words (`ACTIVE` 在用); `boot_probe` 启动检查 |
 | … the short re-delivery (`report`, `report_pages`) | a task's report sent again short | R | 结果 (with its pages) | |
-| the notice tail's resume diagnostic (`coordinator.py:244-267`) | a turn resumed after a failure | R | 上次中断的原因 | as `retrieval_diagnostic_from_host`: what failed, in words; the traceback X |
+| the notice tail's resume diagnostic (`coordinator.py:244-267`) | a turn resumed after a failure | R | 上次中断的原因 | as `retrieval_diagnostic_from_host`: what failed, in words; the traceback is dropped, not shown |
 
 **Not in D1: the relevance gate's input** (`attend.py:157-208`). Its English keys are explained by its own system
 prompt, which this map's G1 would not allow. It is a different call (short, low effort, its own system prompt) and

@@ -62,7 +62,7 @@ The DSH services, hooks, events, APIs, UI facilities and file formats the core p
 | `image/offload` | turn retained pictures into DSH's placeholders after a refusal | `image-refusal.js` |
 | `session/title` | conversation titles | `navigation.js` |
 | `assistant/message`, `assistant/live-chunk`, `subagent/descriptor`, `subagent/catalog`, `model/selection` | read in the client and API projections | `client.js`; `api.js` |
-| Asuna's own `asuna/stage`, `asuna/stage-result`, `asuna/schedule`, `asuna/collab`, `asuna/web-search`, `asuna/route`, `asuna/retry`, `asuna/stage-copy-replaced`, `asuna/stage-waited`, `asuna/input-stepped-aside`, `asuna/input-returned`, `asuna/stage-dropped` | written `ignorable: true`, so plain DSH readers skip them; `asuna/route` names a `model/selection` the program made itself, which never counts as a deliberate choice | `persistence.js` `ASUNA_EVENTS`; `settings.js` `deliberate` |
+| Asuna's own `asuna/stage`, `asuna/stage-result`, `asuna/schedule`, `asuna/collab`, `asuna/web-search`, `asuna/route`, `asuna/retry`, `asuna/stage-copy-replaced`, `asuna/stage-waited`, `asuna/input-stepped-aside`, `asuna/input-returned`, `asuna/stage-dropped`, `asuna/intake-unknown` | written `ignorable: true`, so plain DSH readers skip them; `asuna/route` names a `model/selection` the program made itself, which never counts as a deliberate choice | `persistence.js` `ASUNA_EVENTS`; `settings.js` `deliberate` |
 
 ## Package APIs
 

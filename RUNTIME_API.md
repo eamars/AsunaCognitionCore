@@ -9,7 +9,7 @@ The interfaces of the Asuna runtime: what a channel adapter, a persona or channe
 - [Channel API](#channel-api): [server and endpoints](#server-and-endpoints), [channels and routes](#channels-and-routes), [admission](#admission), [ask what the core admits](#ask-what-the-core-admits), [the routes the core serves](#the-routes-the-core-serves), [post a departure](#post-a-departure), [route keys](#route-keys), [receive an event](#receive-an-event), [platform notices](#platform-notices), [post a notice for her home](#post-a-notice-for-her-home), [claim public output](#claim-public-output), [fetch attachment bytes](#fetch-attachment-bytes), [record a platform receipt](#record-a-platform-receipt), [post a group's member list](#post-a-groups-member-list), [post the current media-link keys](#post-the-current-media-link-keys), [post her own mute in a group](#post-her-own-mute-in-a-group), [post a voice](#post-a-voice), [HTTP outcomes](#http-outcomes)
 - [Persona packages](#persona-packages): [persona model](#persona-model), [what she carries](#what-she-carries)
 - [Channel packages](#channel-packages): [kind module](#kind-module)
-- [Her tools](#her-tools)
+- [Her tools](#her-tools): [her turn notices](#her-turn-notices)
 - [Action capabilities](#action-capabilities): [tools a task is given](#tools-a-task-is-given), [web search and fetch](#web-search-and-fetch), [skills](#skills), [sandbox](#sandbox), [credentials](#credentials)
 - [Media and images](#media-and-images): [inbound media](#inbound-media), [voice messages](#voice-messages), [reading images](#reading-images), [sending pictures](#sending-pictures), [sending files](#sending-files), [received files](#received-files), [erased media](#erased-media)
 - [Schedules](#schedules): [rhythms](#rhythms), [what the owner sees](#what-the-owner-sees)
@@ -28,6 +28,7 @@ Where each part of Asuna runs. For anyone changing the code or writing a package
 | Persona packages | registered with the core plugin | a character's seeds, model, skills and preset | `packages/personas/<name>/`; contract in [Persona packages](#persona-packages) |
 | Channel packages | registered with the core plugin; the adapter runs in the integration sandbox or in the Host | one platform's kind module and adapter | `packages/channels/<name>/`; contract in [Channel packages](#channel-packages) |
 
+- The worker gets the path of the plugin's intake table as `ASUNA_INTAKE_TABLE` ([Her turn notices](#her-turn-notices)).
 - The worker gets the profile's data folder as `ASUNA_DATA_ROOT` (a checkout's `.runtime` when unset). The folder is the floor's `dataRoot` setting, else `$DSH_HOME/asuna/<profile>/` (`paths.js` `dataRoot`). A deployment's private files are in `<data>/private/`.
 - A worker that exits, and a start that fails, are tried again after 5, 15, 45 and 135 seconds and then every 5 minutes, never giving up; a start that succeeds clears the count. Each failed start writes an `Asuna worker could not start (attempt N)` line, and each restart is appended to `<data>/worker-restarts.jsonl`, the owner's log, read by nothing; past 256 KB it keeps its newest 128 KB, cut at a line (`index.js` `ready`, `startAgain`, `workerFailed`, `restart`; delays `START_RETRY_SECONDS`; `restart-tell.js` `appendLog`). One restart runs at a time: a second caller gets the one under way, and a request the worker sends during a restart runs after it with its own reason and `held`.
 - While her worker is down and the Host runs on (a start that failed, a worker that exited), the plugin keeps the open span in `<data>/worker-down.json` (`since`, `cause`, `tries`, `inside`), across retries and Host restarts. The worker reads the file at its start and never writes it. A completed start hands the span to the worker (`host.came_back`) without waiting for it, and again every 5 minutes while that worker runs until it is recorded (`HANDOVER_SECONDS`); the worker records one `host_stops` row with `how: worker_down`, and then the file is removed. A worker without that method (an older core candidate) leaves the file for a later one, and the row is written once whenever it is handed over. The plugin never fails a start over this file: a write is whole or not made (a temporary file renamed over it), and a failure is one `Asuna:` line in `restart/host.log`. A cause is a kind and a name only: `start_failed:<name>`, `exited:<code>` (`none` without one), `unknown`. While a span is open, a lease left behind is part of the same outage and writes no `killed` or `crashed` row; a Host stop that was not the worker's own exit is counted in the span's `inside`. Each `host_stops` row other than `planned` and `worker_restart` is one outage (`outage.js`, `host_stops.worker_down`).
@@ -910,6 +911,37 @@ Her tools: `src/asuna/role_tools.py` (`TOOLS`; where each is offered: `EVERYWHER
 | tasks with the action brain, their hand-back and failures | `src/asuna/tasks.py`, `src/asuna/handover.py`, `src/asuna/faults.py` |
 | her restarts | `src/asuna/restarts.py` |
 
+### Her turn notices
+
+The worker prepares a turn's context under the program's internal names; the plugin composes it (only what her session
+no longer shows, `packages/cognition-core/src/context-delivery.js`) and writes it as her notice, in the intake's form:
+every key in her words.
+
+- **The table.** `packages/cognition-core/src/intake.json` maps every internal key, a block's and every key inside it,
+  to her wording (`blocks`; `common` for a key a block does not word; `values` for codes; `prose` for a code name in
+  program text). Its `version` is recorded on each notice (`source.carried.version`) and is part of each block's
+  digest. A path keyed by data is marked `data` and its keys pass as they are. `packages/cognition-core/src/intake.js`
+  renders it: one entry per person under 说到的人, the program's rules as a list named by block (程序的规矩), the parts in
+  their order, empty values and codes in words. A key the table lacks is shown under its code name, written once per
+  process as the session event `asuna/intake-unknown` and the Host log, and listed in the stage's delivery record
+  (`intake_unknown`); the turn goes on.
+- **Both sides.** The plugin starts the worker with `ASUNA_INTAKE_TABLE`, the table's path. With it the worker sends
+  each character stage `system_intake` (the system text with no guide to the keys) and `intake` (the table's version)
+  beside `system`, and adds the facts the render needs (each row's number and time, the speaker's facts, a memory's
+  line, a thing's line and place, the group role as reported). The plugin draws the intake, and runs the stage with
+  `system_intake`, only when a stage carries both and the version is its own; otherwise it writes today's form with
+  `system`. `role_tool_specs` takes `intake` (the version): with the same table the tools come as the intake has them,
+  a block's fixed explanation in its tool's description, fixed for the session.
+- **Lines.** The rows a notice would carry (its history, a thread's lines, the speaker's last lines) come before it as
+  lines in one message of their own, each under its line's head, hers headed 你. Its source is
+  `{kind: 'asuna', form: 'lines', carried: {rows, version}}`: it records the rows it shows, the notice claims none, and
+  a row counts as shown while that message is on the surface; after a compaction the restore sends again what fell out,
+  lines as lines.
+- **Places.** A tool that takes a line or a memory takes its place: `feel`'s `ref` a line's number (〔n〕), 这条 (the
+  line that called her) or the line a memory was cut from; `promote_memory`'s `source_ids` a candidate's line. `visit`,
+  `errand`, `group_focus` and `set_policy`'s `tools_off` take a place by its name. Ids a tool takes back are kept and
+  still taken.
+
 ## Action capabilities
 
 What the action brain is given for a task, and the contract its commands run under. For anyone changing a capability, and for her action brain building on them.
@@ -1137,7 +1169,9 @@ does not declare `voice_in` keeps its placeholder.
   a message of their own, after the lines and right before her turn's notice: each under the first line her
   conversation shows for the line it came from (`People.label_line`: label, time, number), the pictures of one line
   under one head. Its source is `{kind: 'asuna', form: 'pictures'}`, never a line's. The notice carries no picture;
-  its `pictures_from_program` names each `ref` and its line. One that cannot be pulled or saved is left out.
+  its `pictures_from_program` names each `ref` and its line. One that cannot be pulled or saved is left out. In the
+  intake the message records the pictures it carries in `source.carried.pictures`; once it is compacted away, the
+  next restore sends the pictures block again.
 - A link its platform signs is signed again with the current [media key](#post-the-current-media-link-keys) before the fetch.
 - Pulled bytes are stored in the scoped blob store; how long each kind of stored picture lives is `src/asuna/media_life.py` (`POLICY`).
 

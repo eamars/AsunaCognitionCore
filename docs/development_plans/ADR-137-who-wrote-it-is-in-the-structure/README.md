@@ -507,6 +507,35 @@ it is a different setup: its skips and acts are compared within step 3, never di
 skips are tied to the quiz as an extra request inside a turn. Step 3 counts it again: in each staged turn of
 the spot checks, whether she does what the turn asks.
 
+### 9.6 Step 3, the spot checks (2026-11-28)
+
+The criteria were fixed before the first run (`.runtime/private/adr137/poc/step3-criteria.md`, sha256 `cb8b6fdc…`,
+unchanged; her rule that saying what a turn lacks counts as acting is in it). 304 requests to her route; the runner
+allows six steps, so these readings are compared within step 3. Results and captures:
+`.runtime/private/adr137/poc/step3-results.md`.
+
+**The mixed conversation**, the changeover's surface: the first notice in today's form, the later four in the
+intake's, their unchanged lists naming each block 「新名（旧代码名）」. Asked facts that only the old-form notice states,
+she read every one right (27 of 27): no old key read as its new name says, or the reverse. Two findings:
+- 「这个列表里另有 3 条同上」 was read as 4 (once here, once in §9.5's intake arm): with the ids gone she recounted from
+  earlier lists. The map's G3 now keeps a handle on folded items.
+- In the all-intake version she skipped the quiz in 6 of 10 runs, against 0 of 10 today and 1 of 10 mixed.
+
+**What she does with what woke her**, no quiz, today against the intake on every captured turn kind (the five group
+kinds of §9, a private chat, a home Web line, a note's wake):
+
+| | Today | Intake |
+|---|---|---|
+| acted on the wake | 58 of 70 | 59 of 70 |
+| ended silently | 11 (10 the group line not addressed to her) | 11 (the same 10) |
+| a returned task, a note's wake (turns the program opened) | 19 of 20 acted | 20 of 20 acted |
+
+No difference. The quiz skips do not carry over to the program's real requests: she takes up a returned task and a
+note's wake in the intake as she does today. The intake's notices are 11% to 20% smaller in every kind.
+
+Not captured: a home heartbeat (the demo persona has it off). Its keys, with every other key no capture exercised,
+are covered by the converter's unit tests at the build (§3.2 step 3).
+
 ## 10. Closes when
 
 - **D2a:** built, installed, and read the day it is installed: no notice's `event` carries the text of a line that

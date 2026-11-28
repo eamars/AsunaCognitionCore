@@ -528,13 +528,16 @@ kinds of §9, a private chat, a home Web line, a note's wake):
 |---|---|---|
 | acted on the wake | 58 of 70 | 59 of 70 |
 | ended silently | 11 (10 the group line not addressed to her) | 11 (the same 10) |
+| wrote body text and did not send it | 1 (the home line) | 0 |
 | a returned task, a note's wake (turns the program opened) | 19 of 20 acted | 20 of 20 acted |
 
 No difference. The quiz skips do not carry over to the program's real requests: she takes up a returned task and a
 note's wake in the intake as she does today. The intake's notices are 11% to 20% smaller in every kind.
 
-Not captured: a home heartbeat (the demo persona has it off). Its keys, with every other key no capture exercised,
-are covered by the converter's unit tests at the build (§3.2 step 3).
+**Not measured: a home heartbeat** (the demo persona has it off; the owner chose to go on to the review without it,
+2026-11-28). The converter's unit tests at the build cover only that its keys convert, not what she does: a heartbeat
+is the turn with no outside input, where the notice is all she has, so it is where a smaller notice could matter most
+(her reading). It is checked on her live turns after the install (§10).
 
 ## 10. Closes when
 
@@ -565,7 +568,8 @@ are covered by the converter's unit tests at the build (§3.2 step 3).
   - step 4: built with the converter's output as its test, installed, and read the day it is installed on her live
     turns: every notice written since the install is in the intake's form (no key outside the map, no `_from_program`,
     no id she cannot use), every person's entry states owner and role, notice size per turn against the week before,
-    and her skills' own checks pass (she runs them). Counts only.
+    her heartbeat turns (step 3 did not measure them): the share in which she does something, the week after against
+    the week before, and her skills' own checks pass (she runs them). Counts only.
   - the changeover closes when no surface carries an old-form notice (a count).
 - **The compaction rule** (§9.4): in the live compaction instruction, installed, and the first real checkpoint after
   it read for how it records a line that claims to be a notice; she is told which line and which version.

@@ -2,8 +2,10 @@
 
 The map for the intake (README §3.2). Built 2026-11-28 from the code on `main` (`d0bde28af160`): every key the
 program can write into a turn notice, read from where it is built (the inventory, with `file:line` for each key, is
-`.runtime/private/adr137/intake-map/inventory.md`; nothing was run). 95 keys can reach a notice; `held_back_from_program`
-is built only for a recall and never reaches one.
+`.runtime/private/adr137/intake-map/inventory.md`; nothing was run). The table has 97 rows: the 95 top-level keys
+that can reach a notice; `held_back_from_program`, a top-level key built only for a recall, which never reaches one;
+and `same_as_before`, which is not a block but sits inside folded lists. Read by her 2026-11-28 (0751); her changes
+are in.
 
 | Of the 95 keys | |
 |---|---|
@@ -22,12 +24,34 @@ is built only for a recall and never reaches one.
 - **G2 Notes.** A block's fixed `note` (an explanation the same every time) moves to the description of the tool that
   acts on the block; where no tool acts on it, into 「程序的规矩」, sent once per conversation and skipped when unchanged.
   A note worded for this turn stays with its block as a fact.
-- **G3 Ids.** An id no tool takes is dropped. An id a tool takes becomes a short handle in her words, the kind and a
-  number (「计划 2」「任务 1」「问题 3」「提案 1」「记忆 4」「图 2」「文件 1」「开关 1」「想法 5」「留意 1」「心情 3」), kept per
-  conversation by the program and mapped back by the tool. A place is named by its name (as `note.to` already takes
-  「家里」), never by its `g…` id. Document sections keep one name, 「节」 (today `section` in ledgers and `sid` in group
-  notes, for the same thing). Lines keep 〔n〕; 「这条」 is the line that called her.
-- **G4 People's words.** A line of this conversation arrives as a line and is pointed at by number. Words from elsewhere
+- **G3 Ids.** Three kinds, each handled its own way:
+  - an id no tool takes and she checks against nothing is dropped;
+  - an identifier she checks against another record stays exactly as it is: commit hashes, package ids,
+    `selections.*.candidate`, `loaded.commit` (her rule: she signs by commit and trusts an install only by
+    `loaded.commit`);
+  - an id a tool takes becomes a short handle in her words, the kind and a number (「计划 2」「任务 1」「问题 3」「提案 1」
+    「记忆 4」「图 2」「文件 1」「开关 1」「想法 5」「留意 1」「心情 3」).
+
+  **A handle is stable for good:** one number per object, assigned once from a counter per kind, stored with the
+  object, the same in every conversation, never reused and never renumbered. She writes handles into her ledgers,
+  group notes and notes, so a handle copied from one conversation into another, or read a month later, still names
+  the same thing. Its lifecycle:
+  - *create:* the counter assigns it when the object is created; objects that exist at the install get theirs once,
+    in creation order;
+  - *use:* the render shows it, and the tools resolve it back;
+  - *discard:* a deleted object's number is retired, never handed out again;
+  - *survive:* it is stored in Mongo with the object, so a restart or a compaction changes nothing.
+
+  A thing of another conversation she can reach (a picture by `ref` within 7 days, a file another group stored) is
+  shown by its handle like any other. A line of another conversation is named by where it is and its number there,
+  never left without one. A place is named by its name (as `note.to` already takes 「家里」), never by its `g…` id.
+  Document sections keep one name, 「节」 (today `section` in ledgers and `sid` in group notes, for the same thing).
+  Lines keep 〔n〕; 「这条」 is the line that called her.
+  **Build order:** every tool that takes an id accepts the new handle first, and keeps accepting today's ids until
+  the changeover closes, because old-form notices stay on her surface until their conversation's next compaction.
+  Only then does a notice stop showing today's id (`ref_index`, `event_id`).
+- **G4 People's words.** A line of this conversation arrives as a line, with its 〔n〕 at the end of its head (the
+  conversation's own number, which only grows), and is pointed at by that number. Words from elsewhere
   (another conversation, a memory, a peer line, a task's result) are a row with its speaker, where and when beside it.
   Every person named is a label; facts about a person sit in that person's entry under 「说到的人」.
 - **G5 Codes.** An English code or enum becomes words (`RECEIVED`, `inbound`, `own_item`, task states, `mentioned_account`,
@@ -35,8 +59,14 @@ is built only for a recall and never reaches one.
   Tool names and the values a tool takes stay as the tool names them.
 - **G6 Times.** Every time is on her clock face, as words or as `11/28 12:21` (today the settlement's `ts` is raw UTC).
 - **G7 Empty.** An empty value says so in words (「还没写过」「没有」「平台没说」).
-- **G8 Rules and facts.** Rules addressed to her are in 「程序的规矩」; facts are everywhere else. The request to think
-  first stays the last sentence of the turn's first message, where it is today (`coordinator.py:60`).
+- **G8 Rules and facts.** Rules addressed to her are in 「程序的规矩」; facts are everywhere else. Two exceptions, each
+  said where it applies, every time:
+  - the request to think first stays the last sentence of the turn's first message, where it is today
+    (`coordinator.py:60`);
+  - when someone called her, the fact carries her freedom with it, in the words it has today (`role_tools.CALLED_NOTE`:
+    「有人叫了你。回不回、什么时候回、回多少，由你定；先放着也可以，只是对方不会知道。」).
+    It is never skipped as unchanged, because a rule skipped as unchanged cannot answer what is handed to her in that
+    turn (her reading: an @ is not an IOU). Today it is sent once per conversation.
 
 What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's entry, **L** delivered as lines,
 **T** moved to a tool's description, **S** split into the keys named, **X** dropped.
@@ -45,14 +75,14 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 
 | Today | When | Becomes | Her key | Notes |
 |---|---|---|---|---|
-| `scene` | every turn | R | 在哪 | already words |
+| `scene` | every turn | R | 在哪, with 这里算不算家里 (「算」/「不算」) beside it | already words; home said in every turn, not by absence (G7) |
 | `speaker` | a person opened the turn | P | 那一行是谁说的 (the label); the person in 说到的人 | |
 | `woken_by_program` | the program opened the turn | R | 是什么叫醒了你 | already words (a versioned table) |
-| `session_class` | home | X | | 在哪 already says 家里 |
+| `session_class` | home | R | 这里算不算家里 (with 在哪) | today written only at home, so outside she infers it from absence; her rules (who opens first, the broken-line ladder, one message on a shared line) all turn on it |
 | `event` | every turn | S | 叫醒你的那一行 (`line`); 叫醒你的事 (`text`, a program-opened turn, with who wrote it from 是什么叫醒了你); 交回来的结果 (`trusted_context_events`, each a row with who wrote it) | `event_id` X: `feel` cites 「这条」 |
-| `ref_index` | every turn | X | | bookkeeping; what it let her cite is 「这条」 |
+| `ref_index` | every turn | X | | what it let her cite becomes 「这条」; dropped only after `feel` accepts 「这条」 and 〔n〕 (G3, build order) |
 | `attend_from_program` | a group turn after the gate chose to join | R | 你刚才为什么决定接话 | her own words |
-| `called_from_program` | someone called her | S | 为什么叫醒你 (the fact); 程序的规矩 (「回不回…由你定」) | |
+| `called_from_program` | someone called her | R | 有人叫了你 (`CALLED_NOTE`'s words, whole) | every called turn, never skipped as unchanged (G8) |
 | `speak_from_program` | platform conversations | S | 程序的规矩 (`sent` 说话的长度, `new_lines` 中途来的话, `one_self` 你是一个人); 叫醒你那一行之后又有人说了 (`quote`'s numbers, a fact); 能用的功能变了 (`leg`, a fact) | |
 | `group_continuity_from_program` | a group line, visit or note | S | 为什么叫醒你 (`wake_reason`, `attend.GATED`'s words); 那一行回复的是 (a line number, or 「没有回复哪一行」); 那一行 @ 了谁; 那一行是不是在回你 (`answers_her`); 和那一行有关的几行 (numbers; the rows L); 群里在跟的队形 (`chain`) | `topic_id`, `topic_via` X |
 
@@ -60,11 +90,11 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 
 | Today | When | Becomes | Her key | Notes |
 |---|---|---|---|---|
-| `unchanged_from_program` | a block unchanged since its last copy | R | 和上次一样、没再写 | lists blocks by their new names |
-| `repeated_from_program` | rows still visible were left out | R | 前面给过、这次没再列 | units in words (「44 行」) |
+| `unchanged_from_program` | a block unchanged since its last copy | R | 这几块整块没变 | lists blocks by their new names; her name |
+| `repeated_from_program` | rows still visible were left out | R | 这些行前面给过 | units in words (「44 行」); her name |
 | `restored_from_program` | after a compaction | R | 对话刚整理过 | the fact; the blocks follow in full |
 | `trimmed_from_program` | a notice over 48,000 characters | R | 太长、这次省掉的 | counts in words; its note G2 |
-| `same_as_before` | inside a folded list | R | 另有 N 条和上次一样 | with the handles (G3) |
+| `same_as_before` | inside a folded list | R | 这个列表里另有 N 条同上 | with the handles (G3); her name |
 | `carried_from_program` | the first notice of a carried session | R | 上一段对话的整理 | the old checkpoint, said to be the compactor's |
 
 ## 3. People
@@ -89,7 +119,7 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 | `notices_from_program` | held platform notices | R | 平台的通知 | rows: about whom, when, what |
 | `passed_from_program` | lines she let pass | R | 你看过、没接的 | |
 | `media_from_program` | the calling line has pictures, files, stickers | R | 那一行带的东西 | `ref` → 「图 n」; `source_message_id` → the line number |
-| `pictures_from_program` | the first delivery of a group turn with pictures | R | 这次的图 | handles; its note G2 |
+| `pictures_from_program` | the first delivery of a group turn with pictures | R | 这次随话来的图 | handles; its note G2; her name (others posted these; what she can send is 你能发的图) |
 | `pace_from_program` | group turns | R | 这里说话的节奏 | |
 | `recent_phrasing_from_program` | she repeats herself here | R | 你最近常说的说法 | |
 | `condensed_from_program` | the first turn after a group was condensed | R | 这个群的对话整理过 | |
@@ -149,6 +179,8 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 
 ## 7. Home only (places, nights, reviews, the Host)
 
+Every key in this section appears only in home turns, each under its own condition (the inventory gives each one).
+
 | Today | Becomes | Her key | Notes |
 |---|---|---|---|
 | `places_from_program` | R | 你待的地方 | places by name; the tools that take a place (`visit`, `group_focus`, `set_policy`) accept the name |
@@ -169,7 +201,7 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 | `dice_review_from_program` | R | 掷骰子的回顾 | the policy names she sets stay as `set_policy` names them |
 | `switches_from_program` | R | 开着的开关 | 「开关 n」 |
 | `host_from_program` | R | 程序停过的时候 | |
-| `restart_from_program` | R | 重启 | `loaded` in words. **Her skills cite this key (3 files)** |
+| `restart_from_program` | R | 重启 | commit hashes, package ids, `selections.*.candidate` and `loaded.commit` exactly as stored (G3); the rest in words. **Her skills cite this key (3 files)** |
 | `retrieval_diagnostic_from_host` | R | 找记忆时出了错 | the traceback X: what failed, in words |
 | `prior_input_failure_from_host` | R | 上次没处理成 | in words |
 

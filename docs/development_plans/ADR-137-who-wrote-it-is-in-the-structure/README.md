@@ -150,10 +150,14 @@ what the program checked (their number, whether they are the owner) share one se
 4. People's words arrive only as lines. A notice points at a line by its number and never copies it; the rows notices
    carry today (`delivered_history`, a thread's related lines, the speaker's tail) arrive as lines before the notice.
 5. No id she cannot use. What she cites gets a short handle that the program maps back: lines 〔n〕 as today, 「这条」,
-   memories 「记忆 n」; `feel` accepts them.
-6. Facts and the program's rules sit in separate parts; the rules are the program's only voice in the imperative. The
-   closing request to think first stays last, where it is (`coordinator.py:60`: said only in the system prompt, a
-   skipped first think was refused 1.75 times as often).
+   memories 「记忆 n」; `feel` accepts them. A handle is stable for good: one number per object, stored with it, the
+   same in every conversation, never reused or renumbered, because she writes handles into her ledgers and notes
+   (her reading, 0751; the lifecycle is `intake-map.md` G3). Identifiers she checks against another record (commit
+   hashes, package ids) stay exactly as they are.
+6. Facts and the program's rules sit in separate parts; the rules are the program's only voice in the imperative. Two
+   things stay with the fact they belong to, every time: the closing request to think first stays last, where it is
+   (`coordinator.py:60`: said only in the system prompt, a skipped first think was refused 1.75 times as often); and
+   when someone called her, her freedom to answer or not rides with that fact (`intake-map.md` G8).
 7. An empty value says so in words (「还没写过」, 「没有」).
 
 One wake in today's form and in the intake's is in `.runtime/private/adr137/poc/today-format.md` and

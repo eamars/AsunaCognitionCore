@@ -646,7 +646,7 @@ class TaskService:
             if task.get('native_session_id') or original.get('native_session_id'):
                 event['native_session_id']=task.get('native_session_id') or original['native_session_id']
             if task.get('errand_place'):
-                event['text']+='这件是差事带出来的，托话的那边是 %s（errand 的 place 照抄它）。'%task['errand_place']
+                event['text']+='这件是差事带出来的，托话的那边是 %s（errand 的 place 照抄它，或写那边的名字）。'%task['errand_place']
             if group := program_group_context(source):
                 event['group_context'] = group
             # 原样回传那个值：窄授权任务的反馈回合也要拿得到它，否则 task 的 message 会被判成授权不一致。

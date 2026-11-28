@@ -164,13 +164,52 @@ MEMORY_SOURCE_RULES_INTAKE = ('算作「别人说的」是那个人说过的话�
 
 def refs(context):
     """Every id she may cite in this turn: the turn's own event, ref_index, the document sections, and the memories and
-    tasks shown in their own blocks."""
+    tasks shown in their own blocks; under the intake (ADR-137 D1) also the lines she may name by their place."""
     event_id=context['event'].get('event_id') if isinstance(context.get('event'),dict) else None
     return list(dict.fromkeys([*([event_id] if event_id else []),*(context.get('ref_index') or []),
                                *(context.get('doc_refs_from_program') or []),
                                *[m.get('_id') for m in context.get('memories') or [] if isinstance(m, dict) and m.get('_id')],
                                *[t.get('_id') for t in context.get('task_state_from_program') or []
-                                 if isinstance(t, dict) and t.get('_id')]]))
+                                 if isinstance(t, dict) and t.get('_id')],
+                               *(places(context).values() if _intake.on() else ())]))
+
+
+def places(context):
+    """What she may name by its place in this turn (ADR-137 D1, map G3), place -> the id the program keeps: 这条 the
+    line that called her, 〔n〕 a line of this conversation the turn shows, a memory that is a line by that line."""
+    out={}
+    if context.get('ref_index'):
+        out['这条']=context['ref_index'][0]
+    group=context.get('group_continuity_from_program') if isinstance(context.get('group_continuity_from_program'),dict) else {}
+    for row in [*(context.get('delivered_history') or []),*(group.get('related_messages') or []),
+                *(group.get('current_speaker_tail') or [])]:
+        if isinstance(row,dict) and isinstance(row.get('scene_seq'),int) and row.get('_id') and not row.get('scene'):
+            out.setdefault('〔%d〕'%row['scene_seq'],row['_id'])
+    for fact in context.get('memories') or []:
+        if isinstance(fact,dict) and fact.get('line_place') and fact.get('_id'):
+            out.setdefault(fact['line_place'],fact['_id'])
+    return out
+
+
+def cited(context, value):
+    """The id a place she wrote stands for (这条, 〔12〕 or 12, 某群〔12〕), else the value as she wrote it."""
+    text=str(value).strip() if isinstance(value,str) else value
+    if not isinstance(text,str):
+        return value
+    found=places(context)
+    if text in found:
+        return found[text]
+    bare=text.strip('〔〕[]「」 ')
+    return found.get('〔%s〕'%bare,value) if bare.isdigit() else value
+
+
+def shown_refs(context):
+    """What a refusal lists as usable under the intake: the places, then the ids still shown (memories that are not a
+    line, tasks, document sections)."""
+    named=places(context)
+    ids=set(named.values())
+    return [*named,*[ref for ref in refs(context) if ref not in ids and not str(ref).startswith(('in-','channel-'))
+                     and ref!=(context.get('event') or {}).get('event_id')]]
 
 
 CONTEXT_TAIL = ('understanding_update_from_program', 'action_capabilities_from_program', 'proactive_from_program',
@@ -693,7 +732,7 @@ class ContextBuilder:
         undelivered=message_records.outgoing(self.store,scene['_id'],['READY','QUEUED_EXTERNAL','SENDING','FAILED','UNKNOWN']).rows(
             newest_first=True,limit=4,fields=['text','delivery_state','author','platform_receipt.response.reason',
             'platform_receipt.response.retcode','action.kind','file.name','failure','failure_detail',
-            'platform_receipt.response.platform'])
+            'platform_receipt.response.platform',*(['scene_seq'] if _intake.on() else [])])     # its place (ADR-137 D1)
         for row in undelivered:
             row['text']=excerpt(row.get('text'),HISTORY_ROW_CHARS)
             response=((row.get('platform_receipt') or {}).get('response') or {})

@@ -200,7 +200,8 @@ function sameAsBefore(folded, options = {}) {
   if (options.version) return { __same: true, count: folded.length, states: [...states],
     handles: folded.map(item => item.rule_of ? { rule_of: item.rule_of }
       : Number.isInteger(item.scene_seq) ? '〔' + item.scene_seq + '〕'
-        : typeof item.place === 'string' && typeof item.name === 'string' ? item.name : handleFor(options)(item))
+        : typeof item.place === 'string' && typeof (item.name ?? item.group) === 'string' ? item.name ?? item.group
+          : handleFor(options)(item))
       .filter(Boolean) };
   const tally = [...states].map(([state, count]) => state + ' ' + count).join('、');
   const handles = folded.map(handleOf).filter(Boolean);

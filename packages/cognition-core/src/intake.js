@@ -39,8 +39,6 @@ export const HANDLES_INTAKE = ['label', 'rule_of'];
 /** The blocks merged into one entry per person (map §3). */
 const PEOPLE_SOURCES = ['speaker_facts', 'sender_identity', 'people_from_program', 'relationship',
   'relationship_shared_from_program', 'watched_from_program'];
-/** Blocks whose note is in a tool's description (map G2): the note leaves the notice. */
-const NOTE_IN_TOOL = new Set(['note_places_from_program', 'pictures_from_program', 'understanding_update_from_program']);
 /** A block wholly in a tool's description (map rows T). */
 const BLOCK_IN_TOOL = new Set(['how_to_record_from_program']);
 /** speak_from_program's rules (map §1): each a rule of its own, named by its words. */
@@ -71,13 +69,14 @@ export function intakeContext(context, { sceneKind } = {}) {
       value = kept;
     }
     if (key === 'understanding_update_from_program' && plain(value)) {
-      const { note: _note, available: _available, ...kept } = value;
+      const { available: _available, ...kept } = value;
       if (!Object.keys(kept).length) continue;
       value = kept;
     }
     if (plain(value) && typeof value.note === 'string') {
       const { note, ...kept } = value;
-      if (!NOTE_IN_TOOL.has(key)) rules.push({ rule_of: key, rule: note });
+      // A fixed note that is a tool's own explanation the worker has already moved there (map G2).
+      rules.push({ rule_of: key, rule: note });
       if (!Object.keys(kept).length) continue;
       value = kept;
     }
@@ -148,6 +147,8 @@ function peopleEntries(context, sceneKind, rules) {
 }
 
 const roleWord = code => TABLE.values.role[code] ?? '平台没说';
+/** Fields that hold the program's own words wherever they are (her own notes on a credential are hers: own_notes). */
+const PROGRAM_WORDS = new Set(['note', 'clock_note', 'sources']);
 
 // ── the render ────────────────────────────────────────────────────────
 
@@ -188,7 +189,7 @@ function word(s, value, path, ctx) {
   if (isSame(value)) return sameLine(value, ctx.names);
   if (Array.isArray(value)) return value.map(item => word(s, item, path, ctx));
   if (typeof value === 'boolean') return s?.bool ? s.bool[value ? 0 : 1] : value;
-  if (typeof value === 'string') return s?.values ? valueTable(s.values)[value] ?? value : value;
+  if (typeof value === 'string') return s?.values ? valueTable(s.values)[value] ?? value : s?.prose ? prose(value) : value;
   if (!plain(value)) return value;
   if (s?.data) {
     const strip = s.strip_key ? new RegExp(s.strip_key, 'g') : null;
@@ -200,9 +201,11 @@ function word(s, value, path, ctx) {
   for (const [key, inner] of Object.entries(value)) {
     if (key === 'same_as_before') { same = inner; continue; }
     if (key === 'items' && !s?.keys?.items) { list = word(s, inner, path, ctx); continue; }
-    const sub = spec(s?.keys?.[key] ?? TABLE.common[key]);
+    let sub = spec(s?.keys?.[key] ?? TABLE.common[key]);
     if (!sub) { ctx.unknown(path + '.' + key); out[key] = inner; continue; }
     if (sub.drop) continue;
+    // The program's own explanations inside a block (its notes, a plan's clock) name keys by their wording (map §8).
+    if (PROGRAM_WORDS.has(key) && !s?.own_notes) sub = { ...sub, prose: true };
     out[sub.as ?? key] = word(sub, inner, path + '.' + key, ctx);
   }
   // A list with nothing beside it but the folded line reads as the list (the folded line its last entry).
@@ -283,7 +286,8 @@ export function renderIntake(composed, { full = {}, old = new Set() } = {}) {
       case 'event': {
         if (!plain(value)) continue;
         if (value.line) put('叫醒你的那一行', value.line);
-        if (typeof value.text === 'string') body.push(['叫醒你的事', value.text]);
+        // What a turn the program opened says is the program's (or her action side's) words; a person's are never renamed.
+        if (typeof value.text === 'string') body.push(['叫醒你的事', context.woken_by_program ? prose(value.text) : value.text]);
         if (Array.isArray(value.trusted_context_events) && value.trusted_context_events.length)
           body.push(['交回来的结果', word(spec(s.keys.trusted_context_events), value.trusted_context_events, 'event.trusted_context_events', ctx)]);
         for (const field of Object.keys(value)) if (!['line', 'text', 'trusted_context_events', 'event_id'].includes(field))
@@ -322,6 +326,15 @@ export function renderIntake(composed, { full = {}, old = new Set() } = {}) {
         const named = item => plain(item) && item.line_place ? (({ _id: _id, ...rest }) => rest)(item) : item;
         const items = Array.isArray(value) ? value.map(named) : value;
         body.push([s.as, word(s, items, key, ctx)]);
+        continue;
+      }
+      case 'undelivered_outbound_not_public': {
+        // Her line not sent yet has its number already (it was queued with one): named by it (map G3).
+        const named = item => plain(item) && Number.isInteger(item.scene_seq)
+          ? (({ _id: _id, scene_seq: seq, ...rest }) => ({ line: '〔' + seq + '〕', ...rest }))(item) : item;
+        const list = Array.isArray(value) ? value.map(named)
+          : plain(value) && Array.isArray(value.items) ? { ...value, items: value.items.map(named) } : value;
+        body.push([s.as, word(s, list, key, ctx)]);
         continue;
       }
       case 'speak_from_program':

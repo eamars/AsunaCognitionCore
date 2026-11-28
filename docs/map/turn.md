@@ -57,7 +57,10 @@ Builds what her turn shows her: `ContextBuilder.prepare` reads one event's scene
 
 - def `calling_line` — The number of the line that called her, in the form of a label line's, else None (ADR-108 D2, A3; ADR-137 D2): the notice names that line by it, a platform line and a line from the local chat alike.
 - def `landing_lost` — The parts of her delivered line the platform did not store, in words; None when it stored what was sent.
-- def `refs` — Every id she may cite in this turn: the turn's own event, ref_index, the document sections, and the memories and tasks shown in their own blocks.
+- def `refs` — Every id she may cite in this turn: the turn's own event, ref_index, the document sections, and the memories and tasks shown in their own blocks; under the intake (ADR-137 D1) also the lines she may name by their place.
+- def `places` — What she may name by its place in this turn (ADR-137 D1, map G3), place -> the id the program keeps: 这条 the line that called her, 〔n〕 a line of this conversation the turn shows, a memory that is a line by that line.
+- def `cited` — The id a place she wrote stands for (这条, 〔12〕 or 12, 某群〔12〕), else the value as she wrote it.
+- def `shown_refs` — What a refusal lists as usable under the intake: the places, then the ids still shown (memories that are not a line, tasks, document sections).
 - def `catch_up` — A group's history for her turn (newest first): the last 12 lines, plus every line since she last spoke there, reaching back at least 10 and at most 60 minutes (attend.py's window), at most 40 lines.
 - def `order_context` — Fixed head, ordered blocks (persona order, then the core default for the rest), fixed tail.
 - def `ledger_block` — Every ledger she can read here, each within its per-turn limit (context_budget.note_view).

@@ -559,12 +559,18 @@ class AffectLedger:
     def _kinds(self):
         return '、'.join(spec.get('label') or key for key, spec in self.model.get('kinds', {}).items()) or '（种类表是空的）'
 
-    def check(self, item, refs, where='这次给你的引用、记忆或手上的事'):
+    def check(self, item, refs, where='这次给你的引用、记忆或手上的事', shown=None):
         """Program gates for a committed event (§6.4): any failure refuses only this item."""
         if not self.enabled:
             raise AffectError('AFFECT_DISABLED', '情感账没开；重试也一样')
         if item.get('ref') not in refs:
             from .config import refs_usable
+            if shown is not None:
+                # ADR-137 D1 (map G3): what she can name is listed by its place.
+                raise AffectError('AFFECT_REF_NOT_IN_INDEX', '%s不在%s里；ref 写触动你的那一行的编号（〔n〕）、「这条」，'
+                                  '或照抄一条记忆、手上的事、文档段落的编号。%s'
+                                  % ('没写 ref，' if not item.get('ref') else 'ref「%s」' % echoed(item['ref']), where,
+                                     refs_usable(shown)))
             raise AffectError('AFFECT_REF_NOT_IN_INDEX', '%s不在%s里；ref 照抄%s里触动你的那条（消息或记忆）的 id。%s'
                               % ('没写 ref，' if not item.get('ref') else 'ref「%s」' % echoed(item['ref']), where, where,
                                  refs_usable(refs)))
@@ -580,8 +586,9 @@ class AffectLedger:
             raise AffectError('AFFECT_KIND_UNKNOWN', 'kind「%s」不在种类表里；照抄种类表里的一个：%s%s'
                               % (echoed(kind), self._kinds(), '，或者不写 kind、写 direction' if self.model.get('allow_untyped', True) else ''))
         if not kind and not self.model.get('allow_untyped', True):
-            raise AffectError('AFFECT_KIND_REQUIRED', '这份情感账要写 kind：how_to_record_from_program.kinds 里的一个：%s'
-                              % self._kinds())
+            from . import intake
+            raise AffectError('AFFECT_KIND_REQUIRED', '这份情感账要写 kind：%s里的一个：%s'
+                              % ('feel 的 kind 能选的' if intake.on() else 'how_to_record_from_program.kinds ', self._kinds()))
         for field in ('half', 'half_arl'):
             if item.get(field) is not None and float(item[field]) < 0:
                 raise AffectError('HALF_LIFE_MUST_BE_POSITIVE', field)
@@ -595,8 +602,9 @@ class AffectLedger:
         row instead of raising EVENT_IMMUTABLE.
         """
         if refs is None:
-            from .context import refs
-            self.check(item, refs(ep['context']))
+            from .context import refs, shown_refs
+            from . import intake
+            self.check(item, refs(ep['context']), shown=shown_refs(ep['context']) if intake.on() else None)
         else:
             self.check(item, refs, '这条提案当时的 ref_index（照抄提案里的 ref）')
         source_scope = visibility.owner_private_scope(self.persona) if cls == visibility.OWNER_PRIVATE else ep['scope_key']
@@ -619,10 +627,11 @@ class AffectLedger:
         except AffectError as error:
             found.append(error)
             numeric = None
-        from .context import refs
+        from .context import refs, shown_refs
+        from . import intake
         try:
             self.check(numeric if numeric is not None else {'ref': item.get('ref'), 'kind': kind_key(self.model, item.get('kind'))},
-                       refs(ep['context']))
+                       refs(ep['context']), shown=shown_refs(ep['context']) if intake.on() else None)
         except AffectError as error:
             if numeric is not None or error.code == 'AFFECT_REF_NOT_IN_INDEX':
                 found.append(error)

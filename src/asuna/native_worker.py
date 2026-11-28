@@ -1496,7 +1496,10 @@ class BusinessWorker:
                       if args.get('session_id') else None)
             if not record:
                 return declared_specs(all_specs())
-            strict = session_specs(self.app.store, record['scene_id'], record.get('person_id'))
+            from . import intake
+            # ADR-137 D1: as the intake has them, when the plugin draws it with the table this worker reads.
+            drawn = intake.on() and args.get('intake') == intake.version()
+            strict = session_specs(self.app.store, record['scene_id'], record.get('person_id'), intake=drawn)
             speak = next((spec for spec in strict if spec['name'] == 'speak'), None)
             specs = declared_specs(strict)          # what DSH registers and the model reads (ADR-108 D4b)
             self.app.store.audit(record['_id'], 'session.tools', {

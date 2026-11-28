@@ -160,7 +160,7 @@ AFFECT_FIELDS = {
     'intensity': _s('多强'),
     'arousal': _s('多激动，可省略'),
     'direction': _s('好或坏；种类本身带好坏时不写', enum=['好', '坏']),
-    'ref': _s('触动你的那件事：照抄它旁边的 id'),
+    'ref': _s('触动你的那件事：一行的编号（〔n〕）或「这条」＝叫你的那条，记忆出自的那一行，或照抄它旁边的编号'),
     'why': _s('来由'),
     'cost': _s('代价，可省略'),
     'open': {'type': 'boolean', 'description': '没解决、要挂着的事写 yes'},
@@ -263,6 +263,7 @@ def speak_parts(scene_id):
 
 from . import understanding as _understanding
 from . import tool_schema
+from . import intake as _intake
 from . import notes as _notes, places as _places
 # ADR-099: a thought taken from the model's thinking is stored up to this long (a summary runs to 2,000 or so).
 THINKING_STORED_CHARS = 4000
@@ -448,7 +449,7 @@ TOOLS = {
         'parameters': {'key': _s('参数名，或 tools_off、switch_off', required=True),
                        'value': {'type': 'json', 'description': '新的值', 'required': True},
                        'reason': _s(limit=2000, description='为什么', required=True),
-                       'place': _s('tools_off：哪个对话，写它的 place'),
+                       'place': _s('tools_off：哪个对话，写它的名字（或 place）'),
                        'hours': {'type': 'integer', 'description': 'tools_off：多少小时'}},
     },
     'feel': {
@@ -494,7 +495,7 @@ TOOLS = {
         'description': ('出门去你在的一个群看看：place 写想去哪个群，intent 写想去做什么，topic 写想聊的话头'
                          '（会原样带过去，写你愿意在那儿说的）。到了那儿你看到现场，再决定说不说；看到的下次带回来。'
                          '那边留下的是你写的原样；平台上实际显示成什么样，这里看不到。想晚点去就用 plan 定时间。'),
-        'parameters': {'place': _s('想去哪个群：它的 place', required=True),
+        'parameters': {'place': _s('想去哪个群：它的名字（或 place）', required=True),
                        'intent': _s('去做什么', required=True, enum=['start_topic', 'share_picture', 'check_in', 'write_notes']),
                        'topic': _s(limit=_places.TOPIC_CHARS, description='想聊的话头，可省略'),
                        'artifact_id': _s('intent=share_picture 时想分享的那张图（可省略，到了再挑）')},
@@ -503,7 +504,7 @@ TOOLS = {
         'description': ('出门办事：去一个群或一处私聊，说一件你想说的事、办一件你想办的事。place 写去哪儿；'
                          'request 写想带过去的话或想办的事；exactly=yes 你想原样转达。你到那边时带着家里的权限；'
                          '那边的人只看得到你说出口的话，到了那边怎么说、说不说由你定。办成没有，回来看得到；那边的人怎么回，留在那边。'),
-        'parameters': {'place': _s('去哪儿：那一处的 place', required=True),
+        'parameters': {'place': _s('去哪儿：那一处的名字（或 place）', required=True),
                        'request': _s(limit=500, description='想带过去的话或想办的事', required=True),
                        'exactly': {'type': 'boolean', 'description': 'yes：原样转达'},
                        'artifact_id': _s('想一起带过去的一张图或一个文件（可省略）')},
@@ -539,7 +540,7 @@ TOOLS = {
                          'rest 你想让它歇着（歇着的群只有 @ 你、回你、你在等的回话和你留意的人会叫你，话照存照能查）。'
                          'place 写哪个群，不写就是这个群。你当管理员的群一直常驻。' + FOCUS_CONDENSE + FOCUS_MUTE),
         'parameters': {'op': _s('做什么', required=True, enum=['list', 'active', 'rest', 'condense', 'keep', 'mute', 'unmute']),
-                       'place': _s('哪个群：它的 place，可省略（在群里就是这个群）'),
+                       'place': _s('哪个群：它的名字（或 place），可省略（在群里就是这个群）'),
                        'hours': {'type': 'integer', 'description': 'mute：多少小时'}},
     },
     'ask': {
@@ -808,7 +809,7 @@ def declared_specs(specs):
     return [{**spec, 'parameters': tool_schema.declared(spec['name'], spec['parameters'])} for spec in specs]
 
 
-def session_specs(store, scene_id, person_id=None):
+def session_specs(store, scene_id, person_id=None, intake=False):
     """Her tools as one conversation shows them: `speak` with the parts and the quote its channel's adapter declared
     (ADR-079 §9.7), and each option left out that no turn there can use (`placed_spec`, ADR-087 §4.3); the rest as
     all_specs. Given when the session starts, so a session's tools never change. `person_id`: who the conversation is
@@ -821,6 +822,8 @@ def session_specs(store, scene_id, person_id=None):
     if thinking_mode(store.config):
         out = [spec for spec in out if spec['name'] != 'think']           # ADR-099: no think
     out = [_session_words(store, spec, cls) for spec in out]
+    if intake:
+        out = [_intake_words(store, spec) for spec in out]
     kinds = speak_kinds(store, scene)
     if not kinds:
         return out
@@ -850,6 +853,34 @@ def _session_words(store, spec, cls):
         names = [notes.HOME_NAME] + notes.owner_chat_names(store.config)
         return {**spec, 'parameters': {**spec['parameters'], 'to': {**spec['parameters']['to'], 'description': '送到哪儿',
                                                                    'enum': names}}}
+    return spec
+
+
+# ADR-137 D1 (map G2): a block's fixed explanation, under the intake, is in the description of the tool that acts on
+# it; the same for the whole conversation (N8: the tools sit in the cached prefix).
+INTAKE_READ_IMAGE = ('这次随话来的图里列的那几张，已经作为图片跟那一次一起给你了，不用再 read_image；别的图照旧用 read_image'
+                     '（ref 照抄图旁标的）。哪张没出现，就是没拉下来，用 read_image 再看一次也行。')
+INTAKE_NOTE = '便条能送到的地方里列着它能送去哪儿；那边下一次会读到它，也可能照着说出来。'
+
+
+def _intake_words(store, spec):
+    """A tool as the intake gives it (ADR-137 D1): the explanation its block carried today, in its own description."""
+    if spec['name'] == 'feel':
+        from .affect import AffectLedger, recording_guide
+        from .render import model_and_policy
+        persona = (store.config.get('chat') or {}).get('persona')
+        if not persona:
+            return spec
+        guide = recording_guide(AffectLedger(store, persona, *model_and_policy(store, persona)).model)
+        rule = '记一笔时：%s%s。' % (guide['direction'], '；每一笔都要写 cost' if guide['cost_required'] else '')
+        return {**spec, 'description': spec['description'] + rule}
+    if spec['name'] == 'understand_person':
+        from .context import UNDERSTANDING_NOTE
+        return {**spec, 'description': spec['description'] + _intake.prose(UNDERSTANDING_NOTE)}
+    if spec['name'] == 'read_image':
+        return {**spec, 'description': spec['description'] + INTAKE_READ_IMAGE}
+    if spec['name'] == 'note':
+        return {**spec, 'description': spec['description'] + INTAKE_NOTE}
     return spec
 
 
@@ -3285,10 +3316,10 @@ class RoleTools:
             row = switches.clear(self.store, ep, args.get('value'), ready=self.checkpoint)
             return {'done': '这个开关关了：%s' % switches.WORDS[row['kind']] + '：' + row['label']}
         place = self._text(args, 'place', 40)
-        found = places.find(self.store.config, place)
+        found = places.find(self.store.config, place, self.store)
         if not found:
-            raise Refused('没有「%s」这个地方；place 照抄能去的地方或 group_focus 的 list 里的 place。' % echoed(place),
-                          ['PLACE_UNKNOWN'])
+            raise Refused('没有「%s」这个地方；place 写能去的地方或 group_focus 的 list 里一处的名字（或它的 place）。'
+                          % echoed(place), ['PLACE_UNKNOWN'])
         tools = args.get('value')
         if not isinstance(tools, list) or not all(isinstance(t, str) for t in tools):
             raise Refused('tools_off 的 value 是工具名的列表（比如 ["sticker", "delegate"]）；空列表就是全部恢复。', ['ARGS_TYPE'])
@@ -3382,6 +3413,10 @@ class RoleTools:
         fields = {k: v for k, v in args.items() if k in AFFECT_FIELDS and v is not None}
         # A feeling is recorded, settled or adopted as the place the turn acts for would: its people, its scope.
         place = self._as_place(ep)
+        if fields.get('ref') is not None:
+            # ADR-137 D1 (map G3): a line by its number or 这条, a memory that is a line by that line; ids as before.
+            from .context import cited
+            fields['ref'] = cited(place.get('context') or {}, fields['ref'])
         if op == 'record':
             fields, landed = self._feel_who(place, fields, ledger)
             for error in ledger.record_problems(place, fields):
@@ -3768,15 +3803,15 @@ class RoleTools:
         place = self._text(args, 'place', 40, required=False)
         here = scene_records.get(self.store, ep['scene_id'])
         if place:
-            found = places.find(self.store.config, place)
+            found = places.find(self.store.config, place, self.store)
             if not found:
-                raise Refused('没有「%s」这个群；place 照抄 group_focus 的 list 或能去的地方里的 place。' % echoed(place),
-                              ['PLACE_UNKNOWN'])
+                raise Refused('没有「%s」这个群；place 写 group_focus 的 list 或能去的地方里一处的名字（或它的 place）。'
+                              % echoed(place), ['PLACE_UNKNOWN'])
             scene = scene_records.get(self.store, found[0])
         elif (here or {}).get('kind') == 'group':
             scene = here
         else:
-            raise Refused('在家里要写 place：照抄 group_focus 的 list 或能去的地方里的 place。', ['ARGS_MISSING'])
+            raise Refused('在家里要写 place：group_focus 的 list 或能去的地方里一处的名字（或它的 place）。', ['ARGS_MISSING'])
         if not scene:
             raise Refused('这个群还没有记录（还没人在那儿说过话）；等有人说话以后再改。', ['GROUP_NOT_RECORDED'])
         if op in ('condense', 'keep'):
@@ -4008,7 +4043,12 @@ class RoleTools:
             self._text(item, field, 2000)
         if not isinstance(item.get('source_ids'), list) or not item['source_ids'] or not all(
                 isinstance(x, str) for x in item['source_ids']):
-            raise Refused('source_ids 是来源 id 的列表（至少一条，都是文字）：照抄 promotion_candidates 里的 id。', ['ARGS_TYPE'])
+            raise Refused('source_ids 是来源的列表（至少一条，都是文字）：照抄 %s 里的编号或那一行。'
+                          % _intake.named('promotion_candidates', '可以提升的记忆'), ['ARGS_TYPE'])
+        # ADR-137 D1 (map G3): a candidate that is a person's line, by that line; ids as before.
+        candidates = ((ep.get('context') or {}).get('settlement_from_program') or {}).get('promotion_candidates') or []
+        by_line = {c['line_place']: c['memory_id'] for c in candidates if isinstance(c, dict) and c.get('line_place')}
+        item['source_ids'] = [by_line.get(x.strip(), x) for x in item['source_ids']]
         return promote(self.store, ep, item, key='promote:' + call_id, ready=self.checkpoint), False
 
 

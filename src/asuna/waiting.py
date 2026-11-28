@@ -15,7 +15,7 @@ from .records import episodes as episode_records
 HORIZON = timedelta(hours=1)
 SHOWN_HOME = 5
 EXCERPT = 30
-NOTE = '你点过名（@ 或 wait=yes）、到现在还没在那边开口的人，一小时以内的。对方一开口就不再列；过了一小时自己消失。'
+NOTE = '你点过名（@ 了或在回，没写 wait=no）、到现在还没在那边开口的人，一小时以内的。对方一开口就不再列；过了一小时自己消失。'
 
 
 def _excerpt(text):

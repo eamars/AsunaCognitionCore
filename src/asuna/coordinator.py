@@ -70,6 +70,21 @@ UNSENT_CHARS = 40
 REPLY_THINK_NOTE = '这一次还没写心里话：先调用 think，再用 speak 说话；不说就不再调用工具。'
 
 
+def _without_tool_notes(context):
+    """Under the intake (ADR-137 D1, map G2) a block's fixed explanation is in the description of the tool that acts on
+    it (role_tools._intake_words), not in the notice; what a note says of this turn only stays."""
+    from . import notes as _notes
+    from .context import UNDERSTANDING_NOTE
+    out=dict(context)
+    for key,fixed in (('pictures_from_program',role_tools.PICTURES_NOTE),('note_places_from_program',_notes.PLACES_NOTE),
+                      ('understanding_update_from_program',UNDERSTANDING_NOTE)):
+        block=out.get(key)
+        if isinstance(block,dict) and isinstance(block.get('note'),str) and block['note'].startswith(fixed):
+            rest=block['note'][len(fixed):]
+            out[key]={**{k:v for k,v in block.items() if k!='note'},**({'note':rest} if rest else {})}
+    return out
+
+
 def _intake_cause(diagnostic):
     """What stopped a turn, in words (ADR-137 D1, map §10): the stored failure's first line without paths or a
     traceback; the record keeps the whole."""
@@ -443,6 +458,8 @@ class Coordinator:
         drawn=intake.on() and composes
         if not drawn:
             context=block_guide.strip(context)
+        else:
+            context=_without_tool_notes(context)
         if pulled:
             fresh=episode_records.get(self.store, ep['_id'])
             self._update(fresh,looked=[*dict.fromkeys([*(fresh.get('looked') or []),*(ref for ref,_,_ in pulled)])])

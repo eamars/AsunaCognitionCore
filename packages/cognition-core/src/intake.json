@@ -258,7 +258,8 @@
     }},
     "delivered_history": {"as": "前面的话"},
     "undelivered_outbound_not_public": {"as": "你说了、还没发出去的", "keys": {
-      "_id": "编号", "text": "说的", "delivery_state": "现在", "speaker": {"drop": true}
+      "_id": "编号", "line": "是哪一行", "scene_seq": {"drop": true}, "text": "说的", "delivery_state": "现在",
+      "speaker": {"drop": true}
     }},
     "unsent_from_program": {"as": "你上次写了没发出去的"},
     "notices_from_program": {"as": "平台的通知"},
@@ -356,8 +357,8 @@
     "your_pictures_from_program": {"as": "你画过的图", "keys": {
       "items": {"as": "各张", "keys": {"artifact_id": "artifact_id", "at": "什么时候画的"}}
     }},
-    "credentials_from_program": {"as": "你能用的凭据", "keys": {
-      "items": {"as": "各个", "keys": {"name": "名字", "note": "说明", "env": "环境变量名"}}
+    "credentials_from_program": {"as": "你能用的凭据", "own_notes": true, "keys": {
+      "items": {"as": "各个", "own_notes": true, "keys": {"name": "名字", "note": "说明", "env": "环境变量名"}}
     }},
     "ideas_from_program": {"as": "你记下的想法", "keys": {
       "items": {"as": "各条", "keys": {"_id": "编号", "idea": "想法", "why": "为什么", "from": "从哪来", "where": "在哪想到的",
@@ -417,7 +418,7 @@
       "arrives": {"as": "送到以后（按地方的种类）", "data": true}
     }},
     "errand_places_from_program": {"as": "能托人跑腿的地方", "keys": {
-      "place": "place", "name": "地方", "kind": "是什么"
+      "place": {"drop": true}, "name": "地方", "kind": "是什么"
     }},
     "errands_from_program": {"as": "你托的事", "keys": {
       "items": {"as": "各件", "keys": {"to": "托到哪", "asked": "托的是", "state": "现在怎样", "at": "什么时候"}}
@@ -440,7 +441,7 @@
       "readable": "能看的对话", "canonical_person": "是同一个人"
     }},
     "places_from_program": {"as": "你待的地方", "keys": {
-      "items": {"as": "各处", "keys": {"place": "place", "group": "群", "focus": "在不在跟", "muted_until_at": "静音到什么时候",
+      "items": {"as": "各处", "keys": {"place": {"drop": true}, "group": "群", "focus": "在不在跟", "muted_until_at": "静音到什么时候",
         "muted_you": "你在那边被禁言", "now": "现在那边", "last_line_at": "最后一句话什么时候", "people": "人",
         "you_spoke_at": "你上次说话", "you": "你", "your_notes": "你给那边记的", "can_visit": "能不能去",
         "last_visit": "上次去", "last_visit_at": "上次去是什么时候", "called_you": "有人叫过你"}},
@@ -595,6 +596,9 @@
     "until_at": "到什么时候",
     "put_away": "收起来的",
     "last_time": "上一次看是什么时候",
+    "request": "托你的原话",
+    "your_thought_then": "你当时想的",
+    "errands_from_program": "你托的事",
     "relationship": "说到的人",
     "familiarity": "你和这个人多熟",
     "stance": "态度"

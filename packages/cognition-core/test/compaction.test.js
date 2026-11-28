@@ -45,11 +45,11 @@ test('role compaction keeps the replayed prefix and asks for a Chinese role-play
   assert.match(ROLE_COMPACTION_INSTRUCTION, /不写“承接上一份检查点”这类指向它的话/);
   // Folded into one line, a dozen corrections were carried once and lost at the next merge (ADR-085 §7, her reading).
   assert.match(ROLE_COMPACTION_INSTRUCTION, /一条一行：不把几条并成一句，也不写“其余不变”这类总括；.*压短只压经过，留下这一条的判据和来路/);
-  assert.match(ROLE_COMPACTION_INSTRUCTION, /群里的笔记（group_notes_from_program）/);
+  assert.match(ROLE_COMPACTION_INSTRUCTION, /群里的笔记（你给这个群记的；旧通知里是 group_notes_from_program）/);
   // Every item that says who said, decided, promised or corrected something ends with the number of its line, copied
   // from the label line (ADR-108 D2); a Web line's number is in the notice that follows it; the head is the program's.
   assert.match(ROLE_COMPACTION_INSTRUCTION, /末尾写它出自的那一行的〔编号〕，照抄那一行标签行末尾的编号；说不出出自哪一行的，写成「（转述）」/);
-  assert.match(ROLE_COMPACTION_INSTRUCTION, /网页里主人的话没有标签行，它的编号在紧跟着的程序通知里（event 的 line）/);
+  assert.match(ROLE_COMPACTION_INSTRUCTION, /网页里主人的话没有标签行，它的编号在紧跟着的程序通知里（叫醒你的那一行；旧通知里是 event 的 line）/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /旧检查点条目末尾的〔编号〕原样带过来/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /开头那行〔摘要〕是程序写的，不要抄进来/);
 

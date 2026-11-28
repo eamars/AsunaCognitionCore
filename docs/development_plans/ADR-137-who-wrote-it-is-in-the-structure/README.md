@@ -708,6 +708,38 @@ after the install was planned for that gap and is withdrawn (§10).
 **The owner's word, 2026-11-28, on a plan agreed with a progress review** (`.runtime/private/adr137/progress-review/review.md`):
 build. No more model runs before the install; the readings above stand as written, the quiz's included.
 
+### 9.8 The build, and the check before the install (2026-11-28)
+
+**Built top-down** (the owner: "build the skeleton, then start to fill the flesh. Get MVP first, then refine"), by a
+builder agent on `claude/adr137-d1-build`, merged into this branch at `d2743b267500`:
+- the skeleton (`0604e84c1`, `f18619ecc`): both sides, the version mark, the render from one table, a key with no row
+  shown under its code name, and every rule of §3.2 for a group @. It was checked against `good-format-example.md`
+  side by side (`build-d1/skeleton-render.md`); where they differ, the map is followed and the row named;
+- the flesh (`8283e4c84` … `f4351d2db`): every row of the map, the tools taking places, the notes in their tools, the
+  words outside the notices; an unsent line is named by its 〔n〕 (it is numbered when queued), not by its id;
+- the rest (`647a649ce` … `b7099919f`): tool results in places and names, a restore that sends the pictures block
+  again once its pictures message is compacted away, the references, and the census (102 keys the code writes, each
+  with a row: the map's 97, `group_continuity`'s four sub-blocks and `speaker_facts`) with four tests where a failure
+  would pass unseen. The restore test found two faults, fixed in the same commit.
+
+Progress was read against the map row by row at each stage; at the end no row is unreached. Tests at `b7099919f`,
+rerun by big sis: plugin 345, pass 342, fail 0, skipped 3; Python 1,283 passed, 2 failed (`config\local.json` absent in
+a worktree), 23 skipped. Wordings not in the map: `build-d1/wordings-not-in-map.md` (600 table entries and the text
+written outside the table).
+
+**The check before the install.**
+- Her notices since 11-21 00:00 through the render, by structure only (`build-d1/live_export.py`,
+  `live_count.mjs`; rerun by big sis at the tip, the data deleted after): 1,773 notices, all 1,773 drawn with no key
+  under its code name; 81 top-level keys, all in the table. The strings are masked, so this pass gives no size; the
+  size is read on the install day from her live notices (§10).
+- A fresh isolated profile from this branch (23:06–23:31, staged, 造的; every route on a local stub model, a made-up
+  group; evidence `staging-d1/`, the profile and its database removed after): the Chat view is unchanged; the
+  "Message received" row opens to the intake; the model got the intake's system text (no key guide), the lines, then
+  the notice, and on the second @ the unchanged blocks by name and the rules folded to one line. DSH's DeepSeek
+  provider plugin listed its models from the provider at the profile's start; no model was called.
+
+**The owner's word, 2026-11-28 23:3x:** install in the morning.
+
 ## 10. Closes when
 
 - **D2a:** built, installed, and read the day it is installed: no notice's `event` carries the text of a line that
@@ -770,7 +802,7 @@ build. No more model runs before the install; the readings above stand as writte
 The proof of concept's working parts were removed on 2026-11-28 (21:4x): the demo database `asuna_v2_demo_poc137`
 (46 collections, dropped and confirmed gone), the demo profile with all its edits, its local config, its launch entries,
 the request bodies, captures and pictures (about 69 MB), her rendered prompt, and the test certificate. What stays is
-evidence only, in `.runtime/private/adr137/` (5.6 MB in all, staged text only, nothing of her live data):
+evidence only, in `.runtime/private/adr137/` (5.7 MB in all, staged text only, nothing of her live data):
 
 | Path | Size | What |
 |---|---|---|
@@ -782,5 +814,7 @@ evidence only, in `.runtime/private/adr137/` (5.6 MB in all, staged text only, n
 | `poc/*.md`, `poc/plan-*.json`, `poc/*-run.log`, `poc/step3-rerun-manifest*.txt` | under 200 KB | criteria (unchanged), plans, logs, the request files' hashes |
 | `review.md`, `review-intake.md`, `progress-review/`, `response-*.md` | 160 KB | the reviews and the answers |
 | `intake-map/`, `staging-d2b/`, `scripts/`, `guard-1128/`, the words files, `measurements-1127.md` | 590 KB | the inventory, the D2b look, the count scripts, word files |
+| `build-d1/` | 76 KB | the skeleton and flesh renders beside the example, the wordings not in the map, the live pass's scripts (no data) |
+| `staging-d1/` | 100 KB | the D1 look: two screenshots and what the stub model received (staged text only) |
 
 The `adr137-d2b` worktree keeps its `node_modules` junction for the build's tests; it goes with the worktree (§10).

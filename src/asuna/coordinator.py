@@ -70,6 +70,21 @@ UNSENT_CHARS = 40
 REPLY_THINK_NOTE = '这一次还没写心里话：先调用 think，再用 speak 说话；不说就不再调用工具。'
 
 
+def _without_tool_notes(context):
+    """Under the intake (ADR-137 D1, map G2) a block's fixed explanation is in the description of the tool that acts on
+    it (role_tools._intake_words), not in the notice; what a note says of this turn only stays."""
+    from . import notes as _notes
+    from .context import UNDERSTANDING_NOTE
+    out=dict(context)
+    for key,fixed in (('pictures_from_program',role_tools.PICTURES_NOTE),('note_places_from_program',_notes.PLACES_NOTE),
+                      ('understanding_update_from_program',UNDERSTANDING_NOTE)):
+        block=out.get(key)
+        if isinstance(block,dict) and isinstance(block.get('note'),str) and block['note'].startswith(fixed):
+            rest=block['note'][len(fixed):]
+            out[key]={**{k:v for k,v in block.items() if k!='note'},**({'note':rest} if rest else {})}
+    return out
+
+
 def prepared_record(manifest, person_id, policy_epoch):
     """context.prepared (ADR-067): the manifest (what was selected, the context's hash) and who the turn is with, as
     the memory view looks it up (native_cognition); the context itself is the episode's own."""
@@ -252,8 +267,13 @@ class Coordinator:
             encoding='utf-8') if own else ''
         if ep.get('resume_diagnostic'):
             # The stored failure (often a traceback with paths) is read only at home; elsewhere she is told plainly
-            # that the turn did not finish, in words she could repeat without giving away the machine (ADR-050).
-            if (ep.get('manifest') or {}).get('session_class')==visibility.OWNER_PRIVATE:
+            # that the turn did not finish, in words she could repeat without giving away the machine (ADR-050). Under
+            # the intake (ADR-137 D1, map §10) home is told what failed in words, never the traceback.
+            from . import intake as _intake
+            home=(ep.get('manifest') or {}).get('session_class')==visibility.OWNER_PRIVATE
+            if home and _intake.on():
+                extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+_intake.cause(ep['resume_diagnostic'])
+            elif home:
                 extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+ep['resume_diagnostic'][:1200]
             else:
                 extra+='\n这一次上次没做完（不是新的消息；接着把原来的事做完）。'
@@ -421,8 +441,15 @@ class Coordinator:
         from . import local_time
         context=local_time.for_model(context,local_time.her_zone(self.store))
         # What each block is for is in her system prompt; a block saying the same again arrives without it (ADR-056).
-        from . import block_guide
-        context=block_guide.strip(context)
+        # Under the intake (ADR-137 D1) there is no guide to the keys: the plugin puts each block's note with the
+        # program's rules or in its tool's description.
+        from . import block_guide, intake
+        composes=getattr(self.character,'composes_context',False)
+        drawn=intake.on() and composes
+        if not drawn:
+            context=block_guide.strip(context)
+        else:
+            context=_without_tool_notes(context)
         if pulled:
             fresh=episode_records.get(self.store, ep['_id'])
             self._update(fresh,looked=[*dict.fromkeys([*(fresh.get('looked') or []),*(ref for ref,_,_ in pulled)])])
@@ -442,6 +469,9 @@ class Coordinator:
             # Each under the first line of the line it came from, in a message of their own before her notice.
             delivery['pictures']=[{'ref':ref,**payload['image'],'head':head} for ref,payload,head in pulled]
         body=(json.dumps(context,ensure_ascii=False,default=str)+('\n'+text if text else '')) if first and 'context' not in delivery else text
+        if drawn:
+            # Both texts go: the plugin draws the intake, and runs with its system text, only when it knows the table.
+            delivery={**delivery,'system_intake':episode_system(self.store,ep,intake=True),'intake':intake.version()}
         value=self.character.generate(self._binding(ep),operation,'TURN' if first else 'REPAIR',body,
                                       episode_system(self.store,ep),tools=names,handler=handler,
                                       trigger='note' if ep['context'].get('note_from_program')

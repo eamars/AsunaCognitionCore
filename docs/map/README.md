@@ -271,6 +271,7 @@ From an input to her words: queueing, context, her tools, the checks, publishing
 - [`context`](../../src/asuna/context.py) — Builds what her turn shows her: `ContextBuilder.prepare` reads one event's scene, persona, relationship, memories, history, tasks and other state, and returns the system text, the context blocks and a manifest of them.
 - [`context_budget`](../../src/asuna/context_budget.py) — What a turn may carry on its own, and how her own notes stay short (owner 2026-10-06, ADR-014).
 - [`block_guide`](../../src/asuna/block_guide.py) — What her turns' blocks are for, said once in her role system prompt (ADR-056 rule 1).
+- [`intake`](../../src/asuna/intake.py) — The intake (ADR-137 D1): the plugin's table of her words for the program's keys, as the Host hands it to the worker.
 - [`render`](../../src/asuna/render.py) — Role system prompt rendering (ADR-009 §8.1).
 - [`carried`](../../src/asuna/carried.py) — What she carries: one function says it for every reader (ADR-096).
 - [`role_tools`](../../src/asuna/role_tools.py) — Her mind's tools: what the character brain may do in one native turn (ADR-011 §3, §5.1).
@@ -436,6 +437,7 @@ The DSH plugin (JavaScript): the worker it starts, her sessions, the action brai
 - [`floor.js`](../../packages/cognition-core/src/floor.js) — Minimal publication floor, deliberately independent of the business worker.
 - [`image-refusal.js`](../../packages/cognition-core/src/image-refusal.js) — A model that refuses a picture must not end her turn, nor leave the conversation resending it (owner 2026-10-06).
 - [`index.js`](../../packages/cognition-core/src/index.js) — The Host plugin's core: `CognitionCore` starts the Python worker and runs the turns it prepares in her native DSH sessions, with her role and action tools served by the worker.
+- [`intake.js`](../../packages/cognition-core/src/intake.js) — The intake (ADR-137 D1): her turn notice with every key in her words, drawn from the context the worker prepares.
 - [`log-sink.js`](../../packages/cognition-core/src/log-sink.js) — Asuna's own log lines, kept.
 - [`marks.js`](../../packages/cognition-core/src/marks.js) — What Asuna writes at the head of what it puts into her conversation, so a message says whose it is (ADR-108 D3).
 - [`navigation.js`](../../packages/cognition-core/src/navigation.js) — Her conversations as DSH sessions: `organizeNativeWorkspaces` creates and titles the workspaces and sessions the worker plans, and `recordChannelInput` writes a received platform line into its conversation without starting a turn.

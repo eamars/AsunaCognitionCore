@@ -34,16 +34,20 @@ const NOTES = new Set(['unchanged_from_program', 'repeated_from_program']);
 
 const digest = value => createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex').slice(0, 16);
 
+/** A copy's digest in the form it is drawn in: today's form has none, the intake's (ADR-137 D1) carries the table's
+ * version, so a change of wording sends the block again. */
+const drawn = (value, version) => version ? digest([version, value]) : digest(value);
+
 /** A block's digest with each of its object lists taken as a set of items: the same items in another order (a mood's
  * reasons re-ranked as they fade) are the same block, which every visible item already shows. */
-function shapeDigest(value) {
+function shapeDigest(value, version) {
   const shape = node => {
     const list = listOf(node);
     if (list) return { items: list.items.map(digest).sort(), rest: shape(list.rest) };
     if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
     return Object.fromEntries(Object.entries(node).map(([key, inner]) => [key, shape(inner)]));
   };
-  return digest(shape(value));
+  return drawn(shape(value), version);
 }
 
 /** What the surface already carries. Messages about to join it in the same step (lines waiting in the inbox,
@@ -52,7 +56,7 @@ function shapeDigest(value) {
  * with a handle (HANDLES), per path and handle. */
 export function visibleCarried(session, pending = []) {
   const visible = { blocks: new Set(), items: new Set(), handles: new Map(), lists: new Set(), rows: new Set(),
-    memories: new Set(), episodes: new Set(), thoughts: new Set(), native: new Set() };
+    memories: new Set(), episodes: new Set(), thoughts: new Set(), native: new Set(), pictures: new Set() };
   const newest = new Map();
   const take = (content, source) => {
     // Her own thought, as she wrote it with `think` (its call id ends the stored thought's id).
@@ -72,6 +76,8 @@ export function visibleCarried(session, pending = []) {
       for (const [handle, value] of Object.entries(named)) visible.handles.set(key + ':' + handle, value);
     for (const id of carried.rows ?? []) visible.rows.add(id);
     for (const id of carried.memories ?? []) visible.memories.add(id);
+    // A turn's pictures in their message of their own, by their refs (ADR-137 D1, B3).
+    for (const ref of carried.pictures ?? []) visible.pictures.add(ref);
     if (carried.episode) visible.episodes.add(carried.episode);
   };
   for (const seq of session.surface.nodes) {
@@ -114,13 +120,17 @@ const ANSWER_IN_VIEW = '这句就在这个对话里，往上看';
  * again (the turn's own orientation and trigger only when the notice itself is gone; the trigger also when it named
  * the line that called her, `named`, and that line is gone), with `restored_from_program` naming the blocks; null when
  * nothing fell out. `line` as for composeContext. */
-export function restoreContext(context, visible, episode, line, named = false) {
-  const composed = composeContext(context, visible, line);
+export function restoreContext(context, visible, episode, line, named = false, options = {}) {
+  const composed = composeContext(context, visible, line, options);
   const gone = !visible.episodes.has(episode);
   const unnamed = named && typeof composed.context.event?.text === 'string';
+  const always = alwaysOf(options);
+  // Always sent under the intake, a group's thread still comes back when lines of it fell out (ADR-137 D1, B3).
+  const thread = (key, value) => key === 'group_continuity_from_program'
+    && ['related_messages', 'current_speaker_tail'].some(field => Array.isArray(value?.[field]) && value[field].length);
   const entries = Object.entries(composed.context).filter(([key, value]) => !NOTES.has(key)
     && !composed.empty.has(key) && !(Array.isArray(value) && !value.length)
-    && (gone || !ALWAYS.has(key) || key === 'event' && unnamed));
+    && (gone || !always.has(key) || key === 'event' && unnamed || thread(key, value)));
   if (!entries.length) return null;
   composed.context = { restored_from_program: entries.map(([key]) => key), ...Object.fromEntries(entries) };
   return composed;
@@ -142,25 +152,29 @@ function listOf(value) {
  * except one waiting on her: one with a handle only while its newest copy is this one, one without while any copy is.
  * Returns the value to send, the digests of the items sent per path and of those with a handle by handle, and how many
  * items were folded and kept. */
-function fold(path, value, visible) {
+function fold(path, value, visible, options = {}) {
   const list = listOf(value);
+  const version = options.version, handleOf = handleFor(options);
   if (list) {
+    // An item still shown in either form: its copy in the intake's (this version) or in today's (ADR-137 D1).
     const shown = item => {
       const handle = handleOf(item), key = path + ':' + handle;
-      return handle && visible.handles?.has(key) ? visible.handles.get(key) === digest(item)
-        : (visible.items ?? new Set()).has(path + ':' + digest(item));
+      if (handle && visible.handles?.has(key)) return [drawn(item, version), digest(item)].includes(visible.handles.get(key));
+      const items = visible.items ?? new Set();
+      return items.has(path + ':' + drawn(item, version)) || items.has(path + ':' + digest(item));
     };
     const kept = list.items.filter(item => item.waiting_on_you === true || !shown(item));
     const folded = list.items.filter(item => !kept.includes(item));
-    const named = kept.filter(handleOf).map(item => [handleOf(item), digest(item)]);
-    return { value: folded.length ? list.wrap(kept, sameAsBefore(folded)) : value, sent: { [path]: kept.map(digest) },
+    const named = kept.filter(handleOf).map(item => [handleOf(item), drawn(item, version)]);
+    return { value: folded.length ? list.wrap(kept, sameAsBefore(folded, options)) : value,
+      sent: { [path]: kept.map(item => drawn(item, version)) },
       named: named.length ? { [path]: Object.fromEntries(named) } : {}, folded: folded.length, kept: kept.length };
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { value, sent: {}, named: {}, folded: 0, kept: 0 };
   const out = {}, sent = {}, named = {};
   let folded = 0, kept = 0;
   for (const [field, inner] of Object.entries(value)) {
-    const nested = fold(path + '.' + field, inner, visible);
+    const nested = fold(path + '.' + field, inner, visible, options);
     out[field] = nested.value; Object.assign(sent, nested.sent); Object.assign(named, nested.named);
     folded += nested.folded; kept += nested.kept;
   }
@@ -172,12 +186,26 @@ const HANDLES = ['_id', 'id', 'plan_id', 'task_id', 'artifact_id', 'event_id', '
 
 /** An item's handle: the first of its HANDLES it has, or undefined. */
 const handleOf = item => HANDLES.map(field => item[field]).find(value => typeof value === 'string' && value);
+/** The handles in force: the intake's own lists add theirs (options.handles). */
+const handleFor = options => !options.handles?.length ? handleOf : item =>
+  [...options.handles, ...HANDLES].map(field => item[field]).find(value => typeof value === 'string' && value);
+
+/** The blocks always sent: the intake adds its own (options.always). */
+const alwaysOf = options => options.always?.length ? new Set([...ALWAYS, ...options.always]) : ALWAYS;
 
 /** "其余 4 条同前（读过了 3、已送到 1）：p1、p2、p3、p4": how many items were folded, their states when they have one,
- * and the handle of each that has one. The copy shown earlier can be far back; the handle to act on it is here. */
-function sameAsBefore(folded) {
+ * and the handle of each that has one. The copy shown earlier can be far back; the handle to act on it is here.
+ * Under the intake the same as a structure its render words: each folded item by its place (a line's number, a place's
+ * name) or its id, a rule by the block it belongs to (ADR-137 D1, map G3). */
+function sameAsBefore(folded, options = {}) {
   const states = new Map();
   for (const item of folded) if (typeof item.state === 'string') states.set(item.state, (states.get(item.state) ?? 0) + 1);
+  if (options.version) return { __same: true, count: folded.length, states: [...states],
+    handles: folded.map(item => item.rule_of ? { rule_of: item.rule_of }
+      : Number.isInteger(item.scene_seq) ? '〔' + item.scene_seq + '〕'
+        : typeof item.place === 'string' && typeof (item.name ?? item.group) === 'string' ? item.name ?? item.group
+          : handleFor(options)(item))
+      .filter(Boolean) };
   const tally = [...states].map(([state, count]) => state + ' ' + count).join('、');
   const handles = folded.map(handleOf).filter(Boolean);
   return '其余 ' + folded.length + ' 条同前' + (tally ? '（' + tally + '）' : '') + (handles.length ? '：' + handles.join('、') : '');
@@ -185,9 +213,9 @@ function sameAsBefore(folded) {
 
 /** The context this notice sends, what it carries, and what it left out (for the audit). `line`: the input row id of
  * the platform line that called her (the stage's `channel_input`), when one did. */
-export function composeContext(context, visible, line) {
+export function composeContext(context, visible, line, options = {}) {
   const entries = [], carried = { blocks: {}, items: {}, handles: {}, lists: {}, rows: [], memories: [] }, unchanged = [];
-  const empty = new Set();
+  const empty = new Set(), old = new Set(), version = options.version, always = alwaysOf(options);
   let rows = 0, memories = 0, thoughts = 0, items = 0;
   const shownThought = id => typeof id === 'string' && id.startsWith('mono-')
     && (visible.thoughts ?? new Set()).has(id.slice(id.lastIndexOf(':') + 1));
@@ -255,15 +283,23 @@ export function composeContext(context, visible, line) {
       memories += value.filter(shown).length;
       carried.memories.push(...kept.map(item => item._id).filter(Boolean));
       entries.push([key, kept]);
-    } else if (ALWAYS.has(key)) {
+    } else if (always.has(key)) {
       entries.push([key, value]);
     } else {
-      const value_digest = digest(value);
-      if (visible.blocks.has(key + ':' + value_digest)) { unchanged.push(key); continue; }
-      const folding = fold(key, value, visible);
+      // Its newest copy in the form drawn now, or in today's form: the same content under its old names, which the
+      // intake's list then names both ways (ADR-137 D1, the changeover).
+      const value_digest = drawn(value, version);
+      // A turn's pictures block is shown only while its pictures are: once their message is compacted away, the block
+      // comes back (ADR-137 D1, B3), each picture by its ref and line.
+      const picturesGone = version && key === 'pictures_from_program' && Array.isArray(value?.items)
+        && value.items.some(item => typeof item?.ref === 'string' && !(visible.pictures ?? new Set()).has(item.ref));
+      if (!picturesGone && visible.blocks.has(key + ':' + value_digest)) { unchanged.push(key); continue; }
+      if (!picturesGone && version && visible.blocks.has(key + ':' + digest(value))) { unchanged.push(key); old.add(key); continue; }
+      // Its pictures gone, the block goes whole: no item of it counts as shown by an older copy.
+      const folding = fold(key, value, picturesGone ? { items: new Set(), handles: new Map() } : visible, options);
       Object.assign(carried.items, folding.sent);
       Object.assign(carried.handles, folding.named);
-      const shape_digest = shapeDigest(value);
+      const shape_digest = shapeDigest(value, version);
       if (!folding.folded) {
         carried.blocks[key] = value_digest;
         if (folding.kept) carried.lists[key] = shape_digest;
@@ -274,6 +310,9 @@ export function composeContext(context, visible, line) {
       // named unchanged, with no wrapper.
       items += folding.folded;
       if (!folding.kept && visible.lists?.has(key + ':' + shape_digest)) { unchanged.push(key); continue; }
+      if (version && !folding.kept && visible.lists?.has(key + ':' + shapeDigest(value))) {
+        unchanged.push(key); old.add(key); continue;
+      }
       carried.lists[key] = shape_digest;
       if (!folding.kept) empty.add(key);
       entries.push([key, folding.value]);
@@ -284,7 +323,8 @@ export function composeContext(context, visible, line) {
   if (rows || memories || thoughts) notes.push(['repeated_from_program', { history_rows: rows, memories,
     ...(thoughts ? { your_thoughts: thoughts } : {}) }]);
   const head = entries.filter(([key]) => HEAD.includes(key)), rest = entries.filter(([key]) => !HEAD.includes(key));
-  return { context: Object.fromEntries([...head, ...notes, ...rest]), carried, empty,
+  if (version) carried.version = version;
+  return { context: Object.fromEntries([...head, ...notes, ...rest]), carried, empty, old, options,
     omitted: { blocks: unchanged, history_rows: rows, memories, ...(thoughts ? { thoughts } : {}), ...(items ? { items } : {}) } };
 }
 
@@ -296,6 +336,7 @@ export function trimTurn(composed, ceiling) {
   const size = value => JSON.stringify(value ?? null).length;
   if (!ceiling || size(composed.context) <= ceiling.chars) return {};
   const context = structuredClone(composed.context), carried = composed.carried, left = {}, touched = new Set();
+  const sent = row => drawn(row, carried.version), handleOfRow = handleFor(composed.options ?? {});
   let total = size(context);
   const ROWS = new Set(['delivered_history', 'group_continuity_from_program']);
   // A row or memory goes from what the notice carries; a block that lost anything no longer counts as sent whole.
@@ -304,11 +345,11 @@ export function trimTurn(composed, ceiling) {
     if (ROWS.has(block) && row?._id) carried.rows = carried.rows.filter(id => id !== row._id);
     else if (block === 'memories' && row?._id) carried.memories = carried.memories.filter(id => id !== row._id);
     else if (row && carried.items[path]) {
-      const index = carried.items[path].indexOf(digest(row));
+      const index = carried.items[path].indexOf(sent(row));
       if (index >= 0) carried.items[path].splice(index, 1);
       // An item left out was not shown: its newest copy is still the one before.
-      const handle = handleOf(row);
-      if (handle && carried.handles[path]?.[handle] === digest(row)) delete carried.handles[path][handle];
+      const handle = handleOfRow(row);
+      if (handle && carried.handles[path]?.[handle] === sent(row)) delete carried.handles[path][handle];
     }
   };
   for (const [block, inner, end] of ceiling.order) {

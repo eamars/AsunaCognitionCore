@@ -10,6 +10,7 @@ import re
 import threading
 
 from . import clock
+from . import intake as _intake
 from .channels import route_for_scene, route_members
 from .integration import event_profile
 from .state import Conflict, Denied, now
@@ -585,10 +586,10 @@ class ScheduleService:
         persona, model, policy = self._persona()
         if not effective(model, 'heartbeat.visits', policy):
             raise ValueError('VISIT_OFF: heartbeat.visits 关着；想出门先用 set_policy 把它设成 true，不然这回就不去')
-        found = places.find(self.app.config, place)
+        found = places.find(self.app.config, place, self.store)
         scene = found and scene_records.get(self.store, found[0])
         if not scene:
-            raise ValueError('VISIT_PLACE_UNKNOWN: 「%s」不在能去的地方里；照抄那里的 place' % place)
+            raise ValueError('VISIT_PLACE_UNKNOWN: 「%s」不在能去的地方里；写那里一处的名字（或它的 place）' % place)
         _, route, channel = found
         if not scene.get('channel_id'):
             raise ValueError('VISIT_PLACE_UNKNOWN: 「%s」没接到平台，去不了（不是你的错）；挑能去的地方里别的' % place)
@@ -597,7 +598,8 @@ class ScheduleService:
         plan = plan_records.get(self.store, PRESENCE_PLAN) or {}
         can, why = places.eligibility(self.store, scene, plan, places.settings(model, policy), moment, date)
         if not can:
-            raise ValueError('VISIT_NOT_NOW: %s；哪儿现在能去看能去的地方里的 can_visit，想晚点再去就用 plan 定个时间' % why)
+            raise ValueError('VISIT_NOT_NOW: %s；哪儿现在能去看能去的地方里的 %s，想晚点再去就用 plan 定个时间'
+                             % (why, _intake.named('can_visit', '能不能去')))
         person = places.visitor(route, channel)
         if not person:
             raise ValueError('VISIT_NOT_NOW: 这个群里没有可以接待你的成员授权（不是你的错）；重试也一样，挑能去的地方里别的群')
@@ -626,10 +628,10 @@ class ScheduleService:
         that conversation, the request named as whose it is. No visit limits (she was asked), a daily cap; what comes
         home is the program's status only."""
         from . import errands, places
-        found = places.find_errand(self.app.config, place)
+        found = places.find_errand(self.app.config, place, self.store)
         scene = found and scene_records.get(self.store, found[0])
         if not scene or not scene.get('channel_id'):
-            raise ValueError('ERRAND_PLACE_UNKNOWN: 「%s」不在能去办差的地方里；照抄那里的 place' % place)
+            raise ValueError('ERRAND_PLACE_UNKNOWN: 「%s」不在能去办差的地方里；写那里一处的名字（或它的 place）' % place)
         _, route, channel = found
         done = places.errands_lately(self.store, clock.now())
         if done >= places.ERRANDS_PER_DAY:

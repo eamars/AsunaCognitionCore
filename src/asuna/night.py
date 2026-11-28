@@ -33,7 +33,7 @@ def _what(store, persona, tool, args):
     from .people import People
     op = args.get('op')
     if tool == 'group_focus':
-        found = places.find(store.config, args.get('place'))
+        found = places.find(store.config, args.get('place'), store)
         scene = scene_records.get(store, found[0]) if found else None
         title = People(store, persona).scene_title(scene) if scene else args.get('place')
         return '让%s%s' % (title, '常驻' if op == 'active' else '歇着')

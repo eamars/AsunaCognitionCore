@@ -502,7 +502,7 @@ def _judged(store, people, row):
         tried = {'idea': excerpt((idea_records.get(store, ref['idea']) or {}).get('idea') or '', TRIED_CHARS)}
     elif ref.get('text'):
         tried = {'errand': excerpt(ref['text'], TRIED_CHARS)}
-        found = places.find_errand(store.config, ref.get('place')) if ref.get('place') else None
+        found = places.find_errand(store.config, ref.get('place'), store) if ref.get('place') else None
         scene_id = found[0] if found else scene_id
     outbound = said.get('direction') == 'outbound'       # where it went, from home; inbound: where it came from
     return {'at': row.get('occurred_at'),

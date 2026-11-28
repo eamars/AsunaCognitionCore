@@ -124,6 +124,12 @@ def entry(store, scene, person_id, persona, people, ledger=None):
     from .familiarity import words
     person, here = layers(store, scene, person_id)
     item = {'who': people.speaker(scene, person_id), **words(store, person_id, persona)}
+    from . import intake
+    if intake.on():
+        # ADR-137 D1 (rule 3): every person's entry states owner and the group role as the platform reported it.
+        from .people import ROLES
+        doc = people.entry(scene, person_id)
+        item.update(owner=people.is_owner(doc), role=doc.get('role') if doc.get('role') in ROLES else None)
     for key, pair in (('short', person), ('here', here)):
         content = (pair[1].get('content') or {}) if pair else {}
         if content.get('short'):

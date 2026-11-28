@@ -83,9 +83,22 @@ def groups(config):
                 yield route['scene_id'], route, channel
 
 
-def find(config, place):
-    return next(((scene_id, route, channel) for scene_id, route, channel in groups(config)
-                 if place_id(scene_id) == place), None)
+def find(config, place, store=None):
+    """A group she can go to, by its place, or by its name when `store` is given (ADR-137 D1, map G3)."""
+    targets = list(groups(config))
+    return next(((scene_id, route, channel) for scene_id, route, channel in targets
+                 if place_id(scene_id) == place), None) or _named(store, place, targets)
+
+
+def _named(store, place, targets):
+    """The one target whose conversation is called `place`, or None (no store, no such name, or two)."""
+    if store is None or not isinstance(place, str) or not place.strip():
+        return None
+    from .people import People
+    people, wanted = People(store), ' '.join(place.split())
+    hits = [target for target in targets
+            if (lambda scene: bool(scene) and people.scene_title(scene) == wanted)(scene_records.get(store, target[0]))]
+    return hits[0] if len(hits) == 1 else None
 
 
 # A group a home turn names, as her review names places (ADR-135 landing 9): `field` is the parameter that names it,
@@ -144,9 +157,11 @@ def errand_targets(config):
             yield route['scene_id'], route, channel
 
 
-def find_errand(config, place):
-    return next(((scene_id, route, channel) for scene_id, route, channel in errand_targets(config)
-                 if place_id(scene_id) == place), None)
+def find_errand(config, place, store=None):
+    """Where an errand can go, by its place, or by its name when `store` is given (ADR-137 D1, map G3)."""
+    targets = list(errand_targets(config))
+    return next(((scene_id, route, channel) for scene_id, route, channel in targets
+                 if place_id(scene_id) == place), None) or _named(store, place, targets)
 
 
 def errand_places(store, persona):

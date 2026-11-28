@@ -102,20 +102,26 @@ WORDS = '你用工具做事；只有 `speak` 发得出去。写在正文里的�
 ENDING = '结束：要说的话都用 `speak` 说；说完了、或者这次不想说，就调用 `end_turn`，也可以什么都不调用——这一次到此为止，不算漏了什么。'
 
 
-def guide(config, faces=True, outside=False):
+def guide(config, faces=True, outside=False, intake=False):
     """The fixed text of her turns: how a turn goes, what each block is, how to read memories. `faces`: it can carry
-    the platform's faces (stickers.has_faces), which is the only place its block's explanation is said."""
-    from .context import MEMORY_SOURCE_RULES
+    the platform's faces (stickers.has_faces), which is the only place its block's explanation is said. `intake`: the
+    intake's (ADR-137 D1): every key of a notice says what it is, so there is no guide to the keys; how a turn goes and
+    the memory-source rules stay, in the intake's words."""
+    from .context import MEMORY_SOURCE_RULES, MEMORY_SOURCE_RULES_INTAKE
     from .role_tools import thinking_mode
     # ADR-099: where her thoughts come from the model's thinking, the steps do not ask for them.
-    turn = prompt_path(config, 'turn_thinking.md' if thinking_mode(config) else 'turn.md').read_text(encoding='utf-8').strip()
+    name = 'turn_intake' if intake else 'turn'
+    turn = prompt_path(config, name + ('_thinking.md' if thinking_mode(config) else '.md')).read_text(encoding='utf-8').strip()
     turn = turn.replace('{words}', WORDS).replace('{ending}', ENDING)
+    from . import memory_tiers
+    if intake:
+        lines = ['# 记忆的来源', MEMORY_SOURCE_RULES_INTAKE, '', '# 记忆放在哪', memory_tiers.told_text(config)]
+        return turn + '\n\n' + '\n'.join(lines)
     lines = ['# 每次的资料', '带 _from_program 的块是程序事实；带 _at 的字段是你的钟面上的时刻，和程序给你的时钟是同一个钟。'
              '下面是各块的说明，块里不再重复；某块自己带的 note 是这一次特有的话，以它为准。']
     lines += ['- %s：%s' % pair for pair in DELIVERY]
     for key, texts in notes(faces, outside).items():
         lines.append('- %s：%s' % (key, '／'.join(texts)))
     lines += ['', '# 记忆的来源', MEMORY_SOURCE_RULES]
-    from . import memory_tiers
     lines += ['', '# 记忆放在哪', memory_tiers.told_text(config)]      # ADR-062 §4.3: once per conversation
     return turn + '\n\n' + '\n'.join(lines)

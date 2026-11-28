@@ -691,6 +691,27 @@ class People:
             line += '。这是%s本人：按账号认定，不按名字' % self.owner_label
         return line + '。'
 
+    def facts(self, scene, row, author):
+        """Who spoke, as fields of their own (ADR-137 D1, rules 2 and 3): what the program checked (whether this is the
+        owner, by account; the group role as the platform reported it, None when it did not) apart from what the person
+        chose (names, from a verified profile only: `verified`), and what the program noticed. None for her own line
+        or the program's."""
+        if author in (self.self_id, PROGRAM_AUTHOR):
+            return None
+        doc = self.entry(scene, author, row) if row else self.entry(scene, author)
+        if doc.get('person') in (self.self_id, PROGRAM_AUTHOR):
+            return None
+        out = {'owner': self.is_owner(doc), 'role': doc.get('role') if doc.get('role') in ROLES else None}
+        moment = str((row or {}).get('received_at') or now())
+        noticed = [note for note in self.notes(scene['_id'], doc, moment)
+                   if note not in ROLE_NOTES.values() and not note.startswith('原名「')]
+        out['noticed'] = noticed
+        if row is not None and self._profile(row) is not None:
+            earlier = [safe_name(item.get('name')) for item in (doc.get('previous') or [])][-2:]
+            out.update({'verified': True, 'card': safe_name(doc.get('card'), 60),
+                        'nickname': safe_name(doc.get('nickname'), 60), 'earlier': [name for name in earlier if name]})
+        return out
+
     # ---- program blocks ---------------------------------------------------
     def _scene(self, scene_id=None, scope_key=None):
         """A scene document by id or scope (cached), or None for scopes that are not a conversation."""

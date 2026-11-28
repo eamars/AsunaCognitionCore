@@ -1,0 +1,90 @@
+"""The intake (ADR-137 D1): the plugin's table of her words for the program's keys, as the Host hands it to the worker.
+
+The Host plugin draws her turn notices in the intake's form from the context this worker prepares, by one table it
+ships (`packages/cognition-core/src/intake.json`) and names to the worker at start (`ASUNA_INTAKE_TABLE`). With the
+table the worker words its own side the same way: it sends the intake's system text beside today's, adds the facts the
+render needs, gives the tools as the intake has them and names a notice key in a refusal by its wording. Without it (an
+older plugin, a test, the worker's own render) nothing here changes anything: today's form throughout.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+
+ENV = 'ASUNA_INTAKE_TABLE'
+_LOCK = threading.Lock()
+_CACHE: dict = {}
+
+
+def table():
+    """The table the Host named, or None (no table named, or none readable there)."""
+    path = os.environ.get(ENV)
+    if not path:
+        return None
+    try:
+        stamp = os.stat(path).st_mtime_ns
+    except OSError:
+        return None
+    with _LOCK:
+        cached = _CACHE.get(path)
+        if cached and cached[0] == stamp:
+            return cached[1]
+    try:
+        with open(path, encoding='utf-8') as handle:
+            loaded = json.load(handle)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(loaded, dict) or not isinstance(loaded.get('version'), int):
+        return None
+    with _LOCK:
+        _CACHE[path] = (stamp, loaded)
+    return loaded
+
+
+def version():
+    """The table's version, or None without one."""
+    found = table()
+    return found['version'] if found else None
+
+
+def on():
+    """Whether this worker words its side for the intake."""
+    return table() is not None
+
+
+def wording(key):
+    """A block's wording in her notices, or None (no table, or a key it does not name)."""
+    found = table()
+    spec = ((found or {}).get('blocks') or {}).get(key)
+    if isinstance(spec, str):
+        return spec
+    return (spec or {}).get('listed_as') or (spec or {}).get('as') if isinstance(spec, dict) else None
+
+
+def named(code, words=None):
+    """How a refusal names a notice key: by its wording with the code name in brackets while either form can be on her
+    surface (map §8), or by the code name alone without the table."""
+    shown = words or wording(code.split('.', 1)[0])
+    return '「%s」（%s）' % (shown, code) if on() and shown else code
+
+
+def cause(text):
+    """What failed, in words (map §7, §10): the first line of a stored failure that is not a traceback's frame, without
+    paths; the record keeps the whole."""
+    first = next((line.strip() for line in str(text or '').splitlines() if line.strip()
+                  and not line.startswith(('Traceback', '  File ', '    '))), '')
+    first = re.sub(r'([A-Za-z]:)?[\\/][^\s，。；]+', '', first).strip()
+    return (first[:200] or '没留下原因') + '。'
+
+
+def prose(text, both=False):
+    """Program text that names a key by its code name, with her wording instead (the table's `prose`, map §8); the
+    text as it is without the table."""
+    found = table()
+    names = sorted(((found or {}).get('prose') or {}), key=len, reverse=True)
+    if not isinstance(text, str) or not names:
+        return text
+    pattern = re.compile(r'(?<![A-Za-z_.])(%s)(?![A-Za-z_])' % '|'.join(re.escape(name) for name in names))
+    return pattern.sub(lambda m: '「%s」%s' % (found['prose'][m.group(1)], '（%s）' % m.group(1) if both else ''), text)

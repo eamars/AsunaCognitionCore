@@ -161,13 +161,17 @@
         "observations_total": "一共看到几样", "finished_at": "什么时候做完的",
         "value": {"as": "结果", "keys": {"text": "交回的话", "report_pages": "报告有几页", "tool_records": "记录了几步",
           "finish_reason": {"as": "怎么结束的", "values": {"stop": "做完了", "length": "写到长度上限停了"}},
-          "uncertainties": "拿不准的", "pages": "页"}},
+          "uncertainties": "拿不准的", "pages": "页", "task_id": "任务", "intent_revision": {"drop": true},
+          "diagnostic": {"as": "结束时程序记下的", "data": true}, "state": {"as": "现在怎样", "values": "task_state"},
+          "error": "没做成的原因", "files": "留下的文件"}},
         "short": "这是补交的短版", "report": "结果", "report_pages": "报告有几页", "uncertainties": "拿不准的",
         "question": "问的是什么", "action_context": "当时在做的",
         "version": "这份时间账的版本", "ran": "已经跑了多久", "steps": "走了几步", "lately": "最近在做的",
         "queue": "后面排着的", "more_so_far": "到现在还多做了的", "window": "算的是哪一段时间",
         "task_id": "任务", "candidate": "candidate", "state": {"as": "现在怎样", "values": "active"},
-        "activated_at": "什么时候启用的", "changed_files": "改动的文件", "boot_probe": "启动检查",
+        "activated_at": "什么时候启用的", "changed_files": "改动的文件",
+        "boot_probe": {"as": "启动检查", "keys": {"exit_code": "退出码", "stdout": "输出", "stderr": "错误输出",
+          "limited": {"as": "输出截短了", "bool": ["是", "不是"]}}},
         "pages": "页", "errand": "差事", "place": "地方"
       }}
     }},
@@ -273,7 +277,8 @@
     }},
     "pictures_from_program": {"as": "这次随话来的图", "keys": {
       "items": {"as": "几张", "keys": {"ref": "ref", "line": "出自那一行", "place": "是那一行的第几张", "sticker": {"as": "是表情包", "bool": ["是", "不是"]},
-        "animated": {"as": "是动图", "bool": ["是", "不是"]}}}
+        "animated": {"as": "是动图", "bool": ["是", "不是"], "keys": {"kind": "是什么", "what": "这张动图", "cells": "格子图",
+          "motion": "动得多不多", "missed": "格子之间漏掉的", "flicker": "闪不闪"}}}}
     }},
     "pace_from_program": {"as": "这里说话的节奏", "keys": {"last_line": "上一句", "this_stretch": "这一段", "before": "往前看"}},
     "recent_phrasing_from_program": {"as": "你最近常说的说法", "keys": {"repeated_4grams": "说了好几次的"}},
@@ -287,7 +292,7 @@
     }},
     "things_from_program": {"as": "你放东西的地方", "keys": {
       "places": {"as": "各处还能放多少", "data": true, "strip_key": "（[A-Za-z_ ]+）"},
-      "identity_room": "每次都随身带的", "over": "放超了的",
+      "identity_room": {"as": "每次都随身带的", "data": true}, "over": "放超了的",
       "identity_over": {"as": "超了要你拿主意的", "keys": {"where": "在哪", "line": "那一处", "sections": "几节", "waiting": "在等你定的"}},
       "moved": "程序挪过的", "self_items": "随身带着的", "came_back": "又回到手边的"
     }},
@@ -323,8 +328,9 @@
       "source_event_ids": {"drop": true}, "source_window": "盖到的那一段", "historical_sources": "更早的出处", "speaker": "谁说的",
       "scene": "在哪", "who": "这段里说话的人", "about_current_speaker": "和眼前这个人", "corrections": "后来的更正",
       "corrected_by": "被哪条更正了", "entry_type": "是什么", "invented": {"as": "是你自己编写的", "bool": ["是", "不是"]},
-      "kind": {"as": "是什么", "values": {"own_item": "你自己放的东西"}}, "heading": "标题", "store": "放在哪类",
-      "place": "放在哪", "age": "多久了", "why": "为什么想起来", "line_seq": {"drop": true}, "line_part": "那一行的第几段"
+      "kind": {"as": "是什么", "values": {"own_item": "你自己放的东西", "cue": "别的群见过的词"}}, "heading": "标题", "store": "放在哪类",
+      "place": "放在哪", "age": "多久了", "why": "为什么想起来", "line_seq": {"drop": true}, "line_part": "那一行的第几段",
+      "cue": "别的群见过的词"
     }},
     "coverage_from_program": {"as": "想起来的够不够"},
     "held_back_from_program": {"as": "另有相关的没重复给"},
@@ -390,7 +396,8 @@
     }},
     "questions_from_program": {"as": "你问过的问题", "keys": {
       "items": {"as": "各个", "keys": {"id": "编号", "question": "问的是什么", "asked_at": "什么时候问的", "state": "现在怎样",
-        "to": "问了谁", "took": "用了多久"}}
+        "to": {"as": "问了谁", "keys": {"to": "问了谁", "state": "现在怎样", "until": "等到什么时候", "answered_at": "什么时候答的",
+          "by": "谁答的"}}, "took": "用了多久"}}
     }},
     "note_from_program": {"as": "这张便条", "keys": {
       "from": "从哪来", "at": "什么时候写的", "written": "谁写的", "text": "写的", "asked_by": "谁托的",
@@ -426,7 +433,7 @@
       "cancellation_available": {"as": "能不能叫停", "bool": ["能", "不能"]}, "network": "上网", "delivery": "结果怎么回来",
       "development": {"as": "改自己的能力", "keys": {"candidate": "候选", "guide": "先读什么"}},
       "not_available": "现在交不出去的", "paths": "路径", "history_query": "查原话", "read_image": "看图",
-      "group_discussion": "整理群里的讨论", "image_generation": "画图",
+      "group_discussion": "整理群里的讨论", "image_generation": "画图", "run_code": "跑代码",
       "integration": {"as": "集成", "keys": {"grant": "授权"}}
     }},
     "linked_scenes_from_program": {"as": "你在别处也能看的对话", "keys": {
@@ -457,7 +464,7 @@
       "basis": "依据", "request": "托你的原话", "how": "怎么去", "carries": "带着的", "topic": "话题",
       "file": {"as": "带的文件", "keys": {"artifact_id": "artifact_id", "note": "说明"}},
       "picture": {"as": "带的图", "keys": {"artifact_id": "artifact_id", "note": "说明"}},
-      "upkeep": {"as": "整理那边", "keys": {"conversation": "那边的对话", "phrases": {"as": "常说的话", "keys": {
+      "upkeep": {"as": "整理那边", "keys": {"conversation": {"as": "那边的对话", "keys": {"length": "有多长", "note": "说明"}}, "phrases": {"as": "常说的话", "keys": {
         "items": {"as": "各条", "keys": {"phrase": "说法", "people": "谁说的"}}, "note": "说明"}}}}
     }},
     "night_from_program": {"as": "夜里你做过的", "keys": {
@@ -491,10 +498,13 @@
       "gone": "放下了的"
     }},
     "tools_week_from_program": {"as": "你这周用工具的情况", "keys": {
-      "last_time": "上一次看是什么时候", "refused": "被退回的",
+      "last_time": "上一次看是什么时候",
+      "refused": {"as": "被退回的", "keys": {"tool": "工具", "times": "几次", "retried": "又试了", "example": "例子"}},
       "calls": {"as": "调用", "keys": {"by_tool": {"as": "每个工具几次", "data": true}, "not_called": "没用过的"}},
-      "looking_things_up": "查东西", "parameters": "参数", "lengths": "长短", "turn_shape": "每次怎么走",
-      "action_brain": "动手那边", "list_change": "工具单的变化", "local_paths": "本机路径", "thoughts": "心里话",
+      "looking_things_up": {"as": "查东西", "keys": {"this_week": "这周", "week_before": "上周"}}, "parameters": "参数",
+      "lengths": "长短", "turn_shape": "每次怎么走", "action_brain": "动手那边", "list_change": "工具单的变化",
+      "local_paths": {"as": "本机路径", "keys": {"speech": "说出口的话里", "requests": "交代里"}}, "thoughts": "心里话",
+      "lists": "工具单", "tables_version": "表的版本", "persona": "人格",
       "sources": "出自"
     }},
     "self_review_from_program": {"as": "你这周的回顾", "keys": {
@@ -508,7 +518,10 @@
     }},
     "map_from_program": {"as": "你的地图", "keys": {
       "window": "算的是哪一段时间", "index": "目录",
-      "changed": {"as": "变了的", "keys": {"group_notes": "群笔记", "documents": "文档", "people": "人"}},
+      "changed": {"as": "变了的", "keys": {
+        "group_notes": {"as": "群笔记", "keys": {"group": "群", "your_reasons": "你写的理由", "doc": "文档", "headings": "几节的标题"}},
+        "documents": {"as": "文档", "keys": {"doc": "文档", "headings": "几节的标题", "your_reasons": "你写的理由"}},
+        "people": "人"}},
       "attention": "要留心的", "sources": "出自"
     }},
     "memory_week_from_program": {"as": "这周的记忆", "keys": {
@@ -517,20 +530,22 @@
     "dice_review_from_program": {"as": "掷骰子的回顾", "keys": {
       "rolls": {"as": "各次", "keys": {"at": "什么时候", "roll": "掷到", "period": "那一段", "reached": "做到了", "mood": "心情",
         "why": "为什么", "tools": {"as": "用的工具", "data": true}, "said": "说的", "quiet": "没出声"}},
-      "counts": "次数", "tables": "骰子表"
+      "counts": {"as": "次数", "data": true}, "tables": {"as": "骰子表", "data": true}
     }},
     "switches_from_program": {"as": "开着的开关", "keys": {
-      "items": {"as": "各个", "keys": {"id": "编号", "what": "关了什么", "until_at": "到什么时候", "why": "为什么"}},
+      "items": {"as": "各个", "keys": {"id": "编号", "what": "关了什么", "until_at": "到什么时候", "lasts": "到什么时候", "why": "为什么"}},
       "ended": {"as": "结束了的", "keys": {"what": "是什么", "ended_at": "什么时候结束的", "how": "怎么结束的"}}
     }},
     "host_from_program": {"as": "程序停过的时候", "keys": {
       "count": "停过几次", "stops": {"as": "每次", "keys": {"what": "怎么停的", "when": "什么时候", "at": "什么时候", "for": "停了多久", "how": "怎么"}},
       "missed_looks": "没看上的",
-      "restarts": {"as": "重启", "keys": {"count": "几次", "routine": "日常的", "listed": "列出的", "not_listed": "没列出的", "unreadable": "读不出来的"}}
+      "restarts": {"as": "重启", "keys": {"count": "几次", "routine": "日常的",
+        "listed": {"as": "列出的", "keys": {"what": "是什么", "when": "什么时候", "held": "等了什么才重启", "run": "接连的几次"}},
+        "not_listed": "没列出的", "unreadable": "读不出来的"}}
     }},
     "restart_from_program": {"as": "重启", "keys": {
       "what": "是什么", "why": "为什么", "when": "什么时候", "result": "结果", "attempts": "试了几次",
-      "loaded": {"as": "loaded", "keys": {"result": {"as": "结果", "values": "active"}, "commit": "commit", "packages": "包",
+      "loaded": {"as": "loaded", "keys": {"result": {"as": "结果", "values": "active"}, "commit": "commit", "packages": {"as": "包", "data": true},
         "selections": {"as": "selections", "data": true, "each": {"keys": {"state": {"as": "状态", "values": "active"}, "candidate": {"as": "candidate", "empty": "没有"}}}}}},
       "waiting": "在等的", "checkout": "检出", "reverted": "退回了", "interrupted": "中断了", "qq_adapter": "平台适配器"
     }},

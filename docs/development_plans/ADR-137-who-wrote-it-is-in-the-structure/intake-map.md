@@ -25,7 +25,10 @@ are in.
   acts on the block; where no tool acts on it, into 「程序的规矩」, sent once per conversation and skipped when unchanged.
   A note worded for this turn stays with its block as a fact.
 - **G3 Ids.** Three kinds, each handled its own way:
-  - an id no tool takes and she checks against nothing is dropped;
+  - an id no tool takes and she checks against nothing is dropped, unless a later notice points back at its item:
+    an item folded into 「这个列表里另有 N 条同上」 keeps a short handle there, so she can match the N to the earlier
+    list (step 3, 2026-11-28: with the number alone she read 「另有 3 条」 as 4 twice; today's form lists the ids and she
+    counted right);
   - an identifier she checks against another record stays exactly as it is: commit hashes, package ids,
     `selections.*.candidate`, `loaded.commit` (her rule: she signs by commit and trusts an install only by
     `loaded.commit`);

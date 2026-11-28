@@ -113,7 +113,7 @@ def part_restart(data):
     record = read_json(os.path.join(data, "restart", "last.json"))
     if record is None:
         print("没有这份记录：这台机器上还没有过被监工记下的重启。")
-        print("这一格缺 ≠ 没装：restart_from_program 只在有记录且起来不到 24 小时时才给我。")
+        print("这一格缺 ≠ 没装：「重启」（restart_from_program）只在有记录且起来不到 24 小时时才给我。")
         return False
     print("down_at:", record.get("down_at"), " back_at:", record.get("back_at"))
     print("result:", record.get("result"), " rung:", record.get("rung"), " asked:", record.get("asked"))

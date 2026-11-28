@@ -2,7 +2,7 @@
 """asuna-image-generation-and-display 的零依赖离线自检。
 
 只查技能文件自己：frontmatter 能不能解析、name 与目录名是否一致、关键工具名 / 端点别名 /
-服务路径 / 关键步骤 / 边界语句在不在、发图那条路（所有对话都是 speak 的 picture part，artifact_id 从 image_artifacts_from_program 照抄）的清单字段与失败码在不在、
+服务路径 / 关键步骤 / 边界语句在不在、发图那条路（所有对话都是 speak 的 picture part，artifact_id 从「你能发的图」（image_artifacts_from_program）照抄）的清单字段与失败码在不在、
 改图那条路（「改图与 generate_image」一节：source_image 入口、路线条数现读口径、三条 IMAGE_WORKFLOW_*
 即时拒绝码、改图归属、本地 Pillow 修字、剥文字块判据、排队成本）在不在、
 群聊生图上限那条（「群聊生图上限」一节标题、节内「最多 4 张」与「到顶默认不发」、
@@ -12,6 +12,7 @@
 2026-11-27 起加三组口径钉：pictures 那一步（两枚新拒词代号＋「进得去」那句＋清单里没 `needs` 键）、
 inpaint 两条已知限制、「身体与特写的措辞」那一节；派图纸／直路速查／已有图进清单三组各加本趟新格的字面钉；
 另加一枚 stale 钉——「永远进不去」「根本进不去」写回散文就红（那是 `pictures` 装上之前的旧说法）。
+2026-11-28 D1 改名过渡（正本 intake.json version 1 把 `image_artifacts_from_program` 对我改叫「你能发的图」）：正文首提处并写两名；attach_context_offer 拆两枚（新名＋旧代码名，过渡期都要，过渡关再收）；「清单缺席」那格里 `attach_image` 工具也不出现的半句删（退役已在 active 包证实），钉改钉「清单块不出现＝这一轮不能发图」。
 
 同目录脚本能不能编译、SKILL.md 与同目录脚本的换行是不是 LF（读字节数 CR，文本模式那把尺看不见 CR）。
 
@@ -24,7 +25,7 @@ inpaint 两条已知限制、「身体与特写的措辞」那一节；派图纸
 判据押这两条路的说法在不在，不押裸字面量 attach_image 的在/不在——既不许硬要求它在，也不许硬要求它不在。
 
 2026-11-13 起改成一条规则（这台机器 20:12 装的 loaded.commit 816e825ea84f 那一版）：所有对话只有 speak 能把话说出去，
-正文不再发出去也不进消息库；发图在每一处都是 speak 的 picture part（artifact_id 照抄 image_artifacts_from_program）；
+正文不再发出去也不进消息库；发图在每一处都是 speak 的 picture part（artifact_id 照抄「你能发的图」）；
 attach_image 与 stay_silent 这两个工具全线拿掉。跟着换的只有三条锚点的字面（断言条数不减、名单结构与节切片不动）：
 description 那条改钉「发图都只有 speak 的 picture part」，正文路由那条改钉「speak 的 picture part」，静默那条改钉
 「要么用 speak 发出去，要么这一回合到此为止」；attach_image、stay_silent 反进 STALE_CLAIMS——不带反引号写回散文
@@ -186,12 +187,15 @@ ATTACH = [
     # 押「同一条路」的说法，不押裸字面量 attach_image 的在/不在（退役工具名反进 STALE，反引号里的引用不算）。
     ("attach_qq_speak_picture", "speak 的 picture"),
     ("attach_non_qq_route", "speak 的 picture part"),
+    # 11-28 D1 改名过渡：两名都要——正文须含「你能发的图」，且须含 image_artifacts_from_program 至少一次（首提并写那处给）；过渡关再收。
+    ("attach_context_offer_new_name", "你能发的图"),
     ("attach_context_offer", "image_artifacts_from_program"),
     ("attach_owner_private", "owner_private"),
     ("attach_dm_route", "target.type=dm"),
     ("attach_offer_bounded", "最多 6 条"),
     ("attach_offer_absence", "清单缺席"),
-    ("attach_tool_absence", "工具也不出现"),
+    # 11-28：attach_image 退役已在 active 包证实（全 py 只剩 reasons.py:98 旧码映射），正文 1158 那半句改等号口径，钉跟着换。
+    ("attach_list_absence_eq", "清单块不出现＝这一轮不能发图"),
     # 只对主人私聊
     ("attach_group_refused", "确定性拒绝"),
     # 图从哪来
@@ -201,7 +205,7 @@ ATTACH = [
     ("attach_canonical_person", "canonical person"),
     ("attach_local_scope_example", "scene:local-dm"),
     ("attach_qq_scene_example", "（主人的 QQ 私聊场景，场景 id 以配置为准）"),
-    # 怎么写（当前口径：所有对话都用 speak 的 picture part，artifact_id 从 image_artifacts_from_program 照抄）
+    # 怎么写（当前口径：所有对话都用 speak 的 picture part，artifact_id 从「你能发的图」照抄）
     ("attach_max_one_per_turn", "一回合最多一张"),
     ("attach_replace_on_second_call", "再调用就换成新的那张"),
     ("attach_id_required", "必填"),

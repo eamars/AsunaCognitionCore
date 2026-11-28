@@ -8,6 +8,7 @@
    11-21 起另加两组：DATE 钉第二节「`Date` 头是真 UTC＋时区现读别背常数」那一格，
    FRAME 钉第一节「取帧那一趟的交回形状＋当场发得出去」那三条命令句。两组各钉各的——
    删掉哪一格只红那一组的钉，互为反证，不合成一发；一枚钉只钉它那半句字面，同一块里另半句被删不红）；
+2b. 换死锚（11-28 D1 改名）：FRAME 组的拒话钉改钉新字面「不在你能发的图里」；另加 STALE_CLAIMS 一枚——旧拒话「不在 image_artifacts_from_program 里」回到正文即红。
 3. 不带别人的个人信息：私密名单命中只报类别和名单行号；名单配不上或 0 条记红；
    另扫「像 IP 的字面」，技能里不写设备地址；
 4. 换行是 LF（读字节数 CR）、脚本能编译（compile 在内存里查，只查语法）。
@@ -52,8 +53,13 @@ PINS = [
     ("pin_frame_abs_path_and_sharing", "交回必须带帧在盘上的绝对路径，并写明那块存储是不是长期共用"),
     ("pin_frame_artifact_id_and_kind", "交回必须报 `artifact_id` ＋ `kind`"),
     ("pin_frame_send_same_turn", "`read_image` 之后当拍用 `speak` 的 picture，不许隔拍"),
-    ("pin_frame_refusal_literal", "不在 image_artifacts_from_program 里"),
+    ("pin_frame_refusal_literal", "不在你能发的图里"),
 ]
+# 过期说法（11-28 D1 改名加）：改名前的拒话字面不许再回到正文，回到即红（程序侧 0 命中，见 SKILL.md ③ 后来的来路行）。
+STALE_CLAIMS = [
+    ("no_old_frame_refusal_literal", "不在 image_artifacts_from_program 里"),
+]
+
 IP_LIKE = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
 
 
@@ -137,6 +143,8 @@ def main():
     check("scene_kinds_present", isinstance(fields.get("scene_kinds"), list), repr(fields.get("scene_kinds")))
     for name, token in PINS:
         check(name, token in body, token)
+    for name, token in STALE_CLAIMS:
+        check(name, token not in body, "旧字面回到正文：" + token)
     check("no_ip_like_literals", not IP_LIKE.search(text), "正文出现像 IP 的字面——设备地址不进技能")
     check("no_placeholder_markers", not re.search(r"\bTODO\b|\bTBD\b|\bFIXME\b", body))
     check("no_literal_ids", not re.search(r"#\d", body))

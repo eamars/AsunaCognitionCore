@@ -56,6 +56,8 @@ SECTIONS = [
 CRITERIA = [
     ("pin_engine_pkg_no_source_commit", "没有 `sourceCommit` 一类字段"),
     ("pin_engine_pkg_three_things", "关键符号在不在"),
+    # 11-28 D1 改名过渡：两条都要——正文须含「重启」，且须含 restart_from_program（标题并写那处给「重启」，第 19 行代码符号给旧名）；过渡关再收。
+    ("criterion_loaded_first_cn", "「重启」"),
     ("criterion_loaded_first", "restart_from_program"),
     ("criterion_loaded_fields", "selections"),
     ("criterion_missing_loaded_not_absent", "不等于「没装」"),

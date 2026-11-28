@@ -39,7 +39,7 @@ are in.
   group notes and notes, so a handle copied from one conversation into another, or read a month later, still names
   the same thing. Its lifecycle:
   - *create:* the counter assigns it when the object is created; objects that exist at the install get theirs once,
-    in creation order;
+    in creation order, and by content for pictures, files and stickers, so old copies of the same bytes share one;
   - *use:* the render shows it, and the tools resolve it back;
   - *discard:* a deleted object's number is retired, never handed out again;
   - *survive:* it is stored in Mongo with the object, so a restart or a compaction changes nothing.
@@ -215,9 +215,19 @@ Every key in this section appears only in home turns, each under its own conditi
 - **Model-facing text that names a key by its code name** (about 45 places: the guide, tool descriptions, refusals such
   as `affect.py:583`, `compaction.js:77`): each names the key by its new wording, from the same table; the guide goes
   (README §3.2, rule 1), the memory-source rules stay.
-- **Her skills**: three skills, nine files: `image_artifacts_from_program` in 6 (`asuna-image-generation-and-display`,
-  `asuna-turret-frame`) and `restart_from_program` in 3 (`asuna-running-version`). A wider search also matched
-  `asuna-daily-review/check_skill.py`, on `fetch_groups_from_program`, which is not a notice key. Hers to change; she
+- **Refusals.** A refusal that names a key gives its new name, with today's code name in brackets during the
+  changeover. The one her self-check pins already reads in words at `d0bde28af160`: 「不在你能发的图里」
+  (`role_tools.py:2625`, `ATTACH_ARTIFACT_NOT_IN_CONTEXT`), the intake's name for the block, so it does not change. The
+  older form, 「不在 image_artifacts_from_program 里」, survives only in a compiled leftover
+  (`src/asuna/__pycache__/decide_delta.cpython-312.pyc`, whose source no longer exists).
+- **A code name stays where it names code.** The program keeps its internal names, so a line that names the code (a
+  source file or a symbol, such as `restarts.py`'s `restart_from_program` in `asuna-running-version/SKILL.md:19`) keeps
+  the code name; only what her notices show is renamed.
+- **Her skills**: three skills, nine files, 24 lines (her count): `image_artifacts_from_program` in 6 files
+  (`asuna-image-generation-and-display`, `asuna-turret-frame`) and `restart_from_program` in 3 (`asuna-running-version`).
+  Her CHANGELOG lines keep the old name as the record of their version (her choice). A wider search also matched
+  `asuna-daily-review/check_skill.py`, on `fetch_groups_from_program`: no such name exists in the core's or the
+  channels' code at `d0bde28af160`, so it is outside the intake and nothing here changes it. Hers to change; she
   gets this map before the build, and the build's commit and changed lines when it lands, so she changes her
   self-checks with the names and publishes when they pass.
 - **The changeover's names.** Until the changeover closes (no surface carries an old-form notice, a count), a

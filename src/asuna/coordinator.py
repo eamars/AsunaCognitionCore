@@ -85,16 +85,6 @@ def _without_tool_notes(context):
     return out
 
 
-def _intake_cause(diagnostic):
-    """What stopped a turn, in words (ADR-137 D1, map §10): the stored failure's first line without paths or a
-    traceback; the record keeps the whole."""
-    first = next((line.strip() for line in str(diagnostic or '').splitlines() if line.strip()
-                  and not line.startswith(('Traceback', '  File ', '    '))), '')
-    import re
-    first = re.sub(r'([A-Za-z]:)?[\\/][^\s，。；]+', '', first).strip()
-    return (first[:200] or '没留下原因') + '。'
-
-
 def prepared_record(manifest, person_id, policy_epoch):
     """context.prepared (ADR-067): the manifest (what was selected, the context's hash) and who the turn is with, as
     the memory view looks it up (native_cognition); the context itself is the episode's own."""
@@ -282,7 +272,7 @@ class Coordinator:
             from . import intake as _intake
             home=(ep.get('manifest') or {}).get('session_class')==visibility.OWNER_PRIVATE
             if home and _intake.on():
-                extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+_intake_cause(ep['resume_diagnostic'])
+                extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+_intake.cause(ep['resume_diagnostic'])
             elif home:
                 extra+='\n宿主上次中断了这一次（不是新的用户指令；继续原来的事）：'+ep['resume_diagnostic'][:1200]
             else:

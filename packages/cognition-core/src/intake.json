@@ -138,6 +138,15 @@
       "FAILED": "没成",
       "REVERTED": "退回去了"
     },
+    "plan_outcome": {
+      "ENQUEUED": "到点叫醒了你",
+      "STALE_PLAN_VERSION": "计划改过，到点的那一次作废了",
+      "RECORDED_NO_WAKE": "记下了，没叫醒你"
+    },
+    "failure_type": {
+      "HostRestart": "程序重启时中断了",
+      "ORPHANED": "没人接着做，停下了"
+    },
     "memory_path": {
       "scoped_history_without_rag": "按意思找记忆的那部分出了错，这次只按对话找",
       "scoped_recent_development_fallback": "按意思找记忆的那部分没开，这次只给最近的几条"
@@ -377,7 +386,7 @@
       "timezone_note": "时区", "dst_note": "夏令时", "clock_note": "钟"
     }},
     "scheduled_plan_from_program": {"as": "到点的计划", "keys": {
-      "_id": "计划", "last_occurrence_id": {"drop": true}, "last_outcome": "上一次怎样", "your_thought_then": "你当时想的",
+      "_id": "计划", "last_occurrence_id": {"drop": true}, "last_outcome": {"as": "上一次怎样", "values": "plan_outcome"}, "your_thought_then": "你当时想的",
       "handed_late": "晚交了", "for": "为谁做的", "intent": "想做的", "description": "怎么排的", "clock_note": "钟"
     }},
     "plan_fault_from_program": {"as": "没跑成的计划"},
@@ -481,7 +490,7 @@
         "received_at": "什么时候", "at": "什么时候"}},
       "tasks": {"as": "你动手做的事", "keys": {"_id": "任务", "scene_id": {"drop": true}, "scene": "在哪",
         "state": {"as": "现在怎样", "values": "task_state"}, "title": "标题", "goal": "要做的",
-        "failure_type": "没做成的原因", "feedback_state": {"as": "结果", "values": "feedback_state"}, "finished_at": "做完的时候",
+        "failure_type": {"as": "没做成的原因", "values": "failure_type"}, "feedback_state": {"as": "结果", "values": "feedback_state"}, "finished_at": "做完的时候",
         "report_start": "报告开头"}},
       "publish_lineage": {"as": "你发布过的改动", "keys": {"_id": "编号", "project": "项目", "state": {"as": "现在怎样", "values": "active"},
         "changed_files": "改了几个文件", "deleted_files": "删了几个文件", "published_at": "什么时候发布的",
@@ -510,7 +519,7 @@
     }},
     "self_review_from_program": {"as": "你这周的回顾", "keys": {
       "said": {"as": "说过的", "keys": {"where": "在哪", "lines": "几句", "last_at": "最后一句什么时候"}},
-      "tasks": {"as": "动手的事", "keys": {"title": "标题", "where": "在哪", "state": {"as": "现在怎样", "values": "task_state"}, "at": "什么时候", "failure": "没做成的原因"}},
+      "tasks": {"as": "动手的事", "keys": {"title": "标题", "where": "在哪", "state": {"as": "现在怎样", "values": "task_state"}, "at": "什么时候", "failure": {"as": "没做成的原因", "values": "failure_type"}}},
       "refused": {"as": "被退回的", "keys": {"tool": "工具", "times": "几次", "first": "第一次", "first_at": "第一次是什么时候"}},
       "open": "还没了的",
       "exchanges": {"as": "来回的几段", "keys": {"items": {"as": "各段", "keys": {"where": "在哪", "at": "什么时候", "said": "你说的",

@@ -984,6 +984,9 @@ class ContextBuilder:
                 # A report of work from a public conversation may quote people there: home sees its headline only.
                 if isinstance(result,dict) and result.get('text') and item.get('scene_id') in private:
                     item['report_start']=excerpt(result['text'],EXPERIENCE_TASK_CHARS)
+                if _intake.on() and item.get('scene_id'):
+                    # ADR-137 D1 (map §7): where it is, by the conversation's name.
+                    item['scene']=People(self.store,persona).scene_title(scene_records.get(self.store,item['scene_id']))
             lineage=receipt_records.sink_of_kind(self.store,'self_development_publish',by='published_at').rows(
                 newest_first=True,limit=EXPERIENCE_PUBLICATIONS,fields=['project','state','changed_files',
                 'deleted_files','published_at','activated_at','task_id'])
@@ -1082,6 +1085,11 @@ class ContextBuilder:
         except Exception as exc:
             self.store.audit('scene:'+scene['_id'],'outbound.offer_unread',{'error':type(exc).__name__},scene['scope_key'])
             offer={'items':[],'note':outbound_media.OFFER_UNREAD}
+        if offer and _intake.on():
+            # ADR-137 D1 (map §9): a linked conversation's picture says where it is by name, not by its id.
+            for item in offer.get('items') or []:
+                if isinstance(item,dict) and item.get('scene_id'):
+                    item['scene']=people.scene_title(scene_records.get(self.store,item['scene_id']))
         if offer:context['image_artifacts_from_program']=offer
         elif (session_class==visibility.OWNER_PRIVATE and _access.allowed(self.store.config,origin,'list_files')
               and _own_files.reach(self.store.config,origin)=='all'):
@@ -1307,7 +1315,8 @@ class ContextBuilder:
         if retrieval_manifest.get('error'):
             context['retrieval_diagnostic_from_host']=retrieval_manifest
         if source and source.get('failure'):
-            context['prior_input_failure_from_host']=source['failure']
+            # Under the intake (ADR-137 D1, map §7) what failed in words, never a traceback; the record keeps the whole.
+            context['prior_input_failure_from_host']=_intake.cause(source['failure']) if _intake.on() else source['failure']
         if event.get('group_context'):
             group = event['group_context']
             refs = [group.get('reply_message_id')]

@@ -70,6 +70,15 @@ def named(code, words=None):
     return '「%s」（%s）' % (shown, code) if on() and shown else code
 
 
+def cause(text):
+    """What failed, in words (map §7, §10): the first line of a stored failure that is not a traceback's frame, without
+    paths; the record keeps the whole."""
+    first = next((line.strip() for line in str(text or '').splitlines() if line.strip()
+                  and not line.startswith(('Traceback', '  File ', '    '))), '')
+    first = re.sub(r'([A-Za-z]:)?[\\/][^\s，。；]+', '', first).strip()
+    return (first[:200] or '没留下原因') + '。'
+
+
 def prose(text, both=False):
     """Program text that names a key by its code name, with her wording instead (the table's `prose`, map §8); the
     text as it is without the table."""

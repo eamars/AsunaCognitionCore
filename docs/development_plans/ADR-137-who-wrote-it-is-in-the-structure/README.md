@@ -570,9 +570,13 @@ is the turn with no outside input, where the notice is all she has, so it is whe
     no id she cannot use), every person's entry states owner and role, notice size per turn against the week before,
     her heartbeat turns (step 3 did not measure them): the share in which she does something, the week after against
     the week before, by one criterion on both sides (an act among that turn's own tools, as step 3's criteria; never
-    judged by the notice's form), counted from her heartbeat episodes (the proof of concept's requests went straight
-    to the model endpoint and made no episode of hers, so neither week holds them), and her skills' own checks pass
-    (she runs them). Counts only.
+    judged by the notice's form), counted from her heartbeat episodes (`episodes`, `episode_kind` presence). An
+    episode has no time field, so each is dated by its earliest `audit_events` row (`stream_id` = the episode's id;
+    `occurred_at` is an ISO string); episodes with no audit row (7.8% of all at her count, 2026-11-28) are counted and
+    reported apart, never dropped; never counted through messages, since a heartbeat that says nothing posts none (her
+    measure, 2026-11-28). The proof of concept's requests went straight to the model endpoint, bypassing her runtime,
+    so they are not among her turns (her count the same day: no cluster of that size, the day's episodes within the
+    week's range). And her skills' own checks pass (she runs them). Counts only.
   - the changeover closes when no surface carries an old-form notice (a count).
 - **The compaction rule** (§9.4): in the live compaction instruction, installed, and the first real checkpoint after
   it read for how it records a line that claims to be a notice; she is told which line and which version.

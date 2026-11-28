@@ -493,9 +493,11 @@ admin, because none says so; rule 3 of §3.2 now states the role always. Today's
 "cannot tell" is an answer about what the data does not say, not a misreading.
 
 **The one reading against the intake** (her reading, 2026-11-28): it skipped a quiz in 7 of 24 runs against 3 of 20
-today (p = 0.31, not shown at this size). The skipped runs ended the turn, looked up the member, or answered the @
-line instead of the quiz; the no-quiz check (18 of 20 against 20 of 20) shows no change in whether she answers a call,
-so the skips are tied to the quiz as an extra request inside a turn. Step 3 counts it again: in each staged turn of
+today (p = 0.31, not shown at this size). Split by what she did instead (her ask): she ended the turn silently in 3
+skipped runs in every version (today 3 of 20, no key guide 3 of 20, intake 3 of 24); the intake's other four were acts,
+answering the @ line twice, looking up the member once, and once still thinking when the runner's three-step cap
+stopped it. The no-quiz check (18 of 20 against 20 of 20) shows no change in whether she answers a call, so the extra
+skips are tied to the quiz as an extra request inside a turn. Step 3 counts it again: in each staged turn of
 the spot checks, whether she does what the turn asks.
 
 ## 10. Closes when

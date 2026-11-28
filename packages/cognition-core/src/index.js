@@ -17,6 +17,8 @@ import { imageRefusalListener } from './image-refusal.js';
 import { asunaLogExporter } from './log-sink.js';
 import { holdSteeredInput } from './steer.js';
 import { composeContext, restoreContext, trimTurn, visibleCarried, withoutVisibleAnswers } from './context-delivery.js';
+import { ALWAYS_INTAKE, HANDLES_INTAKE, INTAKE_VERSION, drawsIntake, intakeContext, linesText, prose, renderIntake,
+  systemOf } from './intake.js';
 import { BusinessWorker } from './worker.js';
 import { ensureWorkingCopies } from './working-copy.js';
 import { KEPT, cameBack, exitCause, startCause, stopInside, wentDown } from './outage.js';
@@ -204,9 +206,28 @@ export async function pictureParts(attachments, pictures) {
 export async function picturesMessage(attachments, stage) {
   const parts = attachments && stage.pictures?.length ? await pictureParts(attachments, stage.pictures) : [];
   if (!parts.some(part => part.type === 'image')) return null;
+  // Under the intake it records the pictures it shows, as the lines' message records its rows (ADR-137 D1, B3).
+  const refs = stage.pictures.slice(0, 4).map(picture => picture?.ref).filter(ref => typeof ref === 'string');
   return createUserMessage({ content: parts,
-    source: { kind: 'asuna', form: 'pictures', lane: stage.lane, operation: stage.token } });
+    source: { kind: 'asuna', form: 'pictures', lane: stage.lane, operation: stage.token,
+      ...(drawsIntake(stage) && refs.length ? { carried: { pictures: refs } } : {}) } });
 }
+
+/** The rows a notice drawn in the intake no longer carries, as a message of their own before it: each under its line's
+ * head, in the form of the lines around it, with what it shows recorded in its own `source.carried` (ADR-137 D1, B3).
+ * It is not a line (no `user` source, no receipt) and carries no mark. Null when there is no row. */
+export function linesMessage(rows, stage) {
+  if (!rows.length) return null;
+  const ids = rows.map(row => row._id).filter(id => typeof id === 'string' && id);
+  return createUserMessage({ content: [{ type: 'text', text: linesText(rows) }],
+    source: { kind: 'asuna', form: 'lines', lane: stage.lane, operation: stage.token,
+      carried: { rows: ids, version: INTAKE_VERSION } } });
+}
+
+/** How composition runs for a stage: the intake's always-sent blocks, its handles and its version, or today's. */
+const composing = stage => drawsIntake(stage) ? { version: INTAKE_VERSION, always: ALWAYS_INTAKE, handles: HANDLES_INTAKE } : {};
+/** A key the intake's table lacks, said once in this process (the notice still goes, under the code name). */
+const UNKNOWN_SAID = new Set();
 
 /** The input row of the platform line a stage answers (the receipt navigation.js wrote it with), when one called her. */
 const calledBy = stage => stage.channel_input?.input?.id;
@@ -893,12 +914,23 @@ export class CognitionCore {
   message(stage, session, pending = []) {
     let text = stage.text, carried;
     if (stage.context && session) {
+      const intake = drawsIntake(stage);
+      // ADR-137 D1: under the intake, composition runs on the internal context with its own structure (intake.js).
+      const context = intake ? intakeContext(stage.context, { sceneKind: stage.scene_kind }) : stage.context;
       // Composed when the notice is created: only what the session no longer shows verbatim.
-      const composed = composeContext(stage.context, visibleCarried(session, pending), calledBy(stage));
+      const composed = composeContext(context, visibleCarried(session, pending), calledBy(stage), composing(stage));
       // The turn's ceiling holds for what this notice sends (context_budget.ceiling).
       trimTurn(composed, stage.ceiling);
-      text = JSON.stringify(composed.context) + (stage.tail ? '\n' + stage.tail : '');
-      carried = { ...composed.carried, episode: stage.episode_id };
+      if (intake) {
+        const drawn = this.drawIntake(composed, context, stage, session);
+        text = JSON.stringify(drawn.notice) + (stage.tail ? '\n' + prose(stage.tail) : '');
+        // The rows it shows are the lines' message's to claim, never the notice's.
+        carried = { ...composed.carried, rows: [], episode: stage.episode_id };
+        this.state(session.id).lines = { operation: stage.token, phase: stage.phase, message: linesMessage(drawn.rows, stage) };
+      } else {
+        text = JSON.stringify(composed.context) + (stage.tail ? '\n' + stage.tail : '');
+        carried = { ...composed.carried, episode: stage.episode_id };
+      }
       stage.delivery = composed.omitted;
       // What a compaction takes off the surface after this is sent again at the next step (restored); whether the
       // notice named the line that called her rather than copying it.
@@ -919,21 +951,45 @@ export class CognitionCore {
    * step adds) no longer shows, as a follow-up notice; null when nothing fell out. */
   restored(session, pending) {
     const notice = this.state(session.id).notice;
-    if (!notice) return null;
+    if (!notice) return [];
     const since = notice.from;
     notice.from = session.seq;
-    if (!session.snapshotEvents(since).some(event => event.type === 'compaction/summary')) return null;
+    if (!session.snapshotEvents(since).some(event => event.type === 'compaction/summary')) return [];
     const { stage } = notice;
-    const composed = restoreContext(stage.context, visibleCarried(session, pending), stage.episode_id, calledBy(stage),
-      notice.named);
-    if (!composed) return null;
+    const intake = drawsIntake(stage);
+    const context = intake ? intakeContext(stage.context, { sceneKind: stage.scene_kind }) : stage.context;
+    const composed = restoreContext(context, visibleCarried(session, pending), stage.episode_id, calledBy(stage),
+      notice.named, composing(stage));
+    if (!composed) return [];
     // The calling line's text is now this restore's to carry: a later restore sends it only if this one is gone too.
     if (typeof composed.context.event?.text === 'string') notice.named = false;
     trimTurn(composed, stage.ceiling);
-    return createUserMessage({ content: [{ type: 'text', text: marked(JSON.stringify(composed.context)) }],
-      source: { kind: 'asuna', form: 'notice', summary: 'asuna:' + stage.lane + ':restore',
-        operation: stage.token, lane: stage.lane, phase: 'RESTORE',
-        carried: { ...composed.carried, episode: stage.episode_id } } });
+    const source = { kind: 'asuna', form: 'notice', summary: 'asuna:' + stage.lane + ':restore',
+      operation: stage.token, lane: stage.lane, phase: 'RESTORE' };
+    if (!intake) return [createUserMessage({ content: [{ type: 'text', text: marked(JSON.stringify(composed.context)) }],
+      source: { ...source, carried: { ...composed.carried, episode: stage.episode_id } } })];
+    // The rows that fell out come back as lines, in their own message before the restore (ADR-137 D1, B3).
+    const drawn = this.drawIntake(composed, context, stage, session);
+    const lines = linesMessage(drawn.rows, stage);
+    return [...(lines ? [lines] : []), createUserMessage({ content: [{ type: 'text', text: marked(JSON.stringify(drawn.notice)) }],
+      source: { ...source, carried: { ...composed.carried, rows: [], episode: stage.episode_id } } })];
+  }
+
+  /** A composed context drawn in the intake (intake.js). A key its table lacks goes under its code name, is said once
+   * in this process in the Host log and in the session, and travels with the stage's delivery record to its audit. */
+  drawIntake(composed, context, stage, session) {
+    const drawn = renderIntake(composed, { full: context, old: composed.old });
+    if (drawn.unknown.length) {
+      composed.omitted.intake_unknown = drawn.unknown;
+      const fresh = drawn.unknown.filter(key => !UNKNOWN_SAID.has(key));
+      for (const key of fresh) UNKNOWN_SAID.add(key);
+      if (fresh.length) {
+        this.ctx?.logger?.warn('Asuna: the intake table has no words for ' + fresh.join(', ') + '; shown under the code name');
+        try { session.append('asuna/intake-unknown', { operation: stage.token, keys: fresh }); }
+        catch (error) { this.ctx?.logger?.warn('Asuna: the intake fault was not recorded: ' + String(error)); }
+      }
+    }
+    return drawn;
   }
 
   /** Her words for a running action session (collab.js), marked so its claim can be acknowledged. */
@@ -1058,7 +1114,7 @@ export class CognitionCore {
     if (event.channel_input && await lineBeforeTurn(this, agent, event.channel_input))
       this.ctx.logger.warn('Asuna: the line for ' + event.token + ' was not in its conversation; queued it before the turn');
     state.current = event;
-    state.system = event.system;
+    state.system = systemOf(event);
     this.selectRoute(agent, event.lane, event);
     // ADR-127 S3: a turn claims one queued message, the first. Her messages already waiting there (left when a turn
     // of hers stepped aside, which does not take the next one) come after this stage's turn, never into it.
@@ -1601,9 +1657,21 @@ export class CognitionCore {
         && message.source.operation === answer.token && message.source.phase === answer.phase) : -1;
       const pictures = at >= 0 ? await picturesMessage(scope.reflect.get('attachments'), answer) : null;
       if (pictures) messages = [...messages.slice(0, at), pictures, ...messages.slice(at)];
+      // ADR-137 D1: the rows a notice drawn in the intake no longer carries, as lines in their own message before it
+      // (and before its pictures).
+      const lines = lane === 'character' ? state.lines : null;
+      if (lines?.message) {
+        const notice = messages.findIndex(message => message.source?.kind === 'asuna' && message.source.form === 'notice'
+          && message.source.operation === lines.operation && message.source.phase === lines.phase);
+        if (notice >= 0) {
+          const before = pictures && messages[notice - 1] === pictures ? notice - 1 : notice;
+          messages = [...messages.slice(0, before), lines.message, ...messages.slice(before)];
+          state.lines = null;
+        }
+      }
       // A compaction (this step's, or one since her notice) may have taken copies it relies on: they come back here.
-      const restored = lane === 'character' ? this.restored(agent.session, messages) : null;
-      if (restored) messages = [...messages, restored];
+      const restored = lane === 'character' ? this.restored(agent.session, messages) : [];
+      if (restored.length) messages = [...messages, ...restored];
       return messages === decision.messages ? decision : { ...decision, messages };
     });
     scope.on('agent/assistant-stream', ({ agent, frame }) => {
@@ -1635,7 +1703,7 @@ export class CognitionCore {
         const nextStage = await waiting;
         if (nextStage.error) throw new Error(nextStage.error);
         if (nextStage.kind === 'stage') {
-          state.current = nextStage; state.system = nextStage.system;
+          state.current = nextStage; state.system = systemOf(nextStage);
           this.selectRoute(agent, lane, nextStage);
           agent.steer(this.message(nextStage, agent.session));
         }
@@ -1738,7 +1806,7 @@ export class CognitionCore {
       if (stage.kind !== 'stage') keep();
       if (stage.error) throw new Error(stage.error);
       state.admitted = stage;
-      if (stage.kind === 'stage') { state.current = stage; state.system = stage.system; }
+      if (stage.kind === 'stage') { state.current = stage; state.system = systemOf(stage); }
     })();
     this.admitFor = this.admitFor ?? new Map();
     this.admitFor.set(id, work);
@@ -1750,7 +1818,8 @@ export class CognitionCore {
     const scope = agent.ctx;
     await this.ready();
     // Her tools as this conversation shows them (ADR-079 §9.7): what its channel's adapter declared, fixed for the session.
-    const specs = await this.worker.call('role_tool_specs', { session_id: agent.session.id });
+    // ADR-137 D1: this plugin draws the intake; a worker with the same table gives the tools as the intake has them.
+    const specs = await this.worker.call('role_tool_specs', { session_id: agent.session.id, intake: INTAKE_VERSION });
     // Kept for the guard: a call's arguments are checked against this session's own definitions (tool-args.js).
     this.state(agent.session.id).specs = Object.fromEntries((specs ?? []).map(spec => [spec.name, spec]));
     for (const spec of specs ?? []) {

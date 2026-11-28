@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { TABLE_PATH } from './intake.js';
 
 /** The machine's own time zone as an IANA name on every platform ('' when the runtime cannot say). The worker uses it
  * only when the deployment's `timezone` setting is not set (schedule_rules.her_zone). */
@@ -24,6 +25,8 @@ export class BusinessWorker {
       cwd: config.dataRoot, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'],
       env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1',
         ASUNA_DATA_ROOT: config.dataRoot, ASUNA_HOST_TIMEZONE: hostZone(),
+        // ADR-137 D1: the intake's table this plugin draws by; a worker that reads it words its side the same way.
+        ASUNA_INTAKE_TABLE: TABLE_PATH,
         PYTHONPATH: config.pythonPath ?? fileURLToPath(new URL('../python', import.meta.url)) },
     });
     this.lines = createInterface({ input: this.process.stdout });

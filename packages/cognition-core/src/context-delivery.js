@@ -286,8 +286,12 @@ export function composeContext(context, visible, line, options = {}) {
       // Its newest copy in the form drawn now, or in today's form: the same content under its old names, which the
       // intake's list then names both ways (ADR-137 D1, the changeover).
       const value_digest = drawn(value, version);
-      if (visible.blocks.has(key + ':' + value_digest)) { unchanged.push(key); continue; }
-      if (version && visible.blocks.has(key + ':' + digest(value))) { unchanged.push(key); old.add(key); continue; }
+      // A turn's pictures block is shown only while its pictures are: once their message is compacted away, the block
+      // comes back (ADR-137 D1, B3), each picture by its ref and line.
+      const picturesGone = version && key === 'pictures_from_program' && Array.isArray(value?.items)
+        && value.items.some(item => typeof item?.ref === 'string' && !(visible.pictures ?? new Set()).has(item.ref));
+      if (!picturesGone && visible.blocks.has(key + ':' + value_digest)) { unchanged.push(key); continue; }
+      if (!picturesGone && version && visible.blocks.has(key + ':' + digest(value))) { unchanged.push(key); old.add(key); continue; }
       const folding = fold(key, value, visible, options);
       Object.assign(carried.items, folding.sent);
       Object.assign(carried.handles, folding.named);

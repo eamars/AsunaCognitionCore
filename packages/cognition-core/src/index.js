@@ -183,7 +183,7 @@ export async function imagesOf(attachments, messages, signal) {
 /** The pictures that come with a turn, saved as DSH attachments, each under the head of the line it came from (its
  * `head`, the first line her conversation shows for that line), pictures of one line under one head: one that cannot
  * be saved is left out (her context says read_image reaches any picture that did not appear). */
-export async function pictureParts(attachments, pictures) {
+export async function pictureParts(attachments, pictures, saved = []) {
   const parts = [];
   let head;
   for (const picture of pictures.slice(0, 4)) {
@@ -196,6 +196,7 @@ export async function pictureParts(attachments, pictures) {
     if (typeof picture.head === 'string' && picture.head && picture.head !== head) parts.push({ type: 'text', text: picture.head });
     head = picture.head;
     parts.push({ type: 'image', attachment });
+    if (typeof picture.ref === 'string') saved.push(picture.ref);
   }
   return parts;
 }
@@ -204,10 +205,10 @@ export async function pictureParts(attachments, pictures) {
  * It is not a line (no `user` source, no receipt) and carries no mark: it is in the form of the lines it shows. Null
  * when no picture could be saved. */
 export async function picturesMessage(attachments, stage) {
-  const parts = attachments && stage.pictures?.length ? await pictureParts(attachments, stage.pictures) : [];
+  const refs = [];
+  const parts = attachments && stage.pictures?.length ? await pictureParts(attachments, stage.pictures, refs) : [];
   if (!parts.some(part => part.type === 'image')) return null;
   // Under the intake it records the pictures it shows, as the lines' message records its rows (ADR-137 D1, B3).
-  const refs = stage.pictures.slice(0, 4).map(picture => picture?.ref).filter(ref => typeof ref === 'string');
   return createUserMessage({ content: parts,
     source: { kind: 'asuna', form: 'pictures', lane: stage.lane, operation: stage.token,
       ...(drawsIntake(stage) && refs.length ? { carried: { pictures: refs } } : {}) } });

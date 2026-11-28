@@ -216,10 +216,14 @@ Every key in this section appears only in home turns, each under its own conditi
   as `affect.py:583`, `compaction.js:77`): each names the key by its new wording, from the same table; the guide goes
   (README §3.2, rule 1), the memory-source rules stay.
 - **Refusals.** A refusal that names a key gives its new name, with today's code name in brackets during the
-  changeover. The one her self-check pins already reads in words at `d0bde28af160`: 「不在你能发的图里」
-  (`role_tools.py:2625`, `ATTACH_ARTIFACT_NOT_IN_CONTEXT`), the intake's name for the block, so it does not change. The
-  older form, 「不在 image_artifacts_from_program 里」, survives only in a compiled leftover
-  (`src/asuna/__pycache__/decide_delta.cpython-312.pyc`, whose source no longer exists).
+  changeover. The one her self-check pins already reads in words at `d0bde28af160`: on `speak`'s picture path she
+  sees 「第 N 条 picture 不在你能发的图里」 (raised at `role_tools.py:2625`, `ATTACH_ARTIFACT_NOT_IN_CONTEXT`, passed on
+  as raised at `:2401-2403`), the intake's name for the block, so it does not change. It took its words on 11-24 in
+  `4132d1519` (ADR-135 landing 8b, D6: source strings name no block by its key; 51 files). The older form,
+  「不在 image_artifacts_from_program 里」, is now only in ADR-064's page (`README.md:691`, history) and in her skills. The
+  table entry `WORDS['ATTACH_ARTIFACT_NOT_IN_CONTEXT']` (`role_tools.py:1365`, 「只能用你能发的图里列出的 artifact_id。」)
+  is read only by `words()` for an exception other than `Refused` that carries this code, and none raises one: she
+  never sees it today.
 - **A code name stays where it names code.** The program keeps its internal names, so a line that names the code (a
   source file or a symbol, such as `restarts.py`'s `restart_from_program` in `asuna-running-version/SKILL.md:19`) keeps
   the code name; only what her notices show is renamed.

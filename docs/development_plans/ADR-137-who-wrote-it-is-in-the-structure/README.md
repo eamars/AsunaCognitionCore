@@ -179,9 +179,15 @@ in the same role as the program's.
    any code changes: three of her skills (nine files) cite today's key names, and her self-checks pin some as
    literal text; her files are hers to change. Read by her 2026-11-28 (her 18:11 and 18:14 messages); her changes are
    in the map.
-3. Spot checks, measured as §9.5 measured: staged turns covering every block kind, a home conversation and a task or
-   note wake included; and a mixed conversation, old-form notices before the switch and new ones after it, the surface
-   every live conversation has on the day of the install.
+3. Spot checks, on the turn kinds she lives in (the owner, 2026-11-28): the five captured (a group @, a group she
+   joined, a received file, a returned task, a picture) plus a private chat, a home Web line, a home heartbeat and a
+   note's wake; and a mixed conversation, old-form notices before the switch and new ones after it, the surface every
+   live conversation has on the day of the install. Each is run today's form against the intake's on her route, for
+   its facts read back and for whether she acts on what woke her (the criteria fixed before the first run; acts on
+   the wake count as done, a silent end and a run cut by the kit apart). The captured turns exercise 33 of the 97
+   keys; every other key, mostly rare conditional blocks, gets a converter unit test built from its real code shape,
+   so the build fails on anything the map does not cover. The runner allows more steps than §9.5's, so step 3's
+   readings are compared within step 3.
 4. The build. The renaming happens at one place, the last step before the text reaches her: one table from internal
    name to her wording, so the program keeps its names everywhere else (about 480 mentions in code and tests). The
    structural changes (lines as lines, one entry per person, short handles, the role always stated) are code of their

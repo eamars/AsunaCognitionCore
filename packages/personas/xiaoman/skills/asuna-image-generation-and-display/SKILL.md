@@ -319,7 +319,7 @@ import_integration_artifact(
 - 文件必须在本任务工作区里（步骤 4 就是写在那儿），路径**相对工作区根**；不写绝对路径、不写 `file://`。
 - DSH 自己的图片组件会渲染这种相对路径图。
 - 本机这条私聊的报告照旧用上面这个 Markdown 图给人看（正文不进消息库，页面上照样显示）；11-13 装的那版起，本机私聊那一轮也有 `speak`，要把图作为一条消息发出去走步骤 8 的 picture part。
-- 有人要图时走另一条路：上下文出现 `image_artifacts_from_program`，那一轮由她用 speak 的 picture part
+- 有人要图时走另一条路：上下文出现「你能发的图」（`image_artifacts_from_program`），那一轮由她用 speak 的 picture part
   把图带上（11-13 那版起所有对话都只有 speak 能说话，`attach_image` 全线拿掉；QQ 那侧适配器仍按 `("image", "text")` 的段序发）。按步骤 8 发，别把路径贴进正文。
 
 ## 步骤 7：自己看一眼 —— 用 `read_image` 复核刚生成的图
@@ -361,10 +361,10 @@ artifact_id（自己画的、本场景存过的、这一轮可发的 offered 图
 
 ### 前提：三件都成立，那一轮才有这条路
 
-1. **那一轮会给出可发图清单**：QQ 私聊仍看那两条（`session_class=owner_private` ＋ 通道路由 `target.type=dm`，
+1. **那一轮会给出可发图清单**：QQ 私聊仍看那两条（「这里算不算家里」（旧代码名 `session_class`）＝ `owner_private`——值名照旧是代码名：表里没有它的取值表（这半句是我读 intake 正本的推断，不是程序明写） ＋ 通道路由 `target.type=dm`，
    现在就是主人的 QQ 私聊 （主人的 QQ 私聊场景，场景 id 以配置为准））；11-13 装的那版起，家里本机私聊、两条 agent 线、
    peer 线那一轮也有 `speak` 可以填 picture。条件过了，程序在那轮上下文里放
-   `image_artifacts_from_program`：`items[]` 每条给 `artifact_id / sha256 / size / media_type / created_at`，
+   「你能发的图」：`items[]` 每条给 `artifact_id / sha256 / size / media_type / created_at`，
    新的在前、最多 6 条，外加一句 note 说明这些是程序存的、不是文件路径。
    另一种是她在的一个群（群场景、群路由；把私聊路由成群的不算）：清单里只有**她自己做的图**——
    从她自己的生成端点导入时登记的（来源 `integration:`），不分是在哪个场景做的；别人发来的图不在里面。
@@ -372,7 +372,7 @@ artifact_id（自己画的、本场景存过的、这一轮可发的 offered 图
    **11-13 那版起这条路不再分场合**：所有对话的 channel kind 都声明 reply parts，那一轮只有 `speak` 能把话
    说出去，发图就是它的 picture part（`attach_image` 这一族工具在所有对话的工具表里都没了）。
    方向不对或没图可引用时，清单块不出现；别拿它的缺席当「清单为空」推。
-   一句话：哪儿发图都是 speak 的 picture part，`artifact_id` 从 `image_artifacts_from_program` 照抄。
+   一句话：哪儿发图都是 speak 的 picture part，`artifact_id` 从「你能发的图」照抄。
 2. **主人私聊，或她在的群**：别人的私聊、public 私聊会话一律不发；群里只发她自己做的图，一律全年龄，
    发不发、发到哪个群由她挑。不在这个范围就是**确定性拒绝**，
    不静默降级成「只发文字却报平台已送达」——那种回执会声称对方收到一张从没到达的图。
@@ -389,7 +389,7 @@ artifact_id（自己画的、本场景存过的、这一轮可发的 offered 图
 
 ### 怎么发：所有对话都用 speak 的 picture part，正文不写路径
 
-任何一轮——speak 的 picture 一项，`artifact_id` 照抄 `image_artifacts_from_program` 这一轮列出的值，可以不带话：
+任何一轮——speak 的 picture 一项，`artifact_id` 照抄「你能发的图」这一轮列出的值，可以不带话：
 
 ```json
 {"tool": "speak", "args": {"parts": [{"kind": "picture", "artifact_id": "blob-0f3c1e9a7b2d4c8f9a0b1c2d3e4f5061"},
@@ -434,7 +434,7 @@ artifact_id（自己画的、本场景存过的、这一轮可发的 offered 图
 
 | code | 意思 / 我该怎么办 |
 | --- | --- |
-| `ATTACH_TARGET_NOT_ALLOWED` | 方向不对。detail 给具体原因：`scene_has_no_channel_route` / `channel_route_not_authorized` / `channel_carries_text_only` / `target_not_dm`（出处 `role_tools.py:ATTACH_REASONS`；旧串里 `session_class_not_owner_private` 在 `src/` 里不存在，删） |
+| `ATTACH_TARGET_NOT_ALLOWED` | 方向不对。detail 给具体原因：`scene_has_no_channel_route` / `channel_route_not_authorized` / `channel_carries_text_only` / `target_not_dm`（出处 `role_tools.py:ATTACH_REASONS`；旧串里 `session_class_not_owner_private`（`session_class` 是「这里算不算家里」的旧代码名，值名 `owner_private` 不变）在 `src/` 里不存在，删） |
 | `ATTACH_ARTIFACT_NOT_IN_CONTEXT` | 引的 id 不在这一拍「你能发的图」清单里。**这句不透**：别的对话的图、和根本没有这个 id，给的是同一句，别据此说"这张不存在"。码对应的话在 `role_tools.py:turn_pictures` |
 | `ACCESS_DENIED_SEND`（那句中文是「这个文件不归这个对话发。」，`access.py:NOT_TO_SEND`） | 在清单里、但按访问表这一拍不该往这个对话发。「外面」和「外面托、家里办」两栏的 `speak` picture 先过清单闸再过这道表闸；家里那一拍跳过清单闸、表闸照跑，所以外面平常碰不到它；会碰到的是出门 `errand`／`visit` 挑错了地方，和主人把 `send_own` 拨窄了 |
 | `ATTACH_ARTIFACT_NOT_IN_CONTEXT` | 引的 id 不在**本轮**清单里：照抄错了、图属于别的场景或别人、或根本没被列出。别猜 id，也别指望上一轮的清单还有效 |
@@ -484,7 +484,7 @@ DECIDE 阶段已退役：那一轮发图是 speak 的 picture part（`attach_ima
 适配器用 OneBot `base64://` data URI 发图（私聊和群一样），源码里明写「NOT yet verified
 against a real client」。说「QQ 那边已经能看到图了」要有依据：平台侧回读或对方本人确认，回执本身不算。
 - 家里本机私聊与两条 agent 线那一轮的 picture part：这一版写的只有装完那一行（loaded.commit 816e825ea84f）给的口径，
-  我这一趟没在本机真发过一张图，也没读过那一轮的 `image_artifacts_from_program` 长什么样（未核实）。家里那条道的出站大小
+  我这一趟没在本机真发过一张图，也没读过那一轮「你能发的图」那块长什么样（未核实）。家里那条道的出站大小
   另走 8 MiB 那一把尺（`MAX_ATTACHMENT_BYTES`，名与数照装的那版那一行抄，本轮没实测）；「实测补格」里「超过约 1 MB 先压小」
   那一格管的是 QQ 那条道，别拿它当本机的线。
 
@@ -970,7 +970,7 @@ outbound_media.register_imported_image(store, scope_key, data, source="integrati
 - **`source` 前缀标的是「算不算我自己做的」**：`import_register` 登记时写 `integration:<endpoint>:<path>`（`outbound_media.py:import_register`），改别人的图写 `edit:<回去那个 scope>|…`（`outbound_media.py:edit_register`）；`web_fetch` 带 `save` 存下来的写 `download:<任务号>:downloads/<名>`（`downloads.py:_register`），**同样不算我做的**；`frame:<ref>:<ms>`（`read_image` 给视频截的那一帧，`source = frame:<ref>:<round(at*1000)>`，`'frame:' → PULLED`、存 7 天）**也不算我画的**，同 scope 同 source 先查一行、查到不重拉（真流量未证：11-26 两次都撞在平台链接过期）。**能发到哪儿看归属，不看前缀**：归属＝`scope_key` 是这个对话（或主人配置联动的）、或在 `shared_scopes` 里、或它是改自这个对话的图、或是贴纸。**前缀只在"家里"那几处当尺用**（本人私聊那一支在 `outbound_media.py:offer` 末尾并 `outbound_media.py:produced_images`；家里群是 `outbound_media.py:offer` 的 `group_scene` 那一支并 `produced_images`）；**外面的群不再因为带 `integration:` 就进清单**（`outbound_media.py:offer` 的外面那一支 → `outbound_media.py:own_images` 里那两行筛选）。⚠ 家里群那一半由 core 的用例两面钉着（`tests/test_stored_ids.py:test_a_home_group_lists_her_drawings_from_anywhere_and_an_outside_group_does_not` 一个函数里两条断言，家里群列得上在别的对话画的图、外面的群列不上）
 - 清单怎么排：**新的在前、一轮最多 6 张**（`MAX_ITEMS_OFFERED = 6`）。**外面那一栏**走 `own_images`：这个对话自己做的、和带进来／发到过这里的（**别人发进来的算可发但不列**，用例 `test_own_files.py:test_the_outside_list_has_no_home_drawing_until_a_going_out_carries_it` 钉着），改自这个对话的图并到最前（`edits_back_to`）。**家里那一栏**（本人私聊、家里群）再并 `produced_images`——从最新 200 行 image 里筛 `integration:` 前缀，不分场景。出门或差事带来的那张（`picked`）即使不在最新几张也列上、排最前。
 - **一趟登记多张 ≠ 后面几拍都发得出**：当拍那份可发清单只放行最新登记的几条——实测一趟登记 6 张，当拍清单里只出现首尾两枚（11-19 实测，**按当场读数记，机制未核**）。要逐张发多张就把**登记和发送绑成一对**：发完这一张再登记下一批，别指望一次登记管后面几拍。
-  - 11-22 顺手把「新的在前、一轮最多 6 张」那一半补到源码：`outbound_media.py` 里 `offer()` 走 `image_artifacts()`，上限常量 `MAX_ITEMS_OFFERED` 字面就是 6；那条路上**没有按 sha 去重、也没有「一趟登记只放行几条」的规则**，`context.py` 把这份清单放进 `image_artifacts_from_program` 的那一处也不做首尾截断。⇒ **「恰好只剩首尾两枚」在实现这一侧没有解释**，仍算未核，别按「这段该长什么样」给它补成因。
+  - 11-22 顺手把「新的在前、一轮最多 6 张」那一半补到源码：`outbound_media.py` 里 `offer()` 走 `image_artifacts()`，上限常量 `MAX_ITEMS_OFFERED` 字面就是 6；那条路上**没有按 sha 去重、也没有「一趟登记只放行几条」的规则**，`context.py` 把这份清单放进「你能发的图」块的那一处也不做首尾截断。⇒ **「恰好只剩首尾两枚」在实现这一侧没有解释**，仍算未核，别按「这段该长什么样」给它补成因。
   - 同一趟读到：那条路上能**悄悄**少掉一行的只有两处过滤——`size` 不在 `0 < size ≤ 8 MiB` 内，或 `sha256` 不是 64 位十六进制；另有一处不占那 6 格但会改变清单形状：改别人图那一批（`edits_back_to`，上限 `EDITS_OFFERED`＝3）是并到清单**前面**的。这两格都是源码读数，**没在 11-19 那批 6 张上复现过**，别拿它们当那两枚的成因。
 - 上限 `0 < size ≤ 8 MiB`，超了回执 `registered: false / reason=ATTACHMENT_OVER_LIMIT`（文件照旧在工作区）；魔数认 png／jpeg／webp／gif ⇒ **JPEG 走这条进得了清单**；字节根本不是图就返回 `None` —— 那是「没东西可登记」，不是失败。
 - **发不出去时的补救不是重画，是拿盘上源文件重新登记一次**：零网络、字节原样，新 id 当拍立刻发（`created_at=now` 排第 1，见上面「清单怎么排」那条）。要证「还是同一份」，比的是**我交给登记的那手字节**的 sha 与盘上源文件一致——这只证到送进去之前；库里那行还要再剥一次，带文字块的 PNG 别硬报「库里的 sha 与源文件一致」（剥法见下面「代价」那一小节）。
@@ -985,7 +985,7 @@ outbound_media.register_imported_image(store, scope_key, data, source="integrati
 ### 判据：`read_image` 按路径看过 ≠ 它在可发清单里
 - 按**路径**读盘上的图时，`vision.py` 的 `path_image` 也会登记一条，但来源前缀是 `file:<路径>`、scope 是**那个任务自己的** scope —— 它不算我做的图。
 - **但图那一口确实登记出来了**：按路径读盘上的图走的是 image 那一口（`vision.py:path_image` 把字节按 image 存进去），回执带 `pulled_via: local_file`，图口 id 就在同一条回执的 `blob_artifact`；家里那一拍 `speak` 不先过清单，认的就是这串。对照着看：**`offer_file` 按 `path` 登记的那一份是文件口**（`outbound_files.py:register` 落库写死 kind=`file`），picture 引它会撞 `ATTACHMENT_NOT_AN_IMAGE`；`offer_file` 只有带 `artifact_id` 指一张已登记成 image 的图，才走 picture 那一支（`outbound_files.py:offer_stored` 按那行的 kind 分）。⇒ 派图活的纸第 10 条照这个写死。
-- `read_image` 看过不改变清单：speak 的 picture 引不在 `image_artifacts_from_program` 里的 id 会被退（`ATTACH_ARTIFACT_NOT_IN_CONTEXT` 只认**这一轮列出的那些 id**）。
+- `read_image` 看过不改变清单：speak 的 picture 引不在「你能发的图」里的 id 会被退（`ATTACH_ARTIFACT_NOT_IN_CONTEXT` 只认**这一轮列出的那些 id**）。
 - 所以要发哪张，就照抄**这一轮**清单里的 `artifact_id`；「我刚才看过它」不是依据，上一轮的 id 也可能已经掉出那 6 张。
 - **报告里交出去的 `artifact_id` 不能隔拍拿去发**：同一批字节登记两次就是两行两个 id（上面 `put()` 不去重那条），隔拍只剩源文件 sha 能把两个 id 对回同一份（11-19 实测：同一张图两次登记，两个 id 不同、源文件 sha 同一枚）。所以发之前一律照抄**当拍清单**里的那串，别拿上一拍报告里写过的 id 当凭据。
 - `web_fetch` 带 `save` 存的那张：前缀 `download:`、`scope_key` 是**那个任务绑定的对话**，不算我做的；生命周期同任务文件（`media_life.POLICY['download:']` 是 `OFFERED`）。≤8 MiB 登记成 `kind=image`（当得了 picture），**超 8 MiB 降级成 `file`**——回执里类型词仍写「PNG 图片」，但 `note` 是 file 那一支（「要读就用 received_file」）：**看到 note 是 file 那一支就别当 picture 发**。（11-26 现场量过：一张 8.78 MiB 的公网 JPEG 被存成 `file`，`speak picture` 当场被退。）
@@ -1113,7 +1113,7 @@ python3 -m compileall -q skills/asuna-image-generation-and-display  # 语法面�
 
 退出码 0 = 全绿；非 0 时最后一行是 `N/M 通过，失败：<检查名>`。
 它只查技能文件自己：frontmatter 能解析、`name` 与目录名一致、关键工具名 / 端点 / 服务路径 /
-关键步骤 / 边界语句在不在、发图那条路（所有对话都是 speak 的 picture part，`artifact_id` 从 `image_artifacts_from_program` 照抄）的清单字段与失败码在不在、
+关键步骤 / 边界语句在不在、发图那条路（所有对话都是 speak 的 picture part，`artifact_id` 从「你能发的图」照抄）的清单字段与失败码在不在、
 改图那条路（`source_image` 入口、路线条数现读口径、三条 `IMAGE_WORKFLOW_*` 即时拒绝码、改图归属与剥文字块判据）在不在、
 黑边那一族（凡提到黑边的那一格，含同目录 `references/` 下的 .md）只许写「部分构图会出现」这一档现象口径，
 写成 `两枪都有`／`都会加` 这一类全称句就红、把那句现象口径删掉也红（反引号里的引用按引用处理）。
@@ -1155,9 +1155,9 @@ attach 契约本身的离线用例在 core 侧（`python3 -B tools/outbound_imag
   导入的图超过 8 MiB 时文件仍在工作区，但 `artifact.registered=false / reason=ATTACHMENT_OVER_LIMIT`，QQ 那边引用不到它。
 - **`list_routes` 标不标 `source_image` ≠ 图能发去哪**：路线收不收原图只管画图；能不能发、发到哪看归属——
   改别人发的图结果 `produced: false`，只能发回原图所在那个对话（见「改图与 `generate_image`」）。
-- **清单缺席 ≠ 清单为空**：`image_artifacts_from_program` 不出现就是「这一轮不能发图」（清单块不出现，`attach_image` 工具也不出现了；
+- **清单缺席 ≠ 清单为空**：「你能发的图」不出现就是「这一轮不能发图」（清单块不出现＝这一轮不能发图，
   speak 的 picture 没有 id 可抄），别凭记忆报一个 id 上去。
-- **本机那一轮的清单是新事实**：11-13 装的那版（loaded.commit 816e825ea84f）起本机私聊、两条 agent 线、peer 线那一轮都有 `speak`，picture 那一项的 id 也从 `image_artifacts_from_program` 抄；这一趟我没在本机真发过一张图，那一轮的清单块长什么样也没读过（未核实）。报告里的相对路径 Markdown 图照旧给人看（正文不进消息库，页面上照样显示）。
+- **本机那一轮的清单是新事实**：11-13 装的那版（loaded.commit 816e825ea84f）起本机私聊、两条 agent 线、peer 线那一轮都有 `speak`，picture 那一项的 id 也从「你能发的图」抄；这一趟我没在本机真发过一张图，那一轮的清单块长什么样也没读过（未核实）。报告里的相对路径 Markdown 图照旧给人看（正文不进消息库，页面上照样显示）。
 - **图那一项不对 ≠ 别的话已经出去了**：旧 `attach_image` 那一层「工具错误、文字照发」的形状没有了；
   现在 speak 有一条 part 不对是这一批一条都不排队（回执点名哪条），改对再出声；反过来适配器侧失败是整条不发。
   所以「图没发出去」有好几种形状，看红在哪一层。

@@ -6,7 +6,7 @@
 2. 内容要点：头判据句、取数各步、四维判据 a／b／c／d、c 的五种候选形态、d 的排除凭据、报告四块（含发起统计与主动开话题读数表）、主动开话题维的判据要点、
    「改不改」三答案、四个落口、「夜间回合的边界」三拍与时间顺序都在；发起／回复归类的本机口径（`reply_to` 不可当机械锚点、归类须标「手判」）与「查空只报查过哪些面」也在；
 2b. 一份反向名单 STALE：旧口径的原句被抄回正文就红（正向断言查不出这种事）；
-2c. v3 读数与回流（V3 组）：四条读数名目、内部词只用词表正本那一把尺、④ 的先探测再展开那一格（0 命中报「载体未启用」、不算进「数据不够」、不豁免禁拿 0 出站当证据、两跑腿号在位）、d 维整场只剩 owner 判「不判」、回流三样与「今日空转」都在；
+2c. v3 读数与回流（V3 组）：四条读数名目、内部词只用词表正本那一把尺、④ 的先探测再展开那一格（默认报「量不到」、第二条禁令（不许写成「数据不够」或等补载体那一类）、唯一出口（那一拍当场留下东西才报）、不算进「数据不够」、不豁免禁拿 0 出站当证据、两跑腿号在位；旧「载体未启用」字面另有反向钉，只许活在那条禁令那一行）、d 维整场只剩 owner 判「不判」、回流三样与「今日空转」都在；
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
 4. 没有占位符残留；随书 CHANGELOG.md 首条是「10-30 新建：金主委托每日自省」。
@@ -207,7 +207,10 @@ V3 = [
     ("v3_silence_probe_first", "先做一发存在性探测"),
     ("v3_silence_probe_default_all", "不设白名单"),
     ("v3_silence_probe_only_when_hit", "探测命中 ≥1 处才跑"),
-    ("v3_silence_probe_zero_report", "载体未启用（探测：N 本笔记 0 命中）"),
+    # 0 命中那一格现在的三样条文，各一枚独立钉：缺任一枚只红那一枚，不合成一发
+    ("v3_silence_default_unmeasurable", "这一维默认报「量不到」"),
+    ("v3_silence_no_data_short_or_wait_carrier", "禁止把「量不到」写成「数据不够」"),
+    ("v3_silence_only_outlet_that_beat_left_it", "唯一出口：那一拍当场留下那样东西"),
     ("v3_silence_probe_no_full_sweep", "不扫 `state_heads` 里含 group 的全表"),
     ("v3_silence_probe_not_data_short", "不算进「数据不够」"),
     ("v3_silence_probe_data_short_exit", "探测本身没跑成"),
@@ -231,6 +234,14 @@ STALE = [
     ("stale_reply_to_self", "`reply_to` 指向我自己上一句算续话，视同无值"),
     ("stale_reply_to_mechanical_judge", "按机械字段判"),
 ]
+
+# 旧零命中报告字面的反向钉（跟上面那份反向名单同一路）：那条禁令原样引用被禁的字面是正当写法，
+# 别处再出现＝旧说法被抄回口径行。判据机械：全篇命中只许 1 行，且那一行同时含「禁止」与「等补载体」；
+# 命中 0 行（禁令那一行被删＝口径丢了）、命中 ≥2 行（不许谁再写一行带这两个词就给自己开后门）、
+# 或命中的那一行不含这两个词，都红。
+SILENCE_OLD_ZERO_REPORT = "载体未启用（探测：N 本笔记 0 命中）"
+SILENCE_OLD_REPORT_BAN_WORDS = ("禁止", "等补载体")
+
 
 PERSONAL_TOKENS = ["主人", "旧居", "交流群", "姐姐", "金主"]
 
@@ -369,6 +380,16 @@ def main():
     # 反向名单：旧字面出现在正文即红（这些句子说的是本机不成立的那套机械锚点口径）
     for name, token in STALE:
         check(name, token not in body, token)
+
+    # 反向钉：旧零命中报告字面只许活在那条禁令那一行（命中几行、第几行写进 detail，红了能直接对上）
+    old_report_lines = [(number, line) for number, line in enumerate(text.splitlines(), 1)
+                        if SILENCE_OLD_ZERO_REPORT in line]
+    check("v3_silence_old_zero_report_only_in_ban",
+          len(old_report_lines) == 1
+          and all(word in old_report_lines[0][1] for word in SILENCE_OLD_REPORT_BAN_WORDS),
+          "旧字面全篇命中 %d 行（行号：%s）；只许 1 行，且那一行同时含「%s」与「%s」"
+          % (len(old_report_lines), "、".join(str(n) for n, _ in old_report_lines) or "无",
+             SILENCE_OLD_REPORT_BAN_WORDS[0], SILENCE_OLD_REPORT_BAN_WORDS[1]))
 
     # 边界节三拍都在该节里（不是散在别处）
     start = body.find("\n## 夜间回合的边界")

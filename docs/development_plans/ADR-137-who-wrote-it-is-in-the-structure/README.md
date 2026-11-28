@@ -752,3 +752,23 @@ build. No more model runs before the install; the readings above stand as writte
 - Every residual door of §3.4 has its result from §9, or the owner's words.
 - **The review,** last: one fresh session reviews all of big sis's ADR-137 changes against this page, once, after
   everything above has landed (the owner, 2026-11-28), and its findings are answered here.
+
+## 11. Evidence kept
+
+The proof of concept's working parts were removed on 2026-11-28 (21:4x): the demo database `asuna_v2_demo_poc137`
+(46 collections, dropped and confirmed gone), the demo profile with all its edits, its local config, its launch entries,
+the request bodies, captures and pictures (about 64 MB), her rendered prompt, and the test certificate. What stays is
+evidence only, in `.runtime/private/adr137/` (10 MB in all, staged text only, nothing of her live data):
+
+| Path | Size | What |
+|---|---|---|
+| `poc/results/` | 3.4 MB | every run's outcome (speech and call names; her thoughts were never kept) |
+| `poc/resting-run/` | 4.6 MB | the §9.4 runs of the first batch |
+| `poc/kit/` | 452 KB | the scripts and the converter (v1 and the map's version) |
+| `poc/judge*/`, `poc/judge-keys/` | 486 KB | the blind judges' packs, labels and keys |
+| `poc/corpus/` | 148 KB | the staged conversations the cases were built from (造的) |
+| `poc/*.md`, `poc/plan-*.json`, `poc/*-run.log`, `poc/step3-rerun-manifest*.txt` | under 200 KB | criteria (unchanged), plans, logs, the request files' hashes |
+| `review.md`, `review-intake.md`, `progress-review/`, `response-*.md` | 160 KB | the reviews and the answers |
+| `intake-map/`, `staging-d2b/`, `scripts/`, `guard-1128/`, the words files, `measurements-1127.md` | 590 KB | the inventory, the D2b look, the count scripts, word files |
+
+The `adr137-d2b` worktree keeps its `node_modules` junction for the build's tests; it goes with the worktree (§10).

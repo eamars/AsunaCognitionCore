@@ -496,7 +496,8 @@ admin, because none says so; rule 3 of §3.2 now states the role always. Today's
 today (p = 0.31, not shown at this size). Split by what she did instead (her ask): she ended the turn silently in 3
 skipped runs in every version (today 3 of 20, no key guide 3 of 20, intake 3 of 24). Of the intake's other four, three
 were acts (the @ line answered twice, the member looked up once), and one was cut by the test kit: still thinking when
-the runner's three-step cap stopped it, counted for neither the shape nor her. Step 3's runner allows more steps. The no-quiz check (18 of 20 against 20 of 20) shows no change in whether she answers a call, so the extra
+the runner's three-step cap stopped it, counted for neither the shape nor her. Step 3's runner allows more steps, so
+it is a different setup: its skips and acts are compared within step 3, never directly with these runs (her reading). The no-quiz check (18 of 20 against 20 of 20) shows no change in whether she answers a call, so the extra
 skips are tied to the quiz as an extra request inside a turn. Step 3 counts it again: in each staged turn of
 the spot checks, whether she does what the turn asks.
 

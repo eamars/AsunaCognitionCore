@@ -700,15 +700,21 @@ that reading's cause is found.
     proposed counting "acted" as `outcome` ≠ `nothing`. But the die is the program's roll, seeded by the beat and
     weighted by her table (`dice.py`, `schedule.py:785-807`), so `outcome` says what the die did, and the intake cannot
     move it. What she does happens inside the turn a beat opened. Each beat that reached her opened one turn: the
-    episode whose `source_event_id` is `presence:<occurrence>`, or `self-development:dice:<occurrence>` for that face
-    (`ingress.episode_id`). The share is of those turns in which she made any call besides `think` and `end_turn`,
-    given by face. `idle` is given apart, since it asks nothing of her. Her finding stands that the heartbeat's
-    episodes are not one per beat: counting `episode_kind` presence misses the self-development face and every beat
-    that never reached her. `presence.*` audit rows are kept 30 days, so the week before is read and saved on the
-    install day, and the week after on its seventh day. The proof of concept's requests went straight to the model
-    endpoint, bypassing her runtime, so they are not among her turns (her count the same day: no cluster of that
-    size). **Verdict:** if the share falls by 15 points or more, with at least 50 turns on each side, the intake goes
-    back to design before anything else of it lands. A smaller change is reported.
+    episode whose `source_event_id` is `presence:` or `self-development:dice:` followed by the beat's
+    `payload.occurrence`. Both prefixes are counted: the self-development face takes only the second (her count,
+    2026-11-28 20:22: of last week's 70 beats that reached her, 55 by the first and 15 by the second, the two
+    disjoint and together all 70). The share is of those turns in which she made any call besides `think` and
+    `end_turn`, given by face. `idle` is given apart, since it asks nothing of her. Her finding stands that the
+    heartbeat's episodes are not one per beat: counting `episode_kind` presence misses the self-development face and
+    every beat that never reached her. The proof of concept's requests went straight to the model endpoint, bypassing
+    her runtime, so they are not among her turns (her count the same day: no cluster of that size).
+    **Window and verdict.** About 70 beats reach her in a week (her count), too few for a week to show a 15-point
+    fall (her reading: about 1.8 standard errors). So each side is two weeks: the two weeks before the install, read
+    and saved on the install day, since `presence.*` audit rows are kept only 30 days; and the two weeks after, read on
+    the fourteenth day. If the share falls by 15 points or more and a one-sided Fisher test puts the fall below
+    p = 0.05, the intake goes back to design before anything else of it lands. With fewer than 100 such turns on
+    either side, the reading is "not measurable", written so and never as "no change". A smaller fall is reported.
+    The live check is a backstop: the verdict before the build is the rerun's (§9.7).
   - the changeover: the count of surfaces still showing an old-form notice is read with the rest, as a reading; no
     landing waits on it (§3.2).
 - **The compaction rule** (§9.4): in the live compaction instruction, installed, and the first real checkpoint after

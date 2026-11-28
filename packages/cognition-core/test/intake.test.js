@@ -92,3 +92,37 @@ test('a key the table lacks goes under its code name, is reported once, and the 
   assert.deepEqual(appended.filter(item => item.type === 'asuna/intake-unknown').map(item => item.data.keys), [['new_from_program']]);
   assert.equal(linesMessage([], stage(groupAt(), true)), null);
 });
+
+// After a compaction: what the surface still shows, and that a compaction happened since the notice.
+const compacted = messages => ({ ...session(messages), snapshotEvents: () => [{ type: 'compaction/summary' }] });
+const noticeObject = message => JSON.parse(textOf(message).slice('〔程序〕\n'.length).split('\n')[0]);
+
+test('a compaction that cuts between the lines and the notice: the restore sends the lines again, and the pictures', () => {
+  const lane = core();
+  const pictures = { items: [{ ref: 'att-1', line: '〔347〕' }] };
+  const notice = lane.message(stage(groupAt({ pictures_from_program: pictures }), true), session());
+  const lines = lane.states.get('s1').lines.message;
+  const shownPictures = { role: 'user', content: [], source: { kind: 'asuna', form: 'pictures', carried: { pictures: ['att-1'] } } };
+
+  // All three still on the surface: nothing to send again.
+  assert.deepEqual(lane.restored(compacted([lines, shownPictures, notice]), []), []);
+  // The lines and the pictures were compacted away, the notice kept.
+  const [again, restore] = lane.restored(compacted([notice]), []);
+  assert.equal(again.source.form, 'lines');
+  assert.deepEqual(again.source.carried.rows, ['in-a', 'in-b']);
+  assert.match(textOf(again), /〔346〕[\s\S]*〔347〕/);
+  const restored = noticeObject(restore);
+  assert.equal(restored['对话刚整理过'], '前面给过的东西有的已经不在眼前，下面这些是重新给的全份');
+  assert.deepEqual(restored['这次随话来的图'], [{ ref: 'att-1', 出自那一行: '〔347〕' }]);
+  assert.deepEqual(restore.source.carried.rows, [], 'the restore claims no row');
+});
+
+test('a block whose newest copy is in today\'s form is listed unchanged under both names', () => {
+  const block = { self_state_from_program: { character_core: null, current_self: { body: '我', revision_id: 'r1' } } };
+  const today = composeContext(block, visibleCarried(session()), undefined);
+  const old = { role: 'user', content: [{ type: 'text', text: '〔程序〕\n' + JSON.stringify(today.context) }],
+    source: { kind: 'asuna', form: 'notice', carried: { ...today.carried, episode: 'ep-0' } } };
+  const object = noticeObject(core().message(stage(groupAt(block), true), session([old])));
+  assert.ok(object['这几块整块没变'].includes('你写下的自己（self_state_from_program）'), JSON.stringify(object['这几块整块没变']));
+  assert.equal(object['你写下的自己'], undefined);
+});

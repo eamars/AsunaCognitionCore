@@ -285,7 +285,7 @@
       "other_media_placeholders": "别的东西只有占位", "count": "一共几样", "truncated": {"as": "没列全", "bool": ["是", "不是"]},
       "can_pull": {"as": "你能不能自己看", "bool": ["能", "不能"]}, "unsupported_because": "不能的原因", "meaning": "这些图怎么看"
     }},
-    "pictures_from_program": {"as": "这次随话来的图", "keys": {
+    "pictures_from_program": {"as": "这次随话来的图", "flat": true, "keys": {
       "items": {"as": "几张", "keys": {"ref": "ref", "line": "出自那一行", "place": "是那一行的第几张", "sticker": {"as": "是表情包", "bool": ["是", "不是"]},
         "animated": {"as": "是动图", "bool": ["是", "不是"], "keys": {"kind": "是什么", "what": "这张动图", "cells": "格子图",
           "motion": "动得多不多", "missed": "格子之间漏掉的", "flicker": "闪不闪"}}}}

@@ -125,9 +125,12 @@ export function restoreContext(context, visible, episode, line, named = false, o
   const gone = !visible.episodes.has(episode);
   const unnamed = named && typeof composed.context.event?.text === 'string';
   const always = alwaysOf(options);
+  // Always sent under the intake, a group's thread still comes back when lines of it fell out (ADR-137 D1, B3).
+  const thread = (key, value) => key === 'group_continuity_from_program'
+    && ['related_messages', 'current_speaker_tail'].some(field => Array.isArray(value?.[field]) && value[field].length);
   const entries = Object.entries(composed.context).filter(([key, value]) => !NOTES.has(key)
     && !composed.empty.has(key) && !(Array.isArray(value) && !value.length)
-    && (gone || !always.has(key) || key === 'event' && unnamed));
+    && (gone || !always.has(key) || key === 'event' && unnamed || thread(key, value)));
   if (!entries.length) return null;
   composed.context = { restored_from_program: entries.map(([key]) => key), ...Object.fromEntries(entries) };
   return composed;
@@ -292,7 +295,8 @@ export function composeContext(context, visible, line, options = {}) {
         && value.items.some(item => typeof item?.ref === 'string' && !(visible.pictures ?? new Set()).has(item.ref));
       if (!picturesGone && visible.blocks.has(key + ':' + value_digest)) { unchanged.push(key); continue; }
       if (!picturesGone && version && visible.blocks.has(key + ':' + digest(value))) { unchanged.push(key); old.add(key); continue; }
-      const folding = fold(key, value, visible, options);
+      // Its pictures gone, the block goes whole: no item of it counts as shown by an older copy.
+      const folding = fold(key, value, picturesGone ? { items: new Set(), handles: new Map() } : visible, options);
       Object.assign(carried.items, folding.sent);
       Object.assign(carried.handles, folding.named);
       const shape_digest = shapeDigest(value, version);

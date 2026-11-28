@@ -213,7 +213,7 @@ Every key in this section appears only in home turns, each under its own conditi
 | `visit_from_program` | R | 这次去串门 | files and pictures by `ref` and line (G3) |
 | `night_from_program` | R | 夜里你做过的 | |
 | `night_stage_from_program` | R | 夜里的安排 | |
-| `recent_experience_from_program` | R | 你最近经历的 | rows with speaker, where, when; ids and English task states X |
+| `recent_experience_from_program` | R | 你最近经历的 | rows with speaker, where, when; task ids stay (G3: `task` takes them); task states in words; `scene_id` as the place's name |
 | `settlement_from_program` | R | 夜里的结账 | ids as G3; `ts` on her clock (G6) |
 | `stickers_review_from_program` | R | 表情包的整理 | |
 | `tools_week_from_program` | R | 你这周用工具的情况 | tool names stay |

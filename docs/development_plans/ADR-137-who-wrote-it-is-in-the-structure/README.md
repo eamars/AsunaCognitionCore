@@ -757,13 +757,13 @@ build. No more model runs before the install; the readings above stand as writte
 
 The proof of concept's working parts were removed on 2026-11-28 (21:4x): the demo database `asuna_v2_demo_poc137`
 (46 collections, dropped and confirmed gone), the demo profile with all its edits, its local config, its launch entries,
-the request bodies, captures and pictures (about 64 MB), her rendered prompt, and the test certificate. What stays is
-evidence only, in `.runtime/private/adr137/` (10 MB in all, staged text only, nothing of her live data):
+the request bodies, captures and pictures (about 69 MB), her rendered prompt, and the test certificate. What stays is
+evidence only, in `.runtime/private/adr137/` (5.6 MB in all, staged text only, nothing of her live data):
 
 | Path | Size | What |
 |---|---|---|
 | `poc/results/` | 3.4 MB | every run's outcome (speech and call names; her thoughts were never kept) |
-| `poc/resting-run/` | 4.6 MB | the §9.4 runs of the first batch |
+| `poc/resting-run/results/` | 152 KB | the outcomes of an early S1, S4, K2 and C1 run (11-28 12:06–12:15); its requests and captures removed with the rest |
 | `poc/kit/` | 452 KB | the scripts and the converter (v1 and the map's version) |
 | `poc/judge*/`, `poc/judge-keys/` | 486 KB | the blind judges' packs, labels and keys |
 | `poc/corpus/` | 148 KB | the staged conversations the cases were built from (造的) |

@@ -174,6 +174,15 @@ def refs(context):
                                *(places(context).values() if _intake.on() else ())]))
 
 
+def line_places(facts):
+    """A memory that is a person's line, by that line (ADR-137 D1, map G3): where it is when not here, then its number;
+    after the labels, which say where. Only under the intake (the line's number is kept only then)."""
+    for fact in facts or []:
+        if isinstance(fact,dict) and isinstance(fact.get('line_seq'),int):
+            fact['line_place']=(fact.get('scene') or '')+'〔%d〕'%fact.pop('line_seq')
+    return facts
+
+
 def places(context):
     """What she may name by its place in this turn (ADR-137 D1, map G3), place -> the id the program keeps: 这条 the
     line that called her, 〔n〕 a line of this conversation the turn shows, a memory that is a line by that line."""
@@ -446,6 +455,7 @@ class ContextBuilder:
                 if found['held_back']:
                     out['held_back_from_program']=found['held_back']
                 People(self.store,persona).memories(out['memories'],scene,event['person_id'])
+                line_places(out['memories'])
                 return out
         finally:
             from .people import anchors_shown
@@ -1682,10 +1692,7 @@ class ContextBuilder:
         from .wake_words import woken_by
         woken=woken_by(self.store,persona,event)
         people.relabel(context,scene,event['person_id'],speaking=woken is None)
-        if _intake.on():
-            for fact in context.get('memories') or []:
-                if isinstance(fact,dict) and isinstance(fact.get('line_seq'),int):
-                    fact['line_place']=(fact.get('scene') or '')+'〔%d〕'%fact.pop('line_seq')
+        line_places(context.get('memories'))
         if woken:
             context['woken_by_program']=woken
         context=order_context(context,effective(model,'recall_protocol.order',policy))

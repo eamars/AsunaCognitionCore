@@ -884,6 +884,22 @@ def _intake_words(store, spec):
     return spec
 
 
+def _intake_result(name, result):
+    """A tool's result in the same places and names as her notices (ADR-137 D1, map §8): a memory that is a line by that
+    line, a group by its name, a section by the name write_document takes it by; ids a tool takes back stay (G3)."""
+    if not _intake.on() or not isinstance(result, dict):
+        return result
+    if name == 'recall' and isinstance(result.get('memories'), list):
+        return {**result, 'memories': [{k: v for k, v in m.items() if k not in ('_id', 'source_event_ids')}
+                                       if isinstance(m, dict) and m.get('line_place') else m for m in result['memories']]}
+    if name == 'group_focus' and isinstance(result.get('groups'), list):
+        return {**result, 'groups': [{k: v for k, v in g.items() if k != 'place'} if isinstance(g, dict) and g.get('group')
+                                     else g for g in result['groups']]}
+    if name == 'write_document' and 'sid' in result:
+        return {('section' if k == 'sid' else k): v for k, v in result.items()}
+    return result
+
+
 def conversation_class(store, scene, person_id=None):
     """The class of a conversation's turns: the local chat's is its person's, a private chat's the person it is with,
     a group's its own."""
@@ -1757,6 +1773,7 @@ class RoleTools:
                 self.__dict__.pop('parts', None)
                 self.collecting = True
                 result, conclude = self._handle(getattr(self, 'tool_' + can.replace('.', '_')), ep, call_id, args)
+                result = _intake_result(can, result)
                 self.collecting = False
                 self.checkpoint()                     # a handler that reached its end with problems found says so
                 if made > CALLS_HARD:

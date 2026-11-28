@@ -45,8 +45,10 @@ are in.
     sticker's `candidate`, `doc:…`, `blob-…`. So does an identifier she checks against another record: commit hashes,
     package ids, `selections.*.candidate`, `loaded.commit`, and a picture's `sha256` and byte count (her rules: she
     signs by commit, trusts an install only by `loaded.commit`, and names a picture by its sha256 prefix and size);
-  - **every other id is dropped** (`ref_index`, a line's `event_id`, row `_id`s, `mono-…`, `revision_id`, place ids),
-    once the tools that took it accept the place instead.
+    and so does the id of an item with no place that a later notice points back at: a folded list names its items by
+    their ids (her unsent lines' `_id`, her thoughts' `mono-…`), so the full item shows the same id;
+  - **every other id is dropped** (`ref_index`, a line's `event_id`, the `_id` of a row that has its 〔n〕,
+    `revision_id`, place ids), once the tools that took it accept the place instead.
 
   Places and stored ids are both stable for good: a line's number is never reused or changed, and a stored id is the
   object's own. So nothing is assigned, backfilled or renumbered, and the store makes no new promise. She writes them
@@ -132,7 +134,7 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 | Today | When | Becomes | Her key | Notes |
 |---|---|---|---|---|
 | `delivered_history` | every turn, newest 12 | L | | lines before the notice, in a message of their own that records the rows it shows (README §9.7, B3); her own rows headed 「你」; `direction`, `delivery_state` X |
-| `undelivered_outbound_not_public` | her lines not yet sent here | R | 你说了、还没发出去的 | `_id` X (no tool takes it) |
+| `undelivered_outbound_not_public` | her lines not yet sent here | R | 你说了、还没发出去的 | `_id` stays: no tool takes it, but a later folded list names the item by it (G3) |
 | `unsent_from_program` | body text that never left | R | 你上次写了没发出去的 | her words |
 | `notices_from_program` | held platform notices | R | 平台的通知 | rows: about whom, when, what |
 | `passed_from_program` | lines she let pass | R | 你看过、没接的 | |
@@ -149,7 +151,7 @@ What each row says: **R** renamed (G1-G7 inside), **P** merged into the person's
 |---|---|---|---|---|
 | `self_state_from_program` | every turn | R | 你写下的自己 | her writing; `revision_id` X |
 | `things_from_program` | every turn | R | 你放东西的地方 | the English in brackets X |
-| `recent_thoughts_from_program` | when she has thoughts here | R | 你最近的心里话 | `mono-…` ids X |
+| `recent_thoughts_from_program` | when she has thoughts here | R | 你最近的心里话 | `mono-…` ids stay where a later folded list names the item by them (G3) |
 | `ledgers_from_program` | readable ledgers | R | 你的活账 | `revision` X; `section` → 节 |
 | `doc_refs_from_program` | ledgers or persona sections | R | 你可以引用的文档段落 | kept: short, and `feel` takes them |
 | `group_notes_from_program` | group turns | R | 你给这个群记的 | `sid` → 节 |

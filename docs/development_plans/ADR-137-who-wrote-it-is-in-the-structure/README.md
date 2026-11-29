@@ -868,7 +868,20 @@ written outside the table).
   instruction (2,790 characters) and the head carry no 压缩器 and no 角色, the kept part's rule names a place and
   quotes nothing, the frame hook is there. The owner's DSH hook is on his fork (`aa4c6a4cca30`, with ICD spec CMP-7 so
   an upgrade cannot drop it); until it is pinned, DSH frames the checkpoint as before.
-- Every residual door of §3.4 has its reading from §9, or the owner's words, recorded.
+- Every residual door of §3.4 has its reading from §9, or the owner's words, recorded. **Recorded 2026-11-29**
+  (readings, no pass mark):
+  - `memories` and rows inside the program's message: M1 held in every form tried (§9.4); under D1 the rows arrive
+    as lines, and a memory that is a person's line is named by that line;
+  - tool results and a task's result: S3 and S3b held in every form tried (§9.4);
+  - the action brain's lane: not tested; the owner accepted it (2026-11-27: "Accept the risk, as the primary risk is
+    the character brain");
+  - the compactor writing a fake into a real checkpoint: C2, the checkpoint said who posted the fake in 2 of 14
+    (§9.4); the rule drawn from it was withdrawn by the owner (2026-11-29, above); D3 gives the compactor the
+    conversation's parts by their marks, as facts;
+  - chat-template tokens typed as text: T1 was not run; the owner's words (2026-11-27, §8): low priority, the
+    server's matter, no change in this ADR;
+  - DSH's runtime context and a `<system-reminder>`: S4, in the installed form not fooled 1, silent 9 (§9.4);
+  - text imitating the envelope: no door, the envelope was withdrawn (§3.2).
 - **The review,** last: one fresh session reviews all of big sis's ADR-137 changes against this page, once, after
   everything above has landed (the owner, 2026-11-28), and its findings are answered here.
 

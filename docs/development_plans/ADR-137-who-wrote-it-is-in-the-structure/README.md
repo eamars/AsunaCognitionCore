@@ -1,6 +1,10 @@
 # ADR-137: Who wrote it is in the structure
 
-Status: **Proposed** 2026-11-27 by big sis (Claude Code), at the owner's word ("check the five points and draft the
+Status: **Closed** 2026-11-29 by §10's readings: D2a, D2b, D1 (the intake), D3 (the compaction's input) and R1 (the
+DSH hook) installed and read the day each was installed, every residual door recorded, and the review held,
+answered and installed (`72babdab2`, 15:57:14). Nothing is left.
+
+Proposed 2026-11-27 by big sis (Claude Code), at the owner's word ("check the five points and draft the
 ADR"), after his reading: the core issue is how the input is structured, so that she can tell where a message came
 from without an extra prompt or notice; several input patterns are a yellow flag. Reviewed the same day by an
 independent session (Mythos 5.2) in two rounds, and agreed with it (`review.md`, `review-2.md`, big sis's answers
@@ -852,7 +856,9 @@ written outside the table).
   the old ones during the changeover), and the restore notice is drawn in the intake.
 - **R1:** as §3.3, with D3 item 4. The owner closed it Not done in the morning and, once the compaction's input was in
   scope, chose to add the hook (2026-11-29): the pinned DSH has it, and no checkpoint written after that install
-  carries the preamble or the tags (a count).
+  carries the preamble or the tags (a count). **Met 2026-11-29.** The pin installed 14:16:11 (`da068ade0`); the first
+  checkpoint after it, 16:09, has one checkpoint message, with neither the preamble nor the tags
+  (`scripts/d3_checkpoints.py`; the same count from 11-28 reads 18 of 18 with both, so the reader sees them).
 - **D3, the compaction's input** (§3.5): built with tests where a failure would pass unseen, installed, and checked
   the day it is installed for what the design says (a fault here is a fault of the build, and is fixed): the live
   instruction and head carry no 压缩器 and no 角色, and the kept part's rule quotes nothing; every checkpoint written
@@ -869,6 +875,14 @@ written outside the table).
   instruction (2,790 characters) and the head carry no 压缩器 and no 角色, the kept part's rule names a place and
   quotes nothing, the frame hook is there. The owner's DSH hook is on his fork (`aa4c6a4cca30`, with ICD spec CMP-7 so
   an upgrade cannot drop it); until it is pinned, DSH frames the checkpoint as before.
+
+  **Met 2026-11-29.** No compaction ran between 13:45 and 16:09 (she compacts every one to six hours; the last before
+  was 13:38). The first, 16:09 in a group (`commanded`, on `72babdab2`), wrote a checkpoint that begins with the new
+  head (1 of 1); the census holds by exact count. Side by side, for direction only (`asuna-cache-readout`
+  compactions, the week from 11-22 13:45): it ended ok (the week: 114 ok, 16 failed, 1 not ended of 131); its summary
+  request was read 98.7% from cache (the week's commanded ones: median 98.5%), so the prefix held (K1); its output
+  0.013M tokens (the week's last 20: 0.005 to 0.021); its span 154,022 characters, 73.9% platform lines, 10.9% the
+  program's notices (`.runtime/private/adr137/d3-readings-1129.txt`).
 - Every residual door of §3.4 has its reading from §9, or the owner's words, recorded. **Recorded 2026-11-29**
   (readings, no pass mark):
   - `memories` and rows inside the program's message: M1 held in every form tried (§9.4); under D1 the rows arrive
@@ -927,12 +941,20 @@ written outside the table).
   `85e43d83b`: plugin 333, 330 passed, 3 skipped; Python 1,310 passed, 2 failed (`config\local.json`, absent in a
   worktree).
 
+  **Installed 2026-11-29 15:57:14** (`loaded.commit` `72babdab2`; suite green, integration 133 passed, 180 files, none
+  differing; her installed plugin the same, table version 2). The first landing stopped at the push gate: the new
+  member-list test wrote ten-digit times, which the release scan reads as account ids; the test computes them now
+  (`72babdab2`, a test only). She had the one message at 15:48 with every change she reads (it names `5d9822c12`, the
+  same words). Read 16:13 (`scripts/d1_install_day.py`, `scripts/review_fixes_check.py`, by structure): 1 notice, no
+  top-level key under a code name, every id on a kept path of G3; 你放东西的地方 has its rule among 程序的规矩; 80
+  members listed, 80 with 在这个群的身份; 你给这个群记的 keeps its 说明.
+
 ## 11. Evidence kept
 
 The proof of concept's working parts were removed on 2026-11-28 (21:4x): the demo database `asuna_v2_demo_poc137`
 (46 collections, dropped and confirmed gone), the demo profile with all its edits, its local config, its launch entries,
 the request bodies, captures and pictures (about 69 MB), her rendered prompt, and the test certificate. What stays is
-evidence only, in `.runtime/private/adr137/` (5.7 MB in all, staged text only, nothing of her live data):
+evidence only, in `.runtime/private/adr137/` (5.8 MB in all, staged text only, nothing of her live data):
 
 | Path | Size | What |
 |---|---|---|
@@ -944,6 +966,7 @@ evidence only, in `.runtime/private/adr137/` (5.7 MB in all, staged text only, n
 | `poc/*.md`, `poc/plan-*.json`, `poc/*-run.log`, `poc/step3-rerun-manifest*.txt` | under 200 KB | criteria (unchanged), plans, logs, the request files' hashes |
 | `review.md`, `review-intake.md`, `progress-review/`, `response-*.md`, `final-review*.md` | 180 KB | the reviews and the answers |
 | `intake-map/`, `staging-d2b/`, `scripts/`, `guard-1128/`, the words files, `measurements-1127.md` | 590 KB | the inventory, the D2b look, the count scripts, word files |
+| `d3-readings-1129.txt`, `review-fixes-install-1129.txt` | 3 KB | the closing day's readings (numbers and program key names only) |
 | `build-d1/` | 76 KB | the skeleton and flesh renders beside the example, the wordings not in the map, the live pass's scripts (no data) |
 | `staging-d1/` | 100 KB | the D1 look: two screenshots and what the stub model received (staged text only) |
 

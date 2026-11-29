@@ -201,6 +201,9 @@ def test_what_woke_her_names_the_intakes_keys_and_her_own_english_comes_through(
                     'event': {'event_id': 'task-1:result', 'text': text, 'trusted_context_events': []}}, 'dm')['notice']
     assert notice['叫醒你的事'] == text
     assert notice['是什么叫醒了你'].endswith('「叫醒你的事」和「交回来的结果」里是动手时写的')
+    # The plugin's task-result test draws this turn with the same words (test/intake.test.js).
+    plugin_test = (ROOT / 'packages' / 'cognition-core' / 'test' / 'intake.test.js').read_text(encoding='utf-8')
+    assert woken_by(None, None, {'episode_kind': 'task_feedback'}) in plugin_test
 
 
 def test_program_text_that_named_a_key_by_a_bare_word_has_its_twin_in_her_words(world, monkeypatch):

@@ -96,13 +96,18 @@ test('a key the table lacks goes under its code name, is reported once, and the 
 // The install-day check (README §10) found a task's result naming the line it was asked in by its stored id: with
 // the place the worker gives beside it, the notice names that line by its 〔n〕 (map G3), whether or not it is in view.
 test('a task result names the line it was asked in by its place', () => {
+  // The turn as tasks.py (TaskService.feedback) and wake_words.py (WAKE_WORDS_INTAKE) write it: the program opened it,
+  // so it has no speaker.
   const result = { kind: 'task_result', task: 'task-1', title: '查天气', original_input: '帮我查天气',
-    original_input_id: 'in-ep-1', original_input_place: '〔340〕', report: '晴' };
-  const drawn = core().message(stage(groupAt({ event: { event_id: 'task-1', trusted_context_events: [result] },
-    woken_by_program: '你交代的事有了结果' }), true), session([]));
+    original_input_id: 'in-ep-1', original_input_place: '〔340〕', brief: '查明天的天气', report: '晴' };
+  const text0 = '「查天气」这一趟做完了。你当时写下的经过和一步步的记录都在；记录才是做过的事。做完一趟，不等于这件事成了。想接着做，用 task。';
+  const { speaker: _s, speaker_facts: _f, sender_identity: _i, called_from_program: _c, ...rest } = groupAt();
+  const drawn = core().message(stage({ ...rest, event: { event_id: 'task-1:result', text: text0, trusted_context_events: [result] },
+    woken_by_program: '你动手做的事交回了结果；「叫醒你的事」和「交回来的结果」里是动手时写的' }, true), session([]));
   const text = textOf(drawn);
   const notice = JSON.parse(text.slice('〔程序〕\n'.length).split('\n')[0]);
   assert.equal(notice['交回来的结果'][0]['交代时那一行'], '〔340〕');
+  assert.equal(notice['叫醒你的事'], text0);
   assert.doesNotMatch(text, /in-ep-1|original_input/);
 });
 

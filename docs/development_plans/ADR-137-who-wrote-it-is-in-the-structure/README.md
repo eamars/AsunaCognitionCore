@@ -824,6 +824,25 @@ written outside the table).
     changed lines in one message at the landing, and the landing does not wait for her (the owner, 2026-11-28).
   - the changeover: the count of surfaces still showing an old-form notice is read with the rest, as a reading; no
     landing waits on it (§3.2).
+
+  **Installed 2026-11-29 12:22:07** (`loaded.commit` `82a1b38cd`: `aabc97c8db89` and her skill publication on it; 180
+  files, none differing). She had the one message at 11:25 (the commit, her skills' lines naming old keys, the
+  wordings file); her 0787 changed her skills herself. **Read 12:22–13:36** (`.runtime/private/adr137/scripts/
+  d1_install_day.py`, by structure, counts and program key names only), 12 notices:
+  - keys: none at the top level under a code name, and no `asuna/intake-unknown` record. The ASCII keys below the top
+    are the paths G1 keys by data: store labels (你放东西的地方), package names (重启.loaded.selections), block paths (太长、
+    这次省掉的);
+  - ids: every id shape on a kept path of G3 (`mono-`, `doc:`, `blob-`, `artifact_id`, `sha256`, a sticker's `ref`, a
+    package id), but one: **交回来的结果's 交代时那一行 named the line a task was asked in by its `in-ep-` id** (2), not
+    its 〔n〕. A fault of the build (the map had no row for this key inside a task's result), fixed in `db04f29de`: the
+    worker gives the line's place beside its id and the notice names it by the place;
+  - people: 2 entries, both stating owner and role;
+  - side by side: notice size per turn, median 9,409 characters against 5,571 the week before (12 turns; the first
+    after a restart carry every block); turns ended 8 spoke, 3 used a tool without speaking, against 3 and 1 in the
+    same hours the day before; the changeover: 3 conversations with a new-form notice, 2 still showing an old one.
+
+  Found while mapping the compaction (`compaction-map.md` §7), six more strings of D1's still named a block by its
+  code name; D3 item 7 fixed them and added the census that reads the strings.
 - **The compaction rule** (§9.4) and **a last look** (the owner posting both fakes in a group): **withdrawn**. The
   owner, 2026-11-29: "I do not want you to do extra with my previously fake message. The ADR-137 is about the intake
   format, and I do not anticipate to do extra on compaction check point except for the compaction related intake
@@ -839,6 +858,16 @@ written outside the table).
   since the install begins with the new head; the string census finds no block code name outside the changeover
   sentence. Read the same day, side by side, for direction only: compactions that wrote no checkpoint, by class; the
   checkpoint's size; the compactor's own reasoning size; each against the week before (`compaction-map.md` §2).
+
+  **Built 2026-11-29** top-down on this branch (skeleton `04ce3bd3d`, flesh `8fbda9c12`, the map and DSH_API.md
+  after), tests at the tip: plugin 326, 323 passed, 3 skipped (the worktree has no checkout Python); Python 1,297
+  passed, 3 failed (`config\local.json` absent in a worktree, and the project map, regenerated and committed). She
+  had the one message at 13:36 (the commit and the words, `.runtime/private/adr137/d3-words.md`: 92 lines in 8
+  files, verbatim from the diff); none of her files cites a changed text. **Installed 13:45:31** (`loaded.commit`
+  `f937293c3`, suite green, 180 files, none differing). The installed code, read from her profile's copy: the
+  instruction (2,790 characters) and the head carry no 压缩器 and no 角色, the kept part's rule names a place and
+  quotes nothing, the frame hook is there. The owner's DSH hook is on his fork (`aa4c6a4cca30`, with ICD spec CMP-7 so
+  an upgrade cannot drop it); until it is pinned, DSH frames the checkpoint as before.
 - Every residual door of §3.4 has its reading from §9, or the owner's words, recorded.
 - **The review,** last: one fresh session reviews all of big sis's ADR-137 changes against this page, once, after
   everything above has landed (the owner, 2026-11-28), and its findings are answered here.

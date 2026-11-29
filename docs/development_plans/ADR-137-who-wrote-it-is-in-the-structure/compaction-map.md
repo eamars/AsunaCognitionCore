@@ -96,7 +96,7 @@ for decision V's recommended option (§8); her word on every literal comes at th
 | 67–72 | six rules for 「我这边没说出口的」 (ADR-133) | kept, under that section; their 「角色」 becomes 你 | K2, K6 |
 | 73–75 | marks: 「（我推的）」, 「（转述）」, 「字面」 and quotes, a number's source | kept, one place, after the sections | K6 |
 | 76 | 用中文书写; names, quotes, numbers, times, file names, code kept as they are | kept | — |
-| 77 | don't copy the program's data, listed by eleven block names, two with their old code names | said by what it is: what the 〔程序〕 messages give every turn is given again, so it is not copied; what came back to you or woke you (叫醒你的事, 交回来的结果) is the conversation's course and is written (in 委托中的事). The old code names stay while old-form notices are still on some surface (the changeover reading), then go | K3, K7 |
+| 77 | don't copy the program's data, listed by eleven block names, two with their old code names | said by what it is: what the 〔程序〕 messages give every turn is given again, so it is not copied; what came back to you or woke you (叫醒你的事, 交回来的结果) is the conversation's course and is written (in 委托中的事). The old code names are said only when what is summarized has a notice in today's form, so they go with the last one | K3, K7 |
 | 78 | 「分清谁说了什么：对方的话、角色的话和程序提示不要混在一起；程序提示不是任何人说的话。」 | folded into the new lines on how the span reads, as facts (K5); its rule on keeping parties apart stays as one clause | K3, K5 |
 | 79 | cite the line's 〔编号〕 from its label line, else 「（转述）」; the owner's web line's number is in the next notice (叫醒你的那一行; old: `event` 的 line) | kept; old name as in :77 | K3, K4 |
 | 80 | people by their label, brackets and #编号 kept | kept, beside the span's reading | K3 |

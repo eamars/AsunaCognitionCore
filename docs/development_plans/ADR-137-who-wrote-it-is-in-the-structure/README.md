@@ -270,8 +270,9 @@ What is built (the map's "Becomes" column, in these words; her word on each lite
    her system prompt's settings and the blocks every turn gives again (你写下的自己, 说到的人, 你记得的、和这次有关的,
    你的心情, 你在动手的事, 你的计划, 你给这个群记的, 你放东西的地方); everything else a 〔程序〕 message tells is what happened
    in that turn and is written. 「直接整理，不必反复推敲」 goes (K7). During the changeover the old code names stay as one
-   sentence (「旧格式的资料用代码名，说的是同样的东西」), until the changeover reading counts no old-form notice on any
-   surface.
+   sentence (「旧格式的资料用代码名，说的是同样的东西」), said only when what is summarized has a notice of hers in
+   today's form (its delivery record carries no table version), so it goes by itself with the last one (the review,
+   9d).
 2. **The kept part's rule** (`keptRule`): the count, and 「留着的部分从〔n〕那一行起」 when a kept line has a number. The
    quote and its sentence go (K4).
 3. **The head** (`marks.js` `CHECKPOINT_MARK`):
@@ -885,6 +886,47 @@ written outside the table).
 - **The review,** last: one fresh session reviews all of big sis's ADR-137 changes against this page, once, after
   everything above has landed (the owner, 2026-11-28), and its findings are answered here.
 
+  **Held 2026-11-29** on `da068ade0` (`.runtime/private/adr137/final-review.md`, sha256 `97b8954b5203…`): eleven
+  findings. It found the rest (D2a, D2b, the lines message and its restore, the version gate, the changeover naming,
+  G9's order, D3's instruction and head, the pin and the frame hook) as the pages say. The owner: "Fix all, one
+  landing." The same session built the fixes (`d987e35be`, `6bd93fa44`, `03d0d949a`, `7b7038df9`; its report
+  `final-review-fixes.md`), big sis built 9d (`b9b242819`) and read every changed literal. Each answer:
+  1. A person's calling line came back after a compaction inside the restore notice, as 叫醒你的事 (rule 4, §2.4):
+     **fixed.** It comes back as a row of the lines message, under its speaker's label with its 〔n〕; only a turn the
+     program opened has 叫醒你的事.
+  2. 是什么叫醒了你 named `event` in a task's result, a consult and a task's time limit: **fixed,** the intake's words
+     name 「叫醒你的事」和「交回来的结果」 (`WAKE_WORDS_INTAKE`). The census now reads every block name, those without an
+     underscore too, by exact count per file and name.
+  3. `prose()` rewrote English words that were not the program's (her task titles, the action side's questions):
+     **fixed.** Only a name with `_` or `.` is rewritten. The three program sentences that named a key by a bare word
+     have intake twins with exactly the characters she read before.
+  4. The member list lost every role: **fixed,** every member's 在这个群的身份 (群主, 管理员, 成员, or 平台没说).
+  5. A note worded for this turn (a read that failed) went to 程序的规矩, away from its block (G2): **fixed,** a block
+     the table marks `turn_note` keeps it as 说明.
+  6. Pictures were named by a relative count, not 〔n〕 and a place (G3): **fixed,** 「〔n〕的第 k 张图」.
+  7. A name two groups share was refused as no such place, and with the place ids gone there was no way to name either:
+     **fixed** as far as it goes: the refusal says the name is shared (`group_refusal`'s words). Two groups with one
+     title still cannot be told apart by name; that is the platform's titles, not this ADR's.
+  8. Tool results kept code names that the notices word (map §8): **fixed** for the two that list a notice block's
+     items, recall's memories and ideas' read, in the notice's own words. No other result lists a block's items.
+  9. Smaller: a reply to an unnumbered line now reads 回复了一条更早的消息; the sources texts of the map and the tools week
+     name their parts by the block's words; the instruction's clause on keeping who said what apart, dropped by D3's
+     rewrite, is back in 你's words; the changeover sentence had no exit: it is now said only when what is summarized
+     has a notice in today's form (item 1 of §3.5), so it goes by itself.
+  10. Low: the kept part's place comes only from a line head the program wrote; the step summary's blocks are joined by
+      line; two comments and the DSH inline README corrected.
+  11. Tests that passed on shapes no producer writes: each changed test now uses the producer's own shape (the plugin's
+      task result with the real wake words, the pictures as `turn_pictures` writes them, the member list from what the
+      adapter posts, Python's notices drawn by the plugin's own render).
+
+  Found while building the fixes, a fault of D1's build: two notes only today's key guide gave (where her things
+  are, her week of memory: `memory_tiers.THINGS_NOTE`, `WEEK_NOTE`) never reached her under the intake, which has no
+  guide to the keys, since their blocks never carried them. **Fixed** (`85e43d83b`): each block carries its twin
+  under the intake, its keys in the block's words, and the plugin puts it with the program's rules. Left as it is:
+  the frame hook's unit test is an identity check, and the fork's CMP-7 spec is what proves DSH calls it. Tests at
+  `85e43d83b`: plugin 333, 330 passed, 3 skipped; Python 1,310 passed, 2 failed (`config\local.json`, absent in a
+  worktree).
+
 ## 11. Evidence kept
 
 The proof of concept's working parts were removed on 2026-11-28 (21:4x): the demo database `asuna_v2_demo_poc137`
@@ -900,7 +942,7 @@ evidence only, in `.runtime/private/adr137/` (5.7 MB in all, staged text only, n
 | `poc/judge*/`, `poc/judge-keys/` | 486 KB | the blind judges' packs, labels and keys |
 | `poc/corpus/` | 148 KB | the staged conversations the cases were built from (造的) |
 | `poc/*.md`, `poc/plan-*.json`, `poc/*-run.log`, `poc/step3-rerun-manifest*.txt` | under 200 KB | criteria (unchanged), plans, logs, the request files' hashes |
-| `review.md`, `review-intake.md`, `progress-review/`, `response-*.md` | 160 KB | the reviews and the answers |
+| `review.md`, `review-intake.md`, `progress-review/`, `response-*.md`, `final-review*.md` | 180 KB | the reviews and the answers |
 | `intake-map/`, `staging-d2b/`, `scripts/`, `guard-1128/`, the words files, `measurements-1127.md` | 590 KB | the inventory, the D2b look, the count scripts, word files |
 | `build-d1/` | 76 KB | the skeleton and flesh renders beside the example, the wordings not in the map, the live pass's scripts (no data) |
 | `staging-d1/` | 100 KB | the D1 look: two screenshots and what the stub model received (staged text only) |

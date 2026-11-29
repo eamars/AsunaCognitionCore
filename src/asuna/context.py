@@ -945,7 +945,8 @@ class ContextBuilder:
         if read['linked_scenes']:
             context['linked_scenes_from_program']={
                 'readable':read['linked_scenes'],'canonical_person':target['canonical'],
-                'note':'delivered_history 与 memories 里带 scene 的行来自这些联动场景'
+                'note':('对话里的行和「你记得的、和这次有关的」里写着在哪的，' if _intake.on() else
+                        'delivered_history 与 memories 里带 scene 的行')+'来自这些联动场景'
                        '（配置认定是同一个人的另一个入口，只读）：它们不是这个场景里的新输入，不用当成'
                        '刚说的话再回应一次；要引用就说清那是在哪个入口说的。'}
         if target['shared']:

@@ -606,7 +606,9 @@ class AffectLedger:
             from . import intake
             self.check(item, refs(ep['context']), shown=shown_refs(ep['context']) if intake.on() else None)
         else:
-            self.check(item, refs, '这条提案当时的 ref_index（照抄提案里的 ref）')
+            from . import intake
+            self.check(item, refs, '这条提案当时给你的引用（照抄提案里的 ref）' if intake.on()
+                       else '这条提案当时的 ref_index（照抄提案里的 ref）')
         source_scope = visibility.owner_private_scope(self.persona) if cls == visibility.OWNER_PRIVATE else ep['scope_key']
         doc = {'_id': sha(canonical([ep['_id'], 'affect', key if key is not None else index, proposal_id])),
                'persona': self.persona,

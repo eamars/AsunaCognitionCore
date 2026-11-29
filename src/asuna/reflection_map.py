@@ -14,6 +14,7 @@ import json
 from datetime import timedelta, timezone
 
 from . import clock
+from . import intake as _intake
 from .config import excerpt
 from .records import scenes as scene_records
 from .records import plans as plan_records
@@ -232,7 +233,8 @@ def block(store, persona, moment=None, *, tag=None):
            'attention': attention or ['上次以来没有要判断的行。'],
            'sources': ('群笔记和你的文档：state_heads 与 state_revisions（改过的节＝和 since_at 那一刻的版本比，正文不同或新加；理由是'
                        '那段时间每次修改时你写的 why）；人：relationship:…|person；记忆 memory_units、memory_tiers、audit memory.moved；'
-                       '感受 affect_events；想法 ideas；计划 plans；问题 questions；便条 notes；差事 errands_from_program 同源；开关 '
+                       '感受 affect_events；想法 ideas；计划 plans；问题 questions；便条 notes；差事 '
+                       + ('和「你托的事」同源' if _intake.on() else 'errands_from_program 同源') + '；开关 '
                        'switches；图 artifacts（generate_image）；注意力：audit type=attend.verdict，join 算叫你看'),
            'note': NOTE}
     return out

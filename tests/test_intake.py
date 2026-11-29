@@ -58,6 +58,66 @@ def test_every_key_the_code_writes_into_a_notice_has_its_words_in_the_table():
     assert len(found) >= 95, len(found)          # the census reads the code, not an empty tree
 
 
+HAN = re.compile(r'[一-鿿]')
+JS_STRING = re.compile(r"'((?:[^'\\\n]|\\.)*)'")
+# Model-facing text that keeps a block's code name on purpose, each beside its intake twin: today's form, byte for
+# byte, when the intake is off (ADR-137 D1), and the compaction instruction's one changeover sentence (D3).
+OLD_FORM = {('src/asuna/context_budget.py', 'delivered_history'), ('src/asuna/context.py', 'delivered_history'),
+            ('src/asuna/affect.py', 'ref_index'), ('src/asuna/reflection_map.py', 'errands_from_program'),
+            ('packages/cognition-core/src/compaction.js', 'people_from_program')}
+
+
+def model_facing_strings():
+    """(file, string) for every string literal with Chinese in it: Python's from its syntax tree (docstrings left out:
+    they are not model-facing), the plugin's JS by its quoted strings, and the intake's system texts whole."""
+    import ast
+    for path in sorted((ROOT / 'src' / 'asuna').rglob('*.py')):
+        name = path.relative_to(ROOT).as_posix()
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+        docs = {id(node.body[0].value) for node in ast.walk(tree)
+                if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body
+                and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant)}
+        yield from ((name, node.value) for node in ast.walk(tree)
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs
+                    and HAN.search(node.value))
+    for path in sorted((ROOT / 'packages' / 'cognition-core' / 'src').glob('*.js')):
+        name = path.relative_to(ROOT).as_posix()
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if not line.strip().startswith(('//', '*', '/*')):
+                yield from ((name, value) for value in JS_STRING.findall(line) if HAN.search(value))
+    for prompt in ('turn_intake.md', 'turn_intake_thinking.md'):
+        path = ROOT / 'src' / 'asuna' / 'resources' / 'prompts' / prompt
+        yield path.relative_to(ROOT).as_posix(), path.read_text(encoding='utf-8')
+
+
+def test_no_model_facing_text_names_a_block_by_its_code_name():
+    # ADR-137 D1's census counted the keys the code writes and missed six strings that named a block in her notices
+    # and tools (found 2026-11-29, `compaction-map.md` §7). This reads the strings themselves.
+    table = json.loads(TABLE.read_text(encoding='utf-8'))
+    names = sorted((name for name in table['blocks'] if '_' in name), key=len, reverse=True)
+    code = re.compile(r'(?<![A-Za-z_.])(' + '|'.join(map(re.escape, names)) + r')(?![A-Za-z_])')
+    found, read = set(), 0
+    for name, value in model_facing_strings():
+        read += 1
+        found |= {(name, hit) for hit in code.findall(value)}
+    assert read > 1000, read                     # it read the code, not an empty tree
+    assert found - OLD_FORM == set(), sorted(found - OLD_FORM)
+    assert OLD_FORM <= found, 'an old-form string went: drop it here too: %s' % sorted(OLD_FORM - found)
+
+
+def test_with_the_intake_the_notes_about_a_checkpoint_name_it_by_its_mark(monkeypatch):
+    # The census lets an old-form string stay beside its twin; this checks the twin is what she reads (ADR-137 D3).
+    from asuna import condense
+    from asuna.context_budget import carried_block
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    notes = [carried_block('〔摘要〕…')['note'], carried_block('')['note'], carried_block(None, 'thoughts')['note'],
+             condense.CONDENSED_NOTE_INTAKE % ('两小时前', '按你的选择')]
+    assert not [note for note in notes if re.search(r'[a-z]+_[a-z_]+|压缩器|summary', note)], notes
+    assert '〔摘要〕' in notes[0] and '〔摘要〕' in notes[3]
+    monkeypatch.delenv(intake.ENV)
+    assert 'delivered_history' in carried_block('')['note'], "today's form, byte for byte, without the table"
+
+
 def test_the_tables_words_for_codes_are_the_programs_own():
     table = json.loads(TABLE.read_text(encoding='utf-8'))
     assert {code: table['values']['wake_reason'][code] for code in attend.GATED} == attend.GATED

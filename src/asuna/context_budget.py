@@ -240,22 +240,33 @@ def _longest_text(node):
 # Why a session was replaced, when it was not the window (ADR-099: a session opened with the other source of thoughts).
 CARRIED_WHY = {'thoughts': '程序的设置改了，换了这个新会话接着聊；旧会话的细节不在这里，最近的消息在 delivered_history 里，'
                            '更早的事要看就 recall。'}
+# The same notes in the intake (ADR-137 D1/D3): the recent lines arrive as lines before the notice, and the summary is
+# the checkpoint she wrote, named by its mark.
+CARRIED_WHY_INTAKE = {'thoughts': '程序的设置改了，换了这个新会话接着聊；旧会话的细节不在这里，最近的话就在这条资料前面的那些行里，'
+                                  '更早的事要看就 recall。'}
+CARRIED_NONE = ('之前那段会话太长，模型装不下了，程序换了这个新会话接着聊。旧会话还没压缩过，没有总结可带；'
+                '最近的消息在 delivered_history 里，更早的事要看就 recall。')
+CARRIED_NONE_INTAKE = ('之前那段会话太长，模型装不下了，程序换了这个新会话接着聊。旧会话还没整理过检查点，没有可带的；'
+                       '最近的话就在这条资料前面的那些行里，更早的事要看就 recall。')
+CARRIED_NOTE = ('之前那段会话太长，模型装不下了，程序换了这个新会话接着聊。summary 是旧会话最后一次压缩时留下的总结；'
+                '那之后的细节不在这里，最近的消息在 delivered_history 里，更早的事要看就 recall。')
+CARRIED_NOTE_INTAKE = ('之前那段会话太长，模型装不下了，程序换了这个新会话接着聊。带过来的是旧会话最后那份〔摘要〕检查点；'
+                       '那之后的细节不在这里，最近的话就在这条资料前面的那些行里，更早的事要看就 recall。')
 
 
 def carried_block(summary, why=None):
     """What the first notice of a session that replaced one that no longer fit the model's window says (ADR-028), or
     one replaced for another reason (`why`, CARRIED_WHY)."""
+    from . import intake
+    drawn = intake.on()
     if why in CARRIED_WHY:
-        return {'note': CARRIED_WHY[why]}
+        return {'note': (CARRIED_WHY_INTAKE if drawn else CARRIED_WHY)[why]}
     text = (summary or '').strip()
     if len(text) > CARRIED_CHARS:
         text = text[:CARRIED_CHARS] + CUT_NOTE % (len(text) - CARRIED_CHARS)
     if not text:
-        return {'note': '之前那段会话太长，模型装不下了，程序换了这个新会话接着聊。旧会话还没压缩过，没有总结可带；'
-                        '最近的消息在 delivered_history 里，更早的事要看就 recall。'}
-    return {'summary': text,
-            'note': '之前那段会话太长，模型装不下了，程序换了这个新会话接着聊。summary 是旧会话最后一次压缩时留下的总结；'
-                    '那之后的细节不在这里，最近的消息在 delivered_history 里，更早的事要看就 recall。'}
+        return {'note': CARRIED_NONE_INTAKE if drawn else CARRIED_NONE}
+    return {'summary': text, 'note': CARRIED_NOTE_INTAKE if drawn else CARRIED_NOTE}
 
 
 # ---- nightly tidying ----------------------------------------------------------

@@ -43,6 +43,9 @@ SIZE_WORDS = ((40000, '短'), (90000, '中等'), (150000, '长'), (None, '很长
 SIZE_NOTE = '对话越长，群里安静一阵以后再接话时读回来越慢（很长的要二十来秒）；压过以后前面变成一段摘要，原话就不在眼前了。'
 CONDENSED_NOTE = ('这个群的对话%s%s压过了：这段对话开头那段摘要就是压缩留下的，更早的原话不在眼前了。'
                   '看一眼摘要，漏了要紧的就补进群笔记。')
+# The same in the intake (ADR-137 D3): the checkpoint named by its mark, and it is hers.
+CONDENSED_NOTE_INTAKE = ('这个群的对话%s%s整理过了：这段对话最前面〔摘要〕开头的那段，就是整理留下的检查点，更早的原话不在眼前了。'
+                         '看一眼它，漏了要紧的就补进群笔记。')
 CONDENSED_BY = {'mark': '按你的选择', 'floor': '过了你同意的长度线，趁群里安静'}
 OFFER_AGAIN_MINUTES = 60              # a notes visit that never ran is offered again after this
 # Phrases for a write_notes visit.
@@ -252,7 +255,9 @@ def condensed_block(store, scene, event_id, moment=None):
     from .config import ago
     moment = moment or clock.now()
     hours = max(0.0, (moment - clock.moment(scene['condensed_at'])).total_seconds() / 3600)
-    return CONDENSED_NOTE % (ago(hours), CONDENSED_BY.get(scene.get('condensed_by'), CONDENSED_BY['mark']))
+    from . import intake
+    return (CONDENSED_NOTE_INTAKE if intake.on() else CONDENSED_NOTE) % (
+        ago(hours), CONDENSED_BY.get(scene.get('condensed_by'), CONDENSED_BY['mark']))
 
 
 # ---- phrases for a write_notes visit -----------------------------------------------------------------------------

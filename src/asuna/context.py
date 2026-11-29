@@ -141,6 +141,13 @@ THOUGHTS_NOTE = '这是你此前在这里的心里话（最近的在最后），
 PEOPLE_NOTE = ('叫你的人：开启这一次的人，和排在后面 @ 你、回你的人；熟悉程度、那一档的态度，和你写过的一句话（short 是人那层的，'
                'here 是这里那层的；那层还没写 short 时给的是全文 short_body、here_body）。本会话里给过、还在眼前的不再给；同一个人两份都在眼前时，以后给的为准。short 是给你自己的提示，'
                '不是要说出口的话。完整的理解用 recall 的 person 读；没写过的人只有熟悉程度。')
+# The same in the intake (ADR-137 D1): the entry's keys by the words the entry shows them under.
+PEOPLE_NOTE_INTAKE = ('叫你的人：开启这一次的人，和排在后面 @ 你、回你的人；熟悉程度、那一档的态度，和你写过的一句话'
+                      '（「你写过的对这个人的理解（简短）」 是人那层的，「你在这里对这个人的理解（简短）」 是这里那层的；'
+                      '那层还没写 「你写过的对这个人的理解（简短）」 时给的是全文 「你写过的对这个人的理解」、「你在这里对这个人的理解」）。'
+                      '本会话里给过、还在眼前的不再给；同一个人两份都在眼前时，以后给的为准。'
+                      '「你写过的对这个人的理解（简短）」 是给你自己的提示，不是要说出口的话。'
+                      '完整的理解用 recall 的 person 读；没写过的人只有熟悉程度。')
 UNDERSTANDING_NOTE = ('有值得留下的理解变化时，用 understand_person 写下那一层完整的新理解（两层各自一次最多写一次）；无需每轮更新。'
                       '本轮上下文里的 derived_summary 也会被程序一并登记成这次理解的来源（按本轮实际展示与当前场景/纪元复核，不用你填 ID）；'
                       '同一批原文已经进过这条关系时，程序记为未提交并给出原因，那不算你改过自己。群场景里只有 about_current_speaker '
@@ -1464,7 +1471,7 @@ class ContextBuilder:
             if event.get('episode_kind','external')=='external':
                 items,shown=_understanding.group_people(self.store,scene,event,persona,source)
                 if items:
-                    context['people_from_program']={'items':items,'note':PEOPLE_NOTE}
+                    context['people_from_program']={'items':items,'note':PEOPLE_NOTE_INTAKE if _intake.on() else PEOPLE_NOTE}
                 manifest['people_shown']=shown
         else:
             # Available with or without a record: her first understanding of someone creates it.

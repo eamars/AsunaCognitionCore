@@ -123,6 +123,7 @@ The intake (ADR-137 D1): the plugin's table of her words for the program's keys,
 Role system prompt rendering (ADR-009 §8.1).
 
 - def `common_text`
+- def `common_intake` — common.md as the intake's system text has it (ADR-137 D1): its code names in her words.
 - def `readable_sections` — Sections of a document visible to a session class, public before owner-private.
 - def `compose`
 - def `role_text` — Her role system prompt: the persona render, then how a turn goes and what its blocks are (block_guide.py, ADR-056).

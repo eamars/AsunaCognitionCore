@@ -371,6 +371,7 @@ The intake (ADR-137 D1): her turn notice with every key in her words, drawn from
 - def `renderIntake` — The composed context drawn in her words.
 - def `rowLine` — A row the notice no longer carries, as a line: its head (who, when, where when not here, its number) and the text indented below it, in the form of the label lines around it; hers headed 你.
 - def `linesText` — The lines a notice no longer carries, as the text of their own message.
+- def `CODE_NAME` — A code identifier (a name with `_` or `.`): the only names `prose` rewrites.
 - def `prose` — Program text that names a key by its code name, with her wording instead (map §8).
 
 ## `log-sink.js`

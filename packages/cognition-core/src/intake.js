@@ -235,9 +235,9 @@ const THREAD_WORDS = { related_messages: '和那一行有关的几行', current_
 
 /** The composed context drawn in her words. `full`: the internal context before composition (a thread's every line,
  * shown or not, is named by its number). `old`: blocks named unchanged after a copy in today's form, whose old code
- * name goes beside the new one. Returns the notice, the rows it no longer carries (to arrive as lines), and the keys
- * the table lacked. */
-export function renderIntake(composed, { full = {}, old = new Set() } = {}) {
+ * name goes beside the new one. `line`: the input row id of the platform line that called her, when one did. Returns
+ * the notice, the rows it no longer carries (to arrive as lines), and the keys the table lacked. */
+export function renderIntake(composed, { full = {}, old = new Set(), line } = {}) {
   const context = composed.context, unknown = new Set(), rules = [];
   const ctx = { unknown: path => unknown.add(path), names: blockName };
   const out = new Map(), body = [];
@@ -286,8 +286,12 @@ export function renderIntake(composed, { full = {}, old = new Set() } = {}) {
       case 'event': {
         if (!plain(value)) continue;
         if (value.line) put('叫醒你的那一行', value.line);
-        // What a turn the program opened says is the program's (or her action side's) words; a person's are never renamed.
-        if (typeof value.text === 'string') body.push(['叫醒你的事', context.woken_by_program ? prose(value.text) : value.text]);
+        // What a turn the program opened says is the program's (or her action side's) words. A person's calling line,
+        // when the notice still carries it (it is not in front of her: a restore after a compaction took it), is never
+        // the program's: it arrives as a line under its speaker's head, with its number, like the rows (rule 4).
+        const opened = Boolean(full.woken_by_program ?? context.woken_by_program);
+        if (typeof value.text === 'string' && opened) body.push(['叫醒你的事', prose(value.text)]);
+        else if (typeof value.text === 'string') take(callingRow(value, full.speaker ?? context.speaker, line));
         if (Array.isArray(value.trusted_context_events) && value.trusted_context_events.length) {
           // The line a task was asked in is named by its place when the worker gave it (map G3); composition found it
           // on the surface by its id, which goes here.
@@ -368,6 +372,14 @@ export function renderIntake(composed, { full = {}, old = new Set() } = {}) {
   return { notice, rows: ordered(rows), unknown: [...unknown] };
 }
 
+/** The line that called her as a row of the lines message: its speaker's label, its number from `event.line`, its
+ * text; the input row id when a platform line called her, so the lines message records it as shown. */
+function callingRow(event, speaker, id) {
+  const seq = /〔(\d+)〕/.exec(String(event.line ?? ''))?.[1];
+  return { ...(typeof id === 'string' && id ? { _id: id } : {}), ...(typeof speaker === 'string' ? { speaker } : {}),
+    ...(seq ? { scene_seq: Number(seq) } : {}), text: event.text };
+}
+
 /** Rows of this conversation by their numbers; with a line of another conversation among them, as composed. */
 function ordered(rows) {
   const local = rows.every(row => Number.isInteger(row.scene_seq) && !row.scene);
@@ -401,11 +413,16 @@ export function rowLine(row) {
 /** The lines a notice no longer carries, as the text of their own message. */
 export const linesText = rows => rows.map(rowLine).join('\n');
 
+/** A code identifier (a name with `_` or `.`): the only names `prose` rewrites. A bare word (scene, here, short) is as
+ * likely English in her own words or her action side's as a key, so it is never rewritten; program text that names
+ * such a key has a twin in her words instead. */
+export const CODE_NAME = /[_.]/;
+
 /** Program text that names a key by its code name, with her wording instead (map §8). `both`: the old code name stays
  * in brackets beside it (a refusal during the changeover). */
 export function prose(text, { both = false } = {}) {
   if (typeof text !== 'string' || !text) return text;
-  const names = Object.keys(TABLE.prose).sort((a, b) => b.length - a.length);
+  const names = Object.keys(TABLE.prose).filter(name => CODE_NAME.test(name)).sort((a, b) => b.length - a.length);
   if (!names.length) return text;
   const pattern = new RegExp('(?<![A-Za-z_.])(' + names.map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
     + ')(?![A-Za-z_])', 'g');

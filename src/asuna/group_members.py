@@ -179,12 +179,17 @@ def block(store, scene, persona, moment=None):
     members = sorted((m for m in doc['members'] if m is not own), key=lambda m: -(m.get('last_sent_time') or 0))
     recent = {m['user_id'] for m in members[:RECENT_ACTIVE]}
     chosen = [m for m in members if m['user_id'] in known or m['user_id'] in recent or m['user_id'] in mentioned]
-    items = []
+    from . import intake
+    items, drawn = [], intake.on()
     for member in chosen[:MEMBER_LINES]:
         entry = known.get(member['user_id'])
         item = {'who': people.label(entry) if entry else (_name(member) or '（没名字）'),
                 **_active(member, moment)}
-        if member['role'] in ROLE_WORDS:
+        if drawn:
+            # The intake (ADR-137 D1, rule 3): every member's role as the platform reported it, worded by the plugin's
+            # table as 说到的人 words it; None, which it words 平台没说, when the platform gave none.
+            item['role'] = member.get('role') if member.get('role') in ROLES else None
+        elif member['role'] in ROLE_WORDS:
             item['role'] = ROLE_WORDS[member['role']]
         items.append(item)
     leaders = ['%s（%s）' % (_name(m), ROLE_WORDS[m['role']]) for m in members if m['role'] in ROLE_WORDS]

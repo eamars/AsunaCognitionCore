@@ -979,7 +979,7 @@ export class CognitionCore {
   /** A composed context drawn in the intake (intake.js). A key its table lacks goes under its code name, is said once
    * in this process in the Host log and in the session, and travels with the stage's delivery record to its audit. */
   drawIntake(composed, context, stage, session) {
-    const drawn = renderIntake(composed, { full: context, old: composed.old });
+    const drawn = renderIntake(composed, { full: context, old: composed.old, line: calledBy(stage) });
     if (drawn.unknown.length) {
       composed.omitted.intake_unknown = drawn.unknown;
       const fresh = drawn.unknown.filter(key => !UNKNOWN_SAID.has(key));

@@ -4,9 +4,11 @@ A turn the program opened carries no `speaker`: the person on its event only aut
 speaking beside the action brain's text is the precondition for taking that text as theirs. It carries
 `woken_by_program` instead, saying what woke her and who wrote the event's text. A person's line keeps `speaker`.
 
-The words are program text for the character brain: 你 is her. Bump WAKE_VERSION with any change to them.
+The words are program text for the character brain: 你 is her. Bump WAKE_VERSION with any change to them. Under the
+intake (ADR-137 D1) the event is no longer one key: its text is 叫醒你的事 and its records 交回来的结果, and the words
+name those (WAKE_WORDS_INTAKE).
 """
-WAKE_VERSION = 2
+WAKE_VERSION = 3
 
 # Episode kind -> the words. `note` names the place the note was written in (a %s).
 WAKE_WORDS = {
@@ -20,6 +22,11 @@ WAKE_WORDS = {
     'settlement': '夜里的沉淀',
     'note': '你在%s写的便条到了',
 }
+WAKE_WORDS_INTAKE = {**WAKE_WORDS,
+    'task_feedback': '你动手做的事交回了结果；「叫醒你的事」和「交回来的结果」里是动手时写的',
+    'consult': '你动手做事时冒出一个问题；「叫醒你的事」和「交回来的结果」里是动手时写的',
+    'task_time': '你动手做的一件事到了时间上限，程序来问你要不要接着做；「叫醒你的事」和「交回来的结果」里是程序写的',
+}
 SOMEWHERE_ELSE = '别处'
 # A kind added later and not yet in the table still reads as what it is: not a person speaking. A test holds that every
 # kind the program opens a turn with has words of its own (tests/test_woken_by_program.py).
@@ -31,7 +38,8 @@ def woken_by(store, persona, event):
     kind = event.get('episode_kind') or 'external'
     if kind == 'external':
         return None
-    words = WAKE_WORDS.get(kind)
+    from . import intake
+    words = (WAKE_WORDS_INTAKE if intake.on() else WAKE_WORDS).get(kind)
     if words is None:
         return GENERIC
     if kind != 'note':

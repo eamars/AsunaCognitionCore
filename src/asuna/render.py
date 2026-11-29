@@ -32,6 +32,18 @@ def common_text(config) -> str:
     return prompt_path(config, 'common.md').read_text(encoding='utf-8')
 
 
+# common.md's sentence on a person's entry names its keys by code; the intake (ADR-137 D1) says it by the words the
+# entry shows them under (a test holds that common.md still has the sentence this replaces).
+COMMON_PEOPLE = 'relationship 的 familiarity 是主人本人、你写过对这个人的理解，或没写过；stance 是这时的分寸。'
+COMMON_PEOPLE_INTAKE = '「说到的人」 的 「你写过的对这个人的理解」 是主人本人、你写过对这个人的理解，或没写过；「态度」 是这时的分寸。'
+
+
+def common_intake(config) -> str:
+    """common.md as the intake's system text has it (ADR-137 D1): its code names in her words."""
+    from . import intake
+    return intake.prose(common_text(config)).replace(COMMON_PEOPLE, COMMON_PEOPLE_INTAKE)
+
+
 def readable_sections(content, cls, *, inject=('always',), place=None):
     """Sections of a document visible to a session class, public before owner-private. With a place, a section pinned
     to other places (ADR-032) is left out."""
@@ -226,8 +238,7 @@ def system_for(store, ref: dict, *, stream: str | None = None, scope: str = 'ope
                  for slug, content in revisions.items()}
     common = common_text(store.config)
     if intake:
-        from . import intake as _intake
-        text = role_text(store.config, system_text(_intake.prose(common), found, revisions), ref.get('faces', True),
+        text = role_text(store.config, system_text(common_intake(store.config), found, revisions), ref.get('faces', True),
                          bool(ref.get('outside_guide')), intake=True)
         with _LOCK:
             _CACHE[key] = text

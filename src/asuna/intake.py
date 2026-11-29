@@ -86,11 +86,15 @@ def cause(text):
     return (first[:200] or '没留下原因') + '。'
 
 
+CODE_NAME = re.compile(r'[_.]')
+
+
 def prose(text, both=False):
     """Program text that names a key by its code name, with her wording instead (the table's `prose`, map §8); the
-    text as it is without the table."""
+    text as it is without the table. Only code identifiers (a name with `_` or `.`) are rewritten, never a bare word,
+    which may be English in her own words (the plugin's `prose`, the same rule)."""
     found = table()
-    names = sorted(((found or {}).get('prose') or {}), key=len, reverse=True)
+    names = sorted((name for name in ((found or {}).get('prose') or {}) if CODE_NAME.search(name)), key=len, reverse=True)
     if not isinstance(text, str) or not names:
         return text
     pattern = re.compile(r'(?<![A-Za-z_.])(%s)(?![A-Za-z_])' % '|'.join(re.escape(name) for name in names))

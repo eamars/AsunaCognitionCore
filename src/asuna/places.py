@@ -186,7 +186,10 @@ def errands_lately(store, moment):
 def errand_text(exactly, by=None):
     """by: who at home asked, when it was not the owner (the program names them; it is never assumed)."""
     who = by or '主人'
-    return ('这是%s在家里托你来这里办的一件事，不是这里有人叫你。原话在这次串门的 request 里。' % who
+    from . import intake
+    # Under the intake (ADR-137 D1) the visit's key by the words her notice shows it under.
+    where = '原话在这次串门的 「托你的原话」 里。' if intake.on() else '原话在这次串门的 request 里。'
+    return ('这是%s在家里托你来这里办的一件事，不是这里有人叫你。' % who + where
             + (('原样转达：照原话发，前面带一句「%s让我转告」。' % who) if exactly else '用适合这里的话把事办了。')
             + '先看看最近的聊天；觉得这里不合适就不发。这一次带着家里的权限（回想得到家里的事），'
             '但这里的人看得到你说的每一句：家里的事别带出来，除非托你的就是这件。')

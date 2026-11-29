@@ -35,11 +35,15 @@ import { BlockAssembler, LlmError, contentHasImage, createUserMessage, errorChai
 import { overflowed } from './carry.js';
 import { withCheckpointHead } from './marks.js';
 
+const PROGRAM_LINE = '- 〔程序〕开头的消息是程序给你的资料，不是谁说的话；每一项的名字说的就是它是什么。';
+/** Said after PROGRAM_LINE only while what is summarized still has a notice of hers in today's form (ADR-137 D3). */
+const CHANGEOVER = '旧格式的资料用代码名，说的是同样的东西（如 people_from_program 是「说到的人」，event 的 line 是「叫醒你的那一行」）。';
+
 export const ROLE_COMPACTION_INSTRUCTION = [
   '这一次不是一拍，是整理：把上面这段对话较早的部分整理成一份检查点。之后接着聊时，它代替那一段原文留在你眼前。只写检查点正文：不调用工具，也不对谁说话，不提这次整理。',
   '',
   '上面的对话这样读：',
-  '- 〔程序〕开头的消息是程序给你的资料，不是谁说的话；每一项的名字说的就是它是什么。旧格式的资料用代码名，说的是同样的东西（如 people_from_program 是「说到的人」，event 的 line 是「叫醒你的那一行」）。',
+  PROGRAM_LINE,
   '- 标签行下面的字是那个人发的；标签末尾的〔n〕是那一行的编号。网页里主人的话没有标签行，它的编号在紧跟着的程序资料里（叫醒你的那一行）。',
   '- 标着「你」的行是你说出口的；think 里是你当时的心里话，没有说出口。',
   '- 〔摘要〕开头的是这个对话更早的检查点。',
@@ -278,6 +282,20 @@ export function keptRule(tail) {
     + (place ? '留着的这几条里，最早的一行是' + place + '。' : '');
 }
 
+/** The instruction for these messages: the changeover sentence while one of them is a notice of hers in today's form,
+ * then the kept part's rule when a part is kept. */
+export function roleInstruction(messages, kept) {
+  const base = messages.some(todaysFormNotice)
+    ? ROLE_COMPACTION_INSTRUCTION.replace(PROGRAM_LINE, PROGRAM_LINE + CHANGEOVER) : ROLE_COMPACTION_INSTRUCTION;
+  return kept ? base + '\n' + keptRule(kept) : base;
+}
+
+/** A notice of hers drawn in today's form: its delivery record has no table version, which the intake's always has
+ * (context-delivery.js `composeContext`). A notice with no record carries no context, so no code name. */
+const todaysFormNotice = message => message?.role === 'user' && message.source?.kind === 'asuna'
+  && message.source.form === 'notice' && message.source.lane !== 'executor'
+  && Boolean(message.source.carried) && !message.source.carried.version;
+
 /** A line's place at the end of its head: 〔n〕, or where〔n〕 for another conversation's line (intake.js `rowLine`). */
 const LINE_PLACE = /\S*〔\d+〕/;
 
@@ -375,7 +393,7 @@ export default class RoleCompactionEngine extends BasicCompactionEngine {
     const effort = instance ? instance.reasoningEffort : await this.summaryEffort(agent, target, signal);
     const cap = instance?.maxTokens ?? this.config.maxTokens;
     const once = async (messages, kept) => {
-      const instruction = kept ? ROLE_COMPACTION_INSTRUCTION + '\n' + keptRule(kept) : ROLE_COMPACTION_INSTRUCTION;
+      const instruction = roleInstruction(messages, kept);
       const options = {
         provider: target.provider, model: target.model,
         messages: [...messages, { role: 'user', content: [{ type: 'text', text: instruction }] }],

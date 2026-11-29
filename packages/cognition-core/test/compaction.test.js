@@ -61,10 +61,11 @@ test('role compaction keeps the replayed prefix and asks for a Chinese role-play
   for (const mark of ['〔程序〕开头的消息是程序给你的资料', '标签行下面的字是那个人发的', '标着「你」的行是你说出口的',
     '〔摘要〕开头的是这个对话更早的检查点'])
     assert.ok(ROLE_COMPACTION_INSTRUCTION.includes(mark), mark);
-  // What is not copied is named by the intake's words; the old code names are said once, for the changeover.
+  // What is not copied is named by the intake's words; the old code names only in the changeover sentence, which is
+  // said while a notice in today's form is summarized (test/intake.test.js).
   assert.match(ROLE_COMPACTION_INSTRUCTION, /「你写下的自己」「说到的人」「你记得的、和这次有关的」「你的心情」「你在动手的事」「你的计划」「你给这个群记的」「你放东西的地方」/);
-  assert.equal(ROLE_COMPACTION_INSTRUCTION.split('\n').filter(line => /[a-z]+_[a-z_]+/.test(line)).length, 1,
-    'a code name only in the changeover sentence');
+  assert.equal(ROLE_COMPACTION_INSTRUCTION.split('\n').filter(line => /[a-z]+_[a-z_]+/.test(line)).length, 0,
+    'no code name outside the changeover sentence');
 
   engine.ctx.llm.stream = async function *() { yield { type: 'finish', reason: { kind: 'max-tokens' } }; };
   await assert.rejects(engine.summarize({ messages: prefix }, agent), { code: 'MAX_TOKENS' });

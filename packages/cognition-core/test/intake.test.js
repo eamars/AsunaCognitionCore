@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CognitionCore, linesMessage } from '../src/index.js';
 import { composeContext, trimTurn, visibleCarried } from '../src/context-delivery.js';
 import { INTAKE_VERSION, prose, systemOf } from '../src/intake.js';
+import { ROLE_COMPACTION_INSTRUCTION, roleInstruction } from '../src/compaction.js';
 
 // A session surface built from the messages on it, newest last (what the model currently sees).
 function session(messages = [], appended = []) {
@@ -186,4 +187,17 @@ test('a reply to a line with no number is not told as no reply', () => {
   const object = noticeObject(core().message(stage(groupAt({ group_continuity_from_program: thread }), true), session()));
   assert.equal(object['那一行回复的是'], '回复了一条更早的消息');
   assert.equal(noticeObject(core().message(stage(groupAt(), true), session()))['那一行回复的是'], '没有回复哪一行');
+});
+
+// The compaction instruction's changeover sentence (ADR-137 D3) is said only while what is summarized still has a
+// notice of hers in today's form, so it goes by itself with the last one (the review, 9d).
+test('the compaction instruction explains the old names only while a notice in today\'s form is summarized', () => {
+  const today = core().message(stage(groupAt()), session());
+  const drawn = core().message(stage(groupAt(), true), session());
+  assert.doesNotMatch(ROLE_COMPACTION_INSTRUCTION, /旧格式|people_from_program/);
+  assert.equal(roleInstruction([drawn]), ROLE_COMPACTION_INSTRUCTION);
+  const both = roleInstruction([today, drawn]);
+  assert.match(both, /每一项的名字说的就是它是什么。旧格式的资料用代码名，说的是同样的东西（如 people_from_program 是「说到的人」/);
+  assert.equal(both.replace(/旧格式的资料用代码名[^\n]*）。/, ''), ROLE_COMPACTION_INSTRUCTION);
+  assert.match(roleInstruction([today], [today]), /旧格式[\s\S]*最后 1 条消息会原样留在检查点之后/);
 });

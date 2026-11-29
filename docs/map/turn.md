@@ -113,6 +113,7 @@ The intake (ADR-137 D1): the plugin's table of her words for the program's keys,
 - def `place_of` — A line's place as the intake names it (map G3: 〔n〕, its conversation's own number), or None: without the intake, or for a row without its number.
 - def `wording` — A block's wording in her notices, or None (no table, or a key it does not name).
 - def `named` — How a refusal names a notice key: by its wording with the code name in brackets while either form can be on her surface (map §8), or by the code name alone without the table.
+- def `worded` — A value of one of her notice's blocks with its keys in her words, as the plugin draws that block (intake.js `word`): the block's own keys, else the table's common ones; a key the table lacks keeps its code name; codes, yes/no and empty valu
 - def `cause` — What failed, in words (map §7, §10): the first line of a stored failure that is not a traceback's frame, without paths; the record keeps the whole.
 - def `prose` — Program text that names a key by its code name, with her wording instead (the table's `prose`, map §8); the text as it is without the table.
 

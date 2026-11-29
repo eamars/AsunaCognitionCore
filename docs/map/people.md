@@ -240,6 +240,7 @@ Her places (ADR-012 §4.2, §4.4): the groups she can visit from home, and what 
 - def `place_id`
 - def `groups` — (scene_id, route, channel) for every group she is routed to and nobody blocked.
 - def `find` — A group she can go to, by its place, or by its name when `store` is given (ADR-137 D1, map G3).
+- def `shared_name` — Under the intake (ADR-137 D1), where she names places by name: the words for a name two of the places she can reach share (`group_refusal`'s), else None.
 - def `group_named` — (scene id, None) of the one group whose title (People.scene_title) is `name`; else (None, 'GROUP_AMBIGUOUS') when two share it, or (None, 'GROUP_UNKNOWN') with the titles there are (`group_titles`).
 - def `group_refusal` — The words for a name that is not one group's (`group_named`'s code).
 - def `errand_targets` — (scene_id, route, channel) for every platform chat she has a route to that is not a home one: her groups nobody blocked, and the direct chats configured for her.

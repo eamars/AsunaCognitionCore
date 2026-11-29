@@ -73,9 +73,11 @@ export function intakeContext(context, { sceneKind } = {}) {
       if (!Object.keys(kept).length) continue;
       value = kept;
     }
-    if (plain(value) && typeof value.note === 'string') {
+    // A block's fixed note is one of the program's rules (map G2, G8); a block the table marks `turn_note` has a note
+    // worded for this turn (a read that failed, where a note came from, what a new session carries), a fact that
+    // stays with its block as 说明.
+    if (plain(value) && typeof value.note === 'string' && !blockSpec(key)?.turn_note) {
       const { note, ...kept } = value;
-      // A fixed note that is a tool's own explanation the worker has already moved there (map G2).
       rules.push({ rule_of: key, rule: note });
       if (!Object.keys(kept).length) continue;
       value = kept;

@@ -92,13 +92,30 @@ def find(config, place, store=None):
 
 def _named(store, place, targets):
     """The one target whose conversation is called `place`, or None (no store, no such name, or two)."""
+    hits = _titled(store, place, targets)
+    return hits[0] if len(hits) == 1 else None
+
+
+def _titled(store, place, targets):
+    """The targets whose conversation is called `place` (People.scene_title)."""
     if store is None or not isinstance(place, str) or not place.strip():
-        return None
+        return []
     from .people import People
     people, wanted = People(store), ' '.join(place.split())
-    hits = [target for target in targets
+    return [target for target in targets
             if (lambda scene: bool(scene) and people.scene_title(scene) == wanted)(scene_records.get(store, target[0]))]
-    return hits[0] if len(hits) == 1 else None
+
+
+def shared_name(store, persona, place, field, cannot, errand=False):
+    """Under the intake (ADR-137 D1), where she names places by name: the words for a name two of the places she can
+    reach share (`group_refusal`'s), else None. `errand`: among where an errand can go."""
+    from . import intake
+    if store is None or not intake.on():
+        return None
+    targets = list(errand_targets(store.config) if errand else groups(store.config))
+    if len(_titled(store, place, targets)) < 2:
+        return None
+    return group_refusal(store, persona, place, 'GROUP_AMBIGUOUS', field, cannot)
 
 
 # A group a home turn names, as her review names places (ADR-135 landing 9): `field` is the parameter that names it,

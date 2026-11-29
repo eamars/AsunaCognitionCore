@@ -223,7 +223,7 @@
       "note": "说明"
     }},
     "same_as_before": {"as": "这个列表里另有 %d 条同上"},
-    "carried_from_program": {"as": "上一段对话的整理", "keys": {
+    "carried_from_program": {"turn_note": true, "as": "上一段对话的整理", "keys": {
       "summary": "你整理的上一段对话", "note": "说明"
     }},
     "rules_from_program": {"as": "程序的规矩", "keys": {"rule_of": "属于", "rule": "规矩"}},
@@ -316,7 +316,7 @@
       "fullness": "满不满", "not_shown": "这次没列出的节", "over_limit": "超出的", "tucked_away": "收起来的"
     }},
     "doc_refs_from_program": {"as": "你可以引用的文档段落"},
-    "group_notes_from_program": {"as": "你给这个群记的", "empty": "还没写过", "keys": {
+    "group_notes_from_program": {"turn_note": true, "as": "你给这个群记的", "empty": "还没写过", "keys": {
       "sections": {"as": "几节", "empty": "还没写过", "keys": {"sid": "节", "heading": "标题", "body": "写的", "source": "出自",
         "visibility": {"as": "谁看得到", "values": "visibility"}, "updated_at": "什么时候改的", "chars": "几个字"}},
       "fullness": "满不满", "not_shown": {"as": "这次没列出的节", "keys": {"sid": "节", "heading": "标题"}},
@@ -354,7 +354,7 @@
       "pool": "一共有几个"
     }},
     "faces_from_program": {"as": "这个群最近有人用过的表情", "flat": true, "keys": {"seen_here": {"as": "这里最近用过的", "empty": "没有"}}},
-    "image_artifacts_from_program": {"as": "你能发的图", "keys": {
+    "image_artifacts_from_program": {"turn_note": true, "as": "你能发的图", "keys": {
       "items": {"as": "各张", "keys": {"artifact_id": "artifact_id", "sha256": "sha256", "size": "大小（字节）", "media_type": "格式",
         "created_at": "什么时候有的", "from_linked_scene": "从哪个联动的对话来", "scene_id": {"drop": true}, "scene": "在哪",
         "edited_from_here": "从这里的图改的"}}
@@ -363,10 +363,10 @@
       "items": {"as": "各个", "keys": {"artifact_id": "artifact_id", "name": "文件名", "size": "大小（字节）", "type": "格式",
         "registered_at": "什么时候登记的", "from": "从哪来"}}
     }},
-    "your_pictures_from_program": {"as": "你画过的图", "keys": {
+    "your_pictures_from_program": {"turn_note": true, "as": "你画过的图", "keys": {
       "items": {"as": "各张", "keys": {"artifact_id": "artifact_id", "at": "什么时候画的"}}
     }},
-    "credentials_from_program": {"as": "你能用的凭据", "own_notes": true, "keys": {
+    "credentials_from_program": {"turn_note": true, "as": "你能用的凭据", "own_notes": true, "keys": {
       "items": {"as": "各个", "own_notes": true, "keys": {"name": "名字", "note": "说明", "env": "环境变量名"}}
     }},
     "ideas_from_program": {"as": "你记下的想法", "keys": {
@@ -409,7 +409,7 @@
         "to": {"as": "问了谁", "keys": {"to": "问了谁", "state": "现在怎样", "until": "等到什么时候", "answered_at": "什么时候答的",
           "by": "谁答的"}}, "took": "用了多久"}}
     }},
-    "note_from_program": {"as": "这张便条", "keys": {
+    "note_from_program": {"turn_note": true, "as": "这张便条", "keys": {
       "from": "从哪来", "at": "什么时候写的", "written": "谁写的", "text": "写的", "asked_by": "谁托的",
       "asked_line": {"as": "托的那一行", "keys": {"where": "在哪", "at": "什么时候"}},
       "owner_said": {"as": "主人说的", "keys": {"text": "说的", "note": "说明"}},
@@ -422,7 +422,7 @@
     "notes_sent_from_program": {"as": "你从这里写出去的便条", "keys": {
       "items": {"as": "各张", "keys": {"to": "送去哪", "at": "什么时候写的", "wrote": "写的", "state": "现在"}}
     }},
-    "note_places_from_program": {"as": "便条能送到的地方", "tool": "note", "keys": {
+    "note_places_from_program": {"turn_note": true, "as": "便条能送到的地方", "tool": "note", "keys": {
       "items": {"as": "地方", "flat": true, "keys": {"place": {"drop": true}, "name": "地方"}},
       "arrives": {"as": "送到以后（按地方的种类）", "data": true}
     }},

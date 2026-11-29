@@ -918,11 +918,13 @@ no longer shows, `packages/cognition-core/src/context-delivery.js`) and writes i
 every key in her words.
 
 - **The table.** `packages/cognition-core/src/intake.json` maps every internal key, a block's and every key inside it,
-  to her wording (`blocks`; `common` for a key a block does not word; `values` for codes; `prose` for a code name in
-  program text). Its `version` is recorded on each notice (`source.carried.version`) and is part of each block's
-  digest. A path keyed by data is marked `data` and its keys pass as they are. `packages/cognition-core/src/intake.js`
-  renders it: one entry per person under 说到的人, the program's rules as a list named by block (程序的规矩), the parts in
-  their order, empty values and codes in words. A key the table lacks is shown under its code name, written once per
+  to her wording (`blocks`; `common` for a key a block does not word; `values` for codes; `prose` for a code
+  identifier, a name with `_` or `.`, in program text; a bare word is never rewritten). Its `version` is recorded on
+  each notice (`source.carried.version`) and is part of each block's digest. A path keyed by data is marked `data` and
+  its keys pass as they are. `packages/cognition-core/src/intake.js` renders it: one entry per person under 说到的人,
+  the program's rules as a list named by block (程序的规矩), the parts in their order, empty values and codes in words.
+  A block's note is one of those rules, unless the table marks the block `turn_note` (its note is worded for the turn:
+  a read that failed, where a note came from); then it stays with the block as 说明. A key the table lacks is shown under its code name, written once per
   process as the session event `asuna/intake-unknown` and the Host log, and listed in the stage's delivery record
   (`intake_unknown`); the turn goes on.
 - **Both sides.** The plugin starts the worker with `ASUNA_INTAKE_TABLE`, the table's path. With it the worker sends
@@ -932,15 +934,17 @@ every key in her words.
   `system_intake`, only when a stage carries both and the version is its own; otherwise it writes today's form with
   `system`. `role_tool_specs` takes `intake` (the version): with the same table the tools come as the intake has them,
   a block's fixed explanation in its tool's description, fixed for the session.
-- **Lines.** The rows a notice would carry (its history, a thread's lines, the speaker's last lines) come before it as
-  lines in one message of their own, each under its line's head, hers headed 你. Its source is
+- **Lines.** The rows a notice would carry (its history, a thread's lines, the speaker's last lines, and the line
+  that called her when the notice still carries its text) come before it as lines in one message of their own, each
+  under its line's head, hers headed 你. Only a turn the program opened has 叫醒你的事. Its source is
   `{kind: 'asuna', form: 'lines', carried: {rows, version}}`: it records the rows it shows, the notice claims none, and
   a row counts as shown while that message is on the surface; after a compaction the restore sends again what fell out,
   lines as lines.
 - **Places.** A tool that takes a line or a memory takes its place: `feel`'s `ref` a line's number (〔n〕), 这条 (the
   line that called her) or the line a memory was cut from; `promote_memory`'s `source_ids` a candidate's line. `visit`,
-  `errand`, `group_focus` and `set_policy`'s `tools_off` take a place by its name. Ids a tool takes back are kept and
-  still taken.
+  `errand`, `group_focus` and `set_policy`'s `tools_off` take a place by its name; a name two of her groups share is
+  refused as shared (`places.group_refusal`). Ids a tool takes back are kept and still taken. `recall`'s memories and
+  `ideas` read's items come in the words the notice gives the same items.
 
 ## Action capabilities
 
@@ -1169,7 +1173,8 @@ does not declare `voice_in` keeps its placeholder.
   a message of their own, after the lines and right before her turn's notice: each under the first line her
   conversation shows for the line it came from (`People.label_line`: label, time, number), the pictures of one line
   under one head. Its source is `{kind: 'asuna', form: 'pictures'}`, never a line's. The notice carries no picture;
-  its `pictures_from_program` names each `ref` and its line. One that cannot be pulled or saved is left out. In the
+  its `pictures_from_program` names each `ref` and its line (in the intake, by its 〔n〕, and the picture by its place
+  on it, 「〔n〕的第 k 张图」). One that cannot be pulled or saved is left out. In the
   intake the message records the pictures it carries in `source.carried.pictures`; once it is compacted away, the
   next restore sends the pictures block again.
 - A link its platform signs is signed again with the current [media key](#post-the-current-media-link-keys) before the fetch.

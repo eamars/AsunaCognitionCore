@@ -587,6 +587,9 @@ class ScheduleService:
         if not effective(model, 'heartbeat.visits', policy):
             raise ValueError('VISIT_OFF: heartbeat.visits 关着；想出门先用 set_policy 把它设成 true，不然这回就不去')
         found = places.find(self.app.config, place, self.store)
+        shared = None if found else places.shared_name(self.store, persona, place, 'place', '去不了')
+        if shared:
+            raise ValueError('GROUP_AMBIGUOUS: ' + shared)
         scene = found and scene_records.get(self.store, found[0])
         if not scene:
             raise ValueError('VISIT_PLACE_UNKNOWN: 「%s」不在能去的地方里；写那里一处的名字（或它的 place）' % place)
@@ -629,6 +632,10 @@ class ScheduleService:
         home is the program's status only."""
         from . import errands, places
         found = places.find_errand(self.app.config, place, self.store)
+        shared = None if found else places.shared_name(self.store, self._persona()[0], place, 'place', '办不了这趟差',
+                                                       errand=True)
+        if shared:
+            raise ValueError('GROUP_AMBIGUOUS: ' + shared)
         scene = found and scene_records.get(self.store, found[0])
         if not scene or not scene.get('channel_id'):
             raise ValueError('ERRAND_PLACE_UNKNOWN: 「%s」不在能去办差的地方里；写那里一处的名字（或它的 place）' % place)

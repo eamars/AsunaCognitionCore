@@ -112,7 +112,8 @@ const noticeObject = message => JSON.parse(textOf(message).slice('〔程序〕\n
 
 test('a compaction that cuts between the lines and the notice: the restore sends the lines again, and the pictures', () => {
   const lane = core();
-  const pictures = { items: [{ ref: 'att-1', line: '〔347〕' }] };
+  // As role_tools.turn_pictures writes it under the intake, its fixed note moved into read_image's description.
+  const pictures = { items: [{ ref: 'att-1', line: '〔347〕', place: '〔347〕的第 1 张图' }] };
   const notice = lane.message(stage(groupAt({ pictures_from_program: pictures }), true), session());
   const lines = lane.states.get('s1').lines.message;
   const shownPictures = { role: 'user', content: [], source: { kind: 'asuna', form: 'pictures', carried: { pictures: ['att-1'] } } };
@@ -126,7 +127,7 @@ test('a compaction that cuts between the lines and the notice: the restore sends
   assert.match(textOf(again), /〔346〕[\s\S]*〔347〕/);
   const restored = noticeObject(restore);
   assert.equal(restored['对话刚整理过'], '前面给过的东西有的已经不在眼前，下面这些是重新给的全份');
-  assert.deepEqual(restored['这次随话来的图'], [{ ref: 'att-1', 出自那一行: '〔347〕' }]);
+  assert.deepEqual(restored['这次随话来的图'], [{ ref: 'att-1', 出自那一行: '〔347〕', 是那一行的第几张: '〔347〕的第 1 张图' }]);
   assert.deepEqual(restore.source.carried.rows, [], 'the restore claims no row');
 });
 

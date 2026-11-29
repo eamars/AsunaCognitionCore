@@ -890,8 +890,14 @@ def _intake_result(name, result):
     if not _intake.on() or not isinstance(result, dict):
         return result
     if name == 'recall' and isinstance(result.get('memories'), list):
-        return {**result, 'memories': [{k: v for k, v in m.items() if k not in ('_id', 'source_event_ids')}
-                                       if isinstance(m, dict) and m.get('line_place') else m for m in result['memories']]}
+        # Each memory as her notice's 你记得的、和这次有关的 shows it: the same keys in the same words.
+        return {**result, 'memories': [_intake.worded('memories', {k: v for k, v in m.items()
+                                                                    if k not in ('_id', 'source_event_ids')}
+                                                       if isinstance(m, dict) and m.get('line_place') else m)
+                                       for m in result['memories']]}
+    if name == 'ideas.read' and isinstance(result.get('items'), list) and result['items']:
+        # Her ideas as her notice's 你记下的想法 lists them (ideas_from_program's items).
+        return {**result, 'items': _intake.worded('ideas_from_program', result['items'], 'items')}
     if name == 'group_focus' and isinstance(result.get('groups'), list):
         return {**result, 'groups': [{k: v for k, v in g.items() if k != 'place'} if isinstance(g, dict) and g.get('group')
                                      else g for g in result['groups']]}
@@ -1354,19 +1360,28 @@ def turn_pictures(store, ep):
     source = message_records.get(store, 'in-' + ep['_id'], scene=ep['scene_id'])
     if not source:
         return [], None
-    chosen = [(entry, '触发这一次的那条', source) for entry in attachments_of(source, config=store.config)][:TURN_PICTURES]
+    # Each picture with its line and its place on that line (the k-th picture of the line).
+    chosen = [(entry, '触发这一次的那条', source, k)
+              for k, entry in enumerate(attachments_of(source, config=store.config), 1)][:TURN_PICTURES]
     if len(chosen) < TURN_PICTURES:
         earlier = message_records.inbound(store, ep['scene_id'], ep['policy_epoch'],
                                           before=source.get('scene_seq', 0),
                                           from_seq=source.get('scene_seq', 0) - TURN_PICTURE_LINES,
                                           media=True).rows(newest_first=True)
         for row in earlier:
-            for entry in attachments_of(row, config=store.config):
+            for k, entry in enumerate(attachments_of(row, config=store.config), 1):
                 if len(chosen) < TURN_PICTURES and not entry.get('sticker'):
-                    chosen.append((entry, '前面第 %d 条' % (source.get('scene_seq', 0) - row.get('scene_seq', 0)), row))
-    pulled, shown, heads, people = [], [], {}, People(store)
+                    chosen.append((entry, '前面第 %d 条' % (source.get('scene_seq', 0) - row.get('scene_seq', 0)), row, k))
+    from . import intake
+    pulled, shown, heads, people, drawn = [], [], {}, People(store), intake.on()
     where = {k: ep[k] for k in ('scene_id', 'scope_key', 'policy_epoch')}
-    for entry, line, row in chosen:
+    for entry, line, row, k in chosen:
+        seq = row.get('scene_seq')
+        if drawn and isinstance(seq, int) and not isinstance(seq, bool):
+            # The intake (ADR-137 D1, map G3): the line by its 〔n〕, the picture by its place on it.
+            line, place = '〔%d〕' % seq, {'place': '〔%d〕的第 %d 张图' % (seq, k)}
+        else:
+            place = {}
         try:
             payload = read_image_for_task(store, BlobStore(store), where, store.config, {'ref': entry['ref']},
                                           route='character')
@@ -1376,7 +1391,7 @@ def turn_pictures(store, ep):
             if row['_id'] not in heads:
                 heads[row['_id']] = people.label_line(scene, row)
             pulled.append((entry['ref'], payload, heads[row['_id']]))
-            shown.append({'ref': entry['ref'], 'line': line, **({'sticker': '表情包'} if entry.get('sticker') else {}),
+            shown.append({'ref': entry['ref'], 'line': line, **place, **({'sticker': '表情包'} if entry.get('sticker') else {}),
                           **({'animated': payload['animated']} if payload.get('animated') else {})})
     if not shown:
         return [], None
@@ -3334,6 +3349,9 @@ class RoleTools:
             return {'done': '这个开关关了：%s' % switches.WORDS[row['kind']] + '：' + row['label']}
         place = self._text(args, 'place', 40)
         found = places.find(self.store.config, place, self.store)
+        shared = None if found else places.shared_name(self.store, ep['persona'], place, 'place', '关不了它的工具')
+        if shared:
+            raise Refused(shared, ['GROUP_AMBIGUOUS'])
         if not found:
             raise Refused('没有「%s」这个地方；place 写能去的地方或 group_focus 的 list 里一处的名字（或它的 place）。'
                           % echoed(place), ['PLACE_UNKNOWN'])
@@ -3821,6 +3839,9 @@ class RoleTools:
         here = scene_records.get(self.store, ep['scene_id'])
         if place:
             found = places.find(self.store.config, place, self.store)
+            shared = None if found else places.shared_name(self.store, ep['persona'], place, 'place', '改不了')
+            if shared:
+                raise Refused(shared, ['GROUP_AMBIGUOUS'])
             if not found:
                 raise Refused('没有「%s」这个群；place 写 group_focus 的 list 或能去的地方里一处的名字（或它的 place）。'
                               % echoed(place), ['PLACE_UNKNOWN'])

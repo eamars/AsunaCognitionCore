@@ -240,3 +240,78 @@ def test_the_member_list_states_every_members_role_in_the_words_of_the_people_en
     table = json.loads(TABLE.read_text(encoding='utf-8'))
     assert [entry['在这个群的身份'] for entry in names] == ['平台没说', table['values']['role']['member'],
                                                            table['values']['role']['admin'], table['values']['role']['owner']]
+
+
+def test_a_note_worded_for_this_turn_stays_with_its_block_and_only_a_fixed_one_is_a_rule(monkeypatch):
+    # The review (map G2): every note went to 程序的规矩, so a list that could not be read read 「没有」 while its note,
+    # far below, said it was not 「没有」. The blocks as context.py builds them when a read fails.
+    from asuna import credentials, group_members, outbound_media
+    from asuna.context_budget import carried_block
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    notice = drawn({'scene': '家里·私聊', 'session_class': 'owner_private',
+                    'image_artifacts_from_program': {'items': [], 'note': outbound_media.OFFER_UNREAD},
+                    'your_pictures_from_program': {'items': [], 'note': outbound_media.OWN_UNREAD},
+                    'credentials_from_program': {'items': [], 'note': credentials.LIST_UNREAD},
+                    'carried_from_program': carried_block(''),
+                    'members_from_program': {'count': '群里一共 3 人', 'items': [], 'note': group_members.BLOCK_NOTE}},
+                   'dm')['notice']
+    assert notice['你能发的图']['说明'] == outbound_media.OFFER_UNREAD
+    assert notice['你画过的图']['说明'] == outbound_media.OWN_UNREAD
+    assert notice['你能用的凭据']['说明'] == credentials.LIST_UNREAD
+    assert notice['上一段对话的整理'] == {'说明': carried_block('')['note']}
+    rules = {rule['属于']: rule['规矩'] for rule in notice['程序的规矩']}
+    assert rules == {'这个群的人': group_members.BLOCK_NOTE}, 'only the fixed note is a rule'
+
+
+def test_a_name_two_of_her_groups_share_is_refused_as_shared_never_as_no_such_place(store, monkeypatch):
+    # The review: two groups called the same were 「没有这个地方」, and their place ids are not shown under the intake.
+    from asuna import places
+    from asuna.records import scenes as scene_records
+    store.config['channels'] = {'qq': {'routes': {
+        name: {'scene_id': 'qq:1:group:' + gid, 'target': {'type': 'group', 'id': gid}}
+        for name, gid in (('a', '101'), ('b', '102'), ('c', '103'))}}}
+    for gid, title in (('101', '同名群'), ('102', '同名群'), ('103', '别的群')):
+        scene_records.save(store, {'_id': 'qq:1:group:' + gid, 'kind': 'group', 'name': title,
+                                   'scope_key': 'scene:qq:1:group:' + gid, 'policy_epoch': 1, 'sequence': 0})
+    assert places.find(store.config, '群聊「别的群」', store)[0] == 'qq:1:group:103'
+    assert places.find(store.config, '群聊「同名群」', store) is None
+    assert places.shared_name(store, None, '群聊「同名群」', 'place', '去不了') is None, "today's form, unchanged"
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    words = places.shared_name(store, None, '群聊「同名群」', 'place', '去不了')
+    assert words == places.group_refusal(store, None, '群聊「同名群」', 'GROUP_AMBIGUOUS', 'place', '去不了')
+    assert '不止一个' in words and '没有' not in words
+    assert places.shared_name(store, None, '群聊「别的群」', 'place', '去不了') is None
+    assert places.shared_name(store, None, '群聊「同名群」', 'place', '办不了这趟差', errand=True) is not None
+
+
+def test_recall_gives_a_memory_in_the_words_her_notice_gives_it(monkeypatch):
+    # The review (map §8): recall's memories kept the code names while her notice, and the memory-source rules of her
+    # system text, use the table's words. The items in the shape context.py makes them (_memories, line_places).
+    from asuna.role_tools import _intake_result
+    items = [{'_id': 'chunk-1', 'body_markdown': '[阿饼 #3] 今晚打本', 'from': '别人说的', 'when': '11/28 12:21',
+              'speaker': '[阿饼 #3]', 'source_event_ids': ['in-ep-1'], 'line_place': '〔346〕'},
+             {'_id': 'sum-2', 'body_markdown': '这几天在聊打本', 'from': '整理出来的摘要', 'when': '盖到 11/27',
+              'source_window': [300, 346], 'who': ['[阿饼 #3]'], 'about_current_speaker': '这段里有当前说话人自己说的话',
+              'corrected_by': [], 'invented': False}]
+    assert _intake_result('recall', {'memories': items})['memories'][1]['_id'] == 'sum-2', "today's form, unchanged"
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    result = _intake_result('recall', {'query': '打本', 'memories': [dict(item) for item in items]})
+    notice = drawn({'scene': '群聊「造的群」', 'memories': [dict(item) for item in items]})['notice']
+    assert result['memories'] == notice['你记得的、和这次有关的']
+    assert '编号' in result['memories'][1] and '盖到的那一段' in result['memories'][1] and '出自那一行' in result['memories'][0]
+    assert not {'body_markdown', 'source_window', 'about_current_speaker'} & set().union(*result['memories'])
+
+
+def test_her_ideas_read_back_in_the_words_her_notice_lists_them(monkeypatch):
+    # map §8: a tool's result that lists what a notice block lists uses the same names. The items in the shape
+    # role_tools.ideas_block writes them.
+    from asuna.role_tools import _intake_result
+    items = [{'_id': 'idea-1', 'idea': '把群笔记分两节', 'why': '太长了', 'from': '你自己', 'where': '群聊「造的群」',
+              'at': '11/28 12:00'}]
+    page = {'items': items, 'page': '第 1 页，共 1 页（1 条）', 'note': '逐条用 ideas 的 review 写下处理结果；采纳的用 delegate 动手去做。'}
+    assert _intake_result('ideas.read', dict(page)) == page, "today's form, unchanged"
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    result = _intake_result('ideas.read', dict(page))
+    notice = drawn({'scene': '家里·私聊', 'session_class': 'owner_private', 'ideas_from_program': {'items': items}},
+                   'dm')['notice']
+    assert result['items'] == notice['你记下的想法']['各条'] and result['items'][0]['编号'] == 'idea-1'

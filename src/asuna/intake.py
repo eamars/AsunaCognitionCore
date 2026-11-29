@@ -77,6 +77,49 @@ def named(code, words=None):
     return '「%s」（%s）' % (shown, code) if on() and shown else code
 
 
+def worded(block, value, *path):
+    """A value of one of her notice's blocks with its keys in her words, as the plugin draws that block (intake.js
+    `word`): the block's own keys, else the table's common ones; a key the table lacks keeps its code name; codes,
+    yes/no and empty values in words. Ids and places are values and stay as they are. `path`: the keys inside the
+    block the value sits at (`items`). The value as it is without the table. For a tool's result that shows what a
+    notice block shows (map §8)."""
+    found = table()
+    if not found:
+        return value
+    spec = _spec(((found.get('blocks') or {}).get(block)))
+    for key in path:
+        spec = _spec(((spec or {}).get('keys') or {}).get(key))
+    return _word(spec, value, found)
+
+
+def _spec(sub):
+    return {'as': sub} if isinstance(sub, str) else sub if isinstance(sub, dict) else None
+
+
+def _word(s, value, found):
+    s = s or {}
+    if value is None or value == '' or value == [] or value == {}:
+        return s.get('empty', '没有')
+    if isinstance(value, list):
+        return [_word(s, item, found) for item in value]
+    if isinstance(value, bool):
+        return s['bool'][0 if value else 1] if s.get('bool') else value
+    if isinstance(value, str):
+        values = s.get('values')
+        values = (found.get('values') or {}).get(values, {}) if isinstance(values, str) else values or {}
+        return values.get(value, value)
+    if not isinstance(value, dict) or s.get('data'):
+        return value
+    out = {}
+    for key, inner in value.items():
+        sub = _spec((s.get('keys') or {}).get(key) or (found.get('common') or {}).get(key))
+        if sub is None:
+            out[key] = inner
+        elif not sub.get('drop'):
+            out[sub.get('as', key)] = _word(sub, inner, found)
+    return out
+
+
 def cause(text):
     """What failed, in words (map §7, §10): the first line of a stored failure that is not a traceback's frame, without
     paths; the record keeps the whole."""

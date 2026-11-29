@@ -2,7 +2,7 @@
 """asuna-image-generation-and-display 的零依赖离线自检。
 
 只查技能文件自己：frontmatter 能不能解析、name 与目录名是否一致、关键工具名 / 端点别名 /
-服务路径 / 关键步骤 / 边界语句在不在、发图那条路（所有对话都是 speak 的 picture part，artifact_id 从「你能发的图」（image_artifacts_from_program）照抄）的清单字段与失败码在不在、
+服务路径 / 关键步骤 / 边界语句在不在、发图那条路（所有对话都是 speak 的 picture part，artifact_id 从「你能发的图」照抄）的清单字段与失败码在不在、
 改图那条路（「改图与 generate_image」一节：source_image 入口、路线条数现读口径、三条 IMAGE_WORKFLOW_*
 即时拒绝码、改图归属、本地 Pillow 修字、剥文字块判据、排队成本）在不在、
 群聊生图上限那条（「群聊生图上限」一节标题、节内「最多 4 张」与「到顶默认不发」、
@@ -13,6 +13,7 @@
 inpaint 两条已知限制、「身体与特写的措辞」那一节；派图纸／直路速查／已有图进清单三组各加本趟新格的字面钉；
 另加一枚 stale 钉——「永远进不去」「根本进不去」写回散文就红（那是 `pictures` 装上之前的旧说法）。
 2026-11-28 D1 改名过渡（正本 intake.json version 1 把 `image_artifacts_from_program` 对我改叫「你能发的图」）：正文首提处并写两名；attach_context_offer 拆两枚（新名＋旧代码名，过渡期都要，过渡关再收）；「清单缺席」那格里 `attach_image` 工具也不出现的半句删（退役已在 active 包证实），钉改钉「清单块不出现＝这一轮不能发图」。
+2026-11-29 过渡关收纯新名（D1 改名过渡收口：此刻我这份通知里所有块名都是新名，并写留着只会误导下次的我）：正文 322 与 364 括号里的旧代码名去掉（那两行只是在称呼这块），437 那格改写成「代码里叫 `session_class`」（那格要拿旧代码名去 `src/` 对东西，所以保留 X）；上面第 5 行的并写跟着去掉；`attach_context_offer` 换成 `attach_context_offer_first_mention_pure_new_name`（钉正文首提处那句纯新名整字面），旧代码名 `image_artifacts_from_program` 与 `session_class` 进 STALE_CLAIMS（不带反引号裸写回散文才红，反引号里的代码引用不算）；断言条数只增不减。
 
 同目录脚本能不能编译、SKILL.md 与同目录脚本的换行是不是 LF（读字节数 CR，文本模式那把尺看不见 CR）。
 
@@ -187,9 +188,11 @@ ATTACH = [
     # 押「同一条路」的说法，不押裸字面量 attach_image 的在/不在（退役工具名反进 STALE，反引号里的引用不算）。
     ("attach_qq_speak_picture", "speak 的 picture"),
     ("attach_non_qq_route", "speak 的 picture part"),
-    # 11-28 D1 改名过渡：两名都要——正文须含「你能发的图」，且须含 image_artifacts_from_program 至少一次（首提并写那处给）；过渡关再收。
+    # 11-29 过渡关收纯新名：旧代码名不再进正文。两枚钉各咬各的——
+    # attach_context_offer_new_name 钉新名在正文；attach_context_offer_first_mention_pure_new_name 钉正文首提处那一句是纯新名整字面
+    # （旧代码名写回那个括号＝字面断掉＝红；那一句被改写或删掉同样红）。旧代码名另在 STALE_CLAIMS 兜反引号外裸写。
     ("attach_context_offer_new_name", "你能发的图"),
-    ("attach_context_offer", "image_artifacts_from_program"),
+    ("attach_context_offer_first_mention_pure_new_name", "上下文出现「你能发的图」，那一轮由她用 speak 的 picture part"),
     ("attach_owner_private", "owner_private"),
     ("attach_dm_route", "target.type=dm"),
     ("attach_offer_bounded", "最多 6 条"),
@@ -399,6 +402,10 @@ STALE_CLAIMS = [
     "调弱 LoRA 工具面够不到",
     "能不能传姿势：不能",
     "工具面没这个键",
+    # 2026-11-29 过渡关收纯新名（D1 改名过渡收口）：这两枚是旧代码名，正文里现在只在反引号里引代码时才可能出现；
+    # 不带反引号写回散文（当现行名字用）才红，反引号里的代码引用不算。
+    "image_artifacts_from_program",
+    "session_class",
 ]
 
 # 人像实测（2026-11-05 落正文；11-04 四张人像实测 + 11-05 一趟便宜档复核）。

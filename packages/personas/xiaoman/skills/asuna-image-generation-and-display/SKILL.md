@@ -319,7 +319,7 @@ import_integration_artifact(
 - 文件必须在本任务工作区里（步骤 4 就是写在那儿），路径**相对工作区根**；不写绝对路径、不写 `file://`。
 - DSH 自己的图片组件会渲染这种相对路径图。
 - 本机这条私聊的报告照旧用上面这个 Markdown 图给人看（正文不进消息库，页面上照样显示）；11-13 装的那版起，本机私聊那一轮也有 `speak`，要把图作为一条消息发出去走步骤 8 的 picture part。
-- 有人要图时走另一条路：上下文出现「你能发的图」（`image_artifacts_from_program`），那一轮由她用 speak 的 picture part
+- 有人要图时走另一条路：上下文出现「你能发的图」，那一轮由她用 speak 的 picture part
   把图带上（11-13 那版起所有对话都只有 speak 能说话，`attach_image` 全线拿掉；QQ 那侧适配器仍按 `("image", "text")` 的段序发）。按步骤 8 发，别把路径贴进正文。
 
 ## 步骤 7：自己看一眼 —— 用 `read_image` 复核刚生成的图
@@ -361,7 +361,7 @@ artifact_id（自己画的、本场景存过的、这一轮可发的 offered 图
 
 ### 前提：三件都成立，那一轮才有这条路
 
-1. **那一轮会给出可发图清单**：QQ 私聊仍看那两条（「这里算不算家里」（旧代码名 `session_class`）＝ `owner_private`——值名照旧是代码名：表里没有它的取值表（这半句是我读 intake 正本的推断，不是程序明写） ＋ 通道路由 `target.type=dm`，
+1. **那一轮会给出可发图清单**：QQ 私聊仍看那两条（「这里算不算家里」＝ `owner_private`——值名照旧是代码名：表里没有它的取值表（这半句是我读 intake 正本的推断，不是程序明写） ＋ 通道路由 `target.type=dm`，
    现在就是主人的 QQ 私聊 （主人的 QQ 私聊场景，场景 id 以配置为准））；11-13 装的那版起，家里本机私聊、两条 agent 线、
    peer 线那一轮也有 `speak` 可以填 picture。条件过了，程序在那轮上下文里放
    「你能发的图」：`items[]` 每条给 `artifact_id / sha256 / size / media_type / created_at`，
@@ -434,7 +434,7 @@ artifact_id（自己画的、本场景存过的、这一轮可发的 offered 图
 
 | code | 意思 / 我该怎么办 |
 | --- | --- |
-| `ATTACH_TARGET_NOT_ALLOWED` | 方向不对。detail 给具体原因：`scene_has_no_channel_route` / `channel_route_not_authorized` / `channel_carries_text_only` / `target_not_dm`（出处 `role_tools.py:ATTACH_REASONS`；旧串里 `session_class_not_owner_private`（`session_class` 是「这里算不算家里」的旧代码名，值名 `owner_private` 不变）在 `src/` 里不存在，删） |
+| `ATTACH_TARGET_NOT_ALLOWED` | 方向不对。detail 给具体原因：`scene_has_no_channel_route` / `channel_route_not_authorized` / `channel_carries_text_only` / `target_not_dm`（出处 `role_tools.py:ATTACH_REASONS`；旧串里 `session_class_not_owner_private`（其中代码里叫 `session_class` 的那一段就是「这里算不算家里」这个块名，值名 `owner_private` 不变）在 `src/` 里不存在，删） |
 | `ATTACH_ARTIFACT_NOT_IN_CONTEXT` | 引的 id 不在这一拍「你能发的图」清单里。**这句不透**：别的对话的图、和根本没有这个 id，给的是同一句，别据此说"这张不存在"。码对应的话在 `role_tools.py:turn_pictures` |
 | `ACCESS_DENIED_SEND`（那句中文是「这个文件不归这个对话发。」，`access.py:NOT_TO_SEND`） | 在清单里、但按访问表这一拍不该往这个对话发。「外面」和「外面托、家里办」两栏的 `speak` picture 先过清单闸再过这道表闸；家里那一拍跳过清单闸、表闸照跑，所以外面平常碰不到它；会碰到的是出门 `errand`／`visit` 挑错了地方，和主人把 `send_own` 拨窄了 |
 | `ATTACH_ARTIFACT_NOT_IN_CONTEXT` | 引的 id 不在**本轮**清单里：照抄错了、图属于别的场景或别人、或根本没被列出。别猜 id，也别指望上一轮的清单还有效 |

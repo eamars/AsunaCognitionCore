@@ -7,6 +7,7 @@
 2. 判据齐全：八条判据（先看 loaded、缺 loaded ≠ 没装、比内容不比包 sha、主仓合了 ≠ 在跑、
    activation.json、diverged 的读法、脏工作区跳过快进、看工具表）加两条顺手（git 只读命令、
    import 到的是检出那份）的字面要点都在；
+2b. 过渡关收纯新名（11-29 收口）：第一节标题与 frontmatter description 收成纯新名「重启」；旧并写「重启」（restart_from_program）回到正文或 description 才红（STALE_CLAIMS 一枚）。正向那两枚不合一、各咬各的：criterion_loaded_first_pure_new_name 钉第一节标题那一句是纯新名整字面，criterion_loaded_first 钉那行代码符号 src/asuna/restarts.py:restart_from_program 还在（程序对代码的说法没改，收了它我去代码里对不上东西）。
 3. 引用的代码位置不烂：正文反引号里形如 `src/asuna/restarts.py:SHOWN_HOURS`、`tools/asuna-launch.mjs:fastForwardCheckout`
    的锚点逐个查——文件在、且那个名字在文件里找得到（字节级读）。行号每次有人改那个文件就漂，
    名字不会，所以正文里再出现行号锚点（`文件:19`、`:244-245`）也直接判红；
@@ -56,8 +57,11 @@ SECTIONS = [
 CRITERIA = [
     ("pin_engine_pkg_no_source_commit", "没有 `sourceCommit` 一类字段"),
     ("pin_engine_pkg_three_things", "关键符号在不在"),
-    # 11-28 D1 改名过渡：两条都要——正文须含「重启」，且须含 restart_from_program（标题并写那处给「重启」，第 19 行代码符号给旧名）；过渡关再收。
-    ("criterion_loaded_first_cn", "「重启」"),
+    # 11-29 过渡关收纯新名：两条不合一，各咬各的——
+    # criterion_loaded_first_pure_new_name 钉第一节标题那一句是纯新名整字面（并写写回来＝这个字面断掉＝红）；
+    # criterion_loaded_first 钉旧代码名作为代码符号还在正文那一行（src/asuna/restarts.py:restart_from_program），
+    # 收了它我去代码里对不上东西（程序对代码的说法没改）。旧并写形状另在 STALE_CLAIMS 兜。
+    ("criterion_loaded_first_pure_new_name", "先看这一回合的「重启」里的"),
     ("criterion_loaded_first", "restart_from_program"),
     ("criterion_loaded_fields", "selections"),
     ("criterion_missing_loaded_not_absent", "不等于「没装」"),
@@ -97,6 +101,12 @@ CRITERIA = [
     ("pin_cross_beat_reread_phenomenon", "跨拍再读有效"),
     ("criterion_revert_not_in_audit", "不进 `audit_events`，只落 `activation.json`"),
     ("criterion_installed_at_only_previous", "`installed_at` 不在 `active.*` 块里，只在 `previous` 里"),
+]
+
+# 过渡关收纯新名（11-29 收口）的旧形状：并写「新名」（旧代码名）写回正文或 frontmatter description 才红——
+# 不是删断言也不是放宽匹配：上面 CRITERIA 里那两枚正向钉照旧在，只是换钉纯新名那一形状。
+STALE_CLAIMS = [
+    ("stale_no_double_name_in_first_mention", "「重启」（restart_from_program）"),
 ]
 
 # 代码锚点：反引号里的 path:line 或 path:line-line。仓库根找到才真查。
@@ -259,6 +269,10 @@ def main():
         check("section_%d" % index, ("\n" + section) in ("\n" + body), section)
     for name, token in CRITERIA:
         check(name, token in body, token)
+
+    # 11-29 过渡关收纯新名：旧并写形状不许再回到正文或 description。
+    for name, token in STALE_CLAIMS:
+        check(name, token not in body and token not in desc, "旧并写形状回到正文／description：" + token)
 
     # 代码锚点：文件在、且那个名字在文件里找得到（字节级读）；行号锚点直接判红
     root = find_repo_root()

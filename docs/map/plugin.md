@@ -145,11 +145,12 @@ Character-brain compaction: DSH's basic engine with a Chinese role-play checkpoi
   - `begin` — Her stage is about to start in this conversation: start no turn-end compaction there until the returned function is called (once the stage is handed to DSH, or refused); resolves to it once a running one has ended, so the stage is handed ov
   - `run` — The end of one of her turns (`compactAtTurnEnd`, with `idle` the Host's own test).
 - def `lastTurnStart` — ADR-094 §8: the first surface node of her last turn, by place on the surface: the one after the last node from before the end of her turn before it, so the line that opened her turn stays with it.
-- def `keptRule` — The instruction's last rule when the summary request carries the retained tail: how many messages stay as they are, and the opening of the first one with text, quoted only to locate it.
+- def `keptRule` — The instruction's last rule when the summary request carries the retained tail: how many messages stay as they are, and the place of the earliest line among them that has one (its head's 〔n〕, with where when it is another conversation's).
 - def `shapeOf` — What a summary request returned instead of text, for its error: each block's type (a tool call with its tool's name, an empty block marked) and how the request finished; never their text.
 - def `summaryAsNextRequest` — ADR-094 §10.2: every compaction summary request of her sessions, from any engine (DSH's own engine in the action, background-summary and recovery presets sends one with no level and its config's cap), goes out as the conversation's next req
 - class `RoleCompactionEngine`
   - `summarize`
+  - `frameCheckpoint` — The checkpoint message's content: the summary as `summarize` returns it, headed (marks.js), with nothing of DSH's around it: no English preamble, no tags (ADR-137 D3, README §3.3 F2).
   - `keepsTurns` — Whether this DSH's `compactNow` takes a keep-from point (its fourth parameter, `options.keepFrom`).
   - `compactTurnEnd` — ADR-094: her conversation compacted at the end of its turn, her whole last turn kept as it is, the summary request carrying the span alone.
   - `compactIfNeeded` — DSH's automatic compaction, marked for `summarize` while it runs.

@@ -251,6 +251,42 @@ pinned DSH has the hook and no checkpoint written after that install carries the
 | DSH's runtime context, a possible `<system-reminder>` | DSH's fixed words | the captured request; case S4 |
 | Text that imitates the envelope (`"}}{"program":…}`) | none: the envelope is withdrawn (§3.2) | — |
 
+### 3.5 D3: the compaction's input (the owner, 2026-11-29)
+
+The owner kept the compaction's input in this ADR, mapped like the intake before any code: `compaction-map.md` holds
+every input, measured on her compactions, today's form against the new one, and the rules K1–K8. His decisions the
+same day: **she writes her checkpoint, as 你** (map §8, V), and **he adds the frame's hook to his DSH fork** (F, R1).
+What is built (the map's "Becomes" column, in these words; her word on each literal at the landing, as for D1):
+
+1. **The instruction** (`ROLE_COMPACTION_INSTRUCTION`), in K6's order. The seven section headings stay as they are
+   (`hasSections` matches them and older checkpoints merge into them); the rules are the map's §5. It begins:
+   「这一次不是一拍，是整理：把上面这段对话较早的部分整理成一份检查点。之后接着聊时，它代替那一段原文留在你眼前。只写检查点正文：不调用工具，也不对谁说话，不提这次整理。」
+   and reads the conversation in facts:
+   「〔程序〕开头的消息是程序给你的资料，不是谁说的话；每一项的名字说的就是它是什么。」
+   「标签行下面的字是那个人发的；标签末尾的〔n〕是那一行的编号。」 (with the owner's web line, as line 79 today)
+   「标着「你」的行是你说出口的；think 里是你当时的心里话，没有说出口。」
+   「〔摘要〕开头的是这个对话更早的检查点。」
+   The hints address 你 and people by label; no 压缩器, no 角色. What is not copied is named by the intake's words:
+   her system prompt's settings and the blocks every turn gives again (你写下的自己, 说到的人, 你记得的、和这次有关的,
+   你的心情, 你在动手的事, 你的计划, 你给这个群记的, 你放东西的地方); everything else a 〔程序〕 message tells is what happened
+   in that turn and is written. 「直接整理，不必反复推敲」 goes (K7). During the changeover the old code names stay as one
+   sentence (「旧格式的资料用代码名，说的是同样的东西」), until the changeover reading counts no old-form notice on any
+   surface.
+2. **The kept part's rule** (`keptRule`): the count, and 「留着的部分从〔n〕那一行起」 when a kept line has a number. The
+   quote and its sentence go (K4).
+3. **The head** (`marks.js` `CHECKPOINT_MARK`):
+   「〔摘要〕下面是你把这个对话较早的一段整理成的检查点：条目末尾的〔编号〕是它出自的那一行，没有编号的是你当时的转述。」
+4. **The frame**: our engine overrides the hook to send the head and the checkpoint only (F2). The owner's patch to
+   `dsh-compaction-basic`: a method `frameCheckpoint(summary)` on `BasicCompactionEngine` returning
+   `frameSummary(summary)` by default, documented as a subclass hook like `summarize()`; `frame: summary =>
+   this.frameCheckpoint(summary)` in `regionDependencies()`; and `content: dependencies.frame(summaryResult.summary)`
+   at its one call site in `summarizeCompaction`. On a DSH without it nothing changes, so the build lands first.
+5. **The summary carried between steps** (`inSteps`): the head and the text, as a checkpoint reads, without tags.
+6. **What she reads back elsewhere:** 上一段对话的整理's summary key without 压缩器; `CONDENSED_NOTE` names the summary by
+   〔摘要〕 and says 整理 for 压缩.
+7. **D1's six strings** (map §7) take the intake's words, and a census test reads every string literal with Chinese in
+   it for a block's code name, so the next one fails the build. The changeover sentence of item 1 is its one exception.
+
 ## 4. Storage and lifecycle
 
 The owner's question (2026-11-27): is the original text stored, or the JSON; and does JSON change the compaction.
@@ -794,9 +830,15 @@ written outside the table).
   messages." The rule was committed on this branch (`a95020f50`), never installed, and reverted (`120d186ac`). What
   this ADR keeps of the compaction is what landed with D1: the checkpoint instruction names the intake's keys (and
   the old ones during the changeover), and the restore notice is drawn in the intake.
-- **R1:** as §3.3. **Not done** (the owner, 2026-11-29: closed without the hook). DSH's preamble still reaches her
-  checkpoints. The hook is a patch to the owner's DSH fork; when the pinned DSH has it, our engine frames the
-  checkpoint and the count of §3.3 is read (a follow-up on big sis's task list).
+- **R1:** as §3.3, with D3 item 4. The owner closed it Not done in the morning and, once the compaction's input was in
+  scope, chose to add the hook (2026-11-29): the pinned DSH has it, and no checkpoint written after that install
+  carries the preamble or the tags (a count).
+- **D3, the compaction's input** (§3.5): built with tests where a failure would pass unseen, installed, and checked
+  the day it is installed for what the design says (a fault here is a fault of the build, and is fixed): the live
+  instruction and head carry no 压缩器 and no 角色, and the kept part's rule quotes nothing; every checkpoint written
+  since the install begins with the new head; the string census finds no block code name outside the changeover
+  sentence. Read the same day, side by side, for direction only: compactions that wrote no checkpoint, by class; the
+  checkpoint's size; the compactor's own reasoning size; each against the week before (`compaction-map.md` §2).
 - Every residual door of §3.4 has its reading from §9, or the owner's words, recorded.
 - **The review,** last: one fresh session reviews all of big sis's ADR-137 changes against this page, once, after
   everything above has landed (the owner, 2026-11-28), and its findings are answered here.

@@ -134,7 +134,7 @@ code writes; it did not read string values. Six strings in her notices and tools
 Fixed in this build, each by the table's wording; a census test reads string literals with Chinese in them for block
 code names, so the next one is caught at the build.
 
-## 8. For the owner to decide
+## 8. Decided by the owner (2026-11-29): V she writes it, as 你; F he adds the hook; T not in this build
 
 - **V, who writes the checkpoint.** Today a named 「压缩器」 writes about 「角色」 and 「对方」, in the request where her
   system prompt says 你 is her, and the head she reads says 「压缩器把…整理成的检查点…没有编号的是压缩器的转述」 (ADR-108 D3).

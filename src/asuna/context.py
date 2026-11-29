@@ -1232,7 +1232,8 @@ class ContextBuilder:
             # ADR-062 (her answer): once a week, her memory in three readings, no scores and no counts.
             weekly=memory_tiers.week(self.store,persona,schedule_rules.her_zone(self.store.config),moment)
             if weekly:
-                context['memory_week_from_program']=weekly
+                # Under the intake (ADR-137 D1) a note that only today's key guide gave goes with its block.
+                context['memory_week_from_program']={**weekly,'note':memory_tiers.WEEK_NOTE_INTAKE} if _intake.on() else weekly
         # ADR-058: a heartbeat that rolled review brings every roll since her last review (home only).
         if (event.get('dice')=='review_dice' and event.get('episode_kind')=='presence'
                 and session_class==visibility.OWNER_PRIVATE):
@@ -1419,11 +1420,13 @@ class ContextBuilder:
             from .role_tools import writes_at_home
             from .ingress import episode_id as _turn_episode
             _turn={'episode_kind':note_kind,'scene_id':scene['_id'],'manifest':{'session_class':session_class}}
-            context['things_from_program']=memory_tiers.Tiers(self.store,persona).things(
+            things=memory_tiers.Tiers(self.store,persona).things(
                 session_class,scene,schedule_rules.her_zone(self.store.config),moment,
                 home=session_class==visibility.OWNER_PRIVATE,
                 readable_docs={_notes_slug(scene['_id'])} if scene['kind']=='group' else set(),
                 choose=_turn_episode(event) if over_left and writes_at_home(self.store,_turn,first_note) else None)
+            # Under the intake (ADR-137 D1) a note that only today's key guide gave goes with its block.
+            context['things_from_program']={**things,'note':memory_tiers.THINGS_NOTE_INTAKE} if things and _intake.on() else things
         if ledgers:
             context['ledgers_from_program']=ledgers
             documents.update({item['doc']:item['revision'] for item in ledgers})

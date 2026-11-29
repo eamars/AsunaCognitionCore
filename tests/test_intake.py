@@ -336,3 +336,21 @@ def test_where_a_home_reading_comes_from_names_its_parts_by_the_words_the_block_
         assert not [name for name in own if re.search(r'(?<![A-Za-z_.])%s(?![A-Za-z_])' % re.escape(name), said)], said
     assert 'relationship:…|person' in shown['map_from_program']['出自'] and '「从什么时候起」' in shown['map_from_program']['出自']
     assert '「调用」到「每次怎么走」' in shown['tools_week_from_program']['出自']
+
+
+def test_the_notes_only_the_key_guide_gave_name_each_key_by_the_words_its_block_shows():
+    # The review's builder found two notes that only today's key guide gave (block_guide), so under the intake, which
+    # has no guide to the keys, she never got them; they now go with their block. Each key the guide's note names by
+    # code, its twin names by the block's own word.
+    from asuna import memory_tiers
+    table = json.loads(TABLE.read_text(encoding='utf-8'))
+    for block, today, twin in (('things_from_program', memory_tiers.THINGS_NOTE, memory_tiers.THINGS_NOTE_INTAKE),
+                               ('memory_week_from_program', memory_tiers.WEEK_NOTE, memory_tiers.WEEK_NOTE_INTAKE)):
+        named = 0
+        for key, spec in table['blocks'][block]['keys'].items():
+            code = re.compile(r'(?<![A-Za-z_])%s(?![A-Za-z_])' % re.escape(key))
+            if code.search(today):
+                named += 1
+                assert '「%s」' % (spec if isinstance(spec, str) else spec['as']) in twin and not code.search(twin), (block, key)
+        assert named >= 3, (block, named)
+        assert not re.search(r'[a-z]+_[a-z_]+', twin), twin

@@ -151,12 +151,20 @@ TIMES_WORDS = ((0, '没有'), (1, '一次'), (3, '两三次'), (9, '好几次'),
 CAME_BACK_ITEMS = 3
 
 
-def _things_note():
+def _things_note(template):
     from .carried import SCOPE_WORDS, room_ranges
-    return THINGS_NOTE % (SCOPE_WORDS, room_ranges())
+    return template % (SCOPE_WORDS, room_ranges())
 
 
-THINGS_NOTE = _things_note()
+# The same under the intake (ADR-137 D1), which has no guide to the keys: it goes with its block, the keys by the words
+# the block shows them under.
+THINGS_NOTE_INTAKE = ('你的东西在哪：活账和群笔记的随身还能放多少条，其余的随身、手边、收着各有几条；「程序挪过的」每件只说一次'
+                      '（又用到、改写出变化就回来）；「每次都随身带的」是各处每次随身带的（%s 合起来）用了上限的多少：%s；变了才说；'
+                      '「超了要你拿主意的」是哪一处超了上限：随身的节按程序会放的先后列着，各腾出多少，先由你挑；'
+                      '「又回到手边的」是最近一天里各样东西按词回来过几次，每天说一次；'
+                      '「随身带着的」是把「现在的样子」拆成条的提议。')
+THINGS_NOTE = _things_note(THINGS_NOTE)
+THINGS_NOTE_INTAKE = _things_note(THINGS_NOTE_INTAKE)
 SELF_OFFER = ('current_self 现在是一整段。想好了就把它拆成一条一条，用 write_document 写进 doc=self（append_section）：'
               '一条是一个说法连同它的依据（样本、来源、证据），不按行拆；原来那段留作历史，程序不替你拆。')
 
@@ -1162,6 +1170,8 @@ def land(store, ep, item, episodes):
 
 WEEK_NOTE = ('这一周你的记忆：left 是从随身放下的，每条后面写着之后你有没有 recall 过它；put_away 是随便翻到的一条收着的原话；'
              'changed 是这周你改过的。')
+WEEK_NOTE_INTAKE = ('这一周你的记忆：「走了的」是从随身放下的，每条后面写着之后你有没有 recall 过它；「收起来的」是随便翻到的一条收着的'
+                    '原话；「变了的」是这周你改过的。')
 WEEK_TEXT_CHARS = 2000
 
 

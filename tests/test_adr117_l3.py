@@ -333,3 +333,18 @@ def test_her_home_turn_built_by_prepare_shows_the_choice(home):
         {'event_id': 'ev-l3-home', 'scene_id': 'dm-a', 'person_id': 'A', 'text': '在吗'}, PERSONA)
     [choice] = context['things_from_program']['identity_over']
     assert choice['where'] == '家里'
+
+
+def test_under_the_intake_the_note_on_where_her_things_are_goes_with_its_block(home, monkeypatch):
+    # ADR-137 D1: the note only today's key guide gave (block_guide) never reached her under the intake, which has no
+    # guide to the keys. It goes with its block, and the plugin's render puts it with the program's rules.
+    from asuna import intake
+    from test_intake import TABLE, drawn
+    event = {'event_id': 'ev-l3-intake', 'scene_id': 'dm-a', 'person_id': 'A', 'text': '在吗'}
+    _, today, _ = ContextBuilder(home.store, None).prepare(event, PERSONA)
+    assert 'note' not in today['things_from_program'], "today's form, unchanged: its guide says it"
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    _, context, _ = ContextBuilder(home.store, None).prepare({**event, 'event_id': 'ev-l3-intake-2'}, PERSONA)
+    assert context['things_from_program']['note'] == memory_tiers.THINGS_NOTE_INTAKE
+    rules = {rule['属于']: rule['规矩'] for rule in drawn(context, 'dm')['notice']['程序的规矩']}
+    assert rules['你放东西的地方'] == memory_tiers.THINGS_NOTE_INTAKE

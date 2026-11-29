@@ -29,7 +29,7 @@ from .publish import PublishService
 from .render import episode_system
 from . import answers, faults, visibility, role_tools
 from .state import Store, Denied, now
-from .tasks import FeedbackStale, require_current_feedback
+from .tasks import FeedbackStale, require_current_feedback, _placed
 from .queue import database_effects_lock
 from .records import scenes as scene_records
 from .records import messages as message_records
@@ -240,7 +240,7 @@ class Coordinator:
                 'text':text,'episode_kind':kind,'task_id':task['_id'],
                 'trusted_context_events':[{'kind':trusted['kind'],'task':task['_id'],'title':task.get('title') or task['goal'],
                     'brief':task.get('brief') or task['goal'],'original_input':source['text'],
-                    'original_input_id':source['_id'],**trusted}]}
+                    'original_input_id':source['_id'],**_placed(source),**trusted}]}
             if group:=program_group_context(source):event['group_context']=group
             _,context,manifest=self.context.prepare(event,original['persona'])
             ep=episode_records.save(self.store, {'_id':ep_id,'scene_id':scene['_id'],'scope_key':scene['scope_key'],

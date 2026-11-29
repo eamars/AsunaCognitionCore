@@ -26,6 +26,14 @@ from .integration import INTEGRATION_TOOLS, INTEGRATION_TOOL_BY_PROFILE, agent_h
 from .integration_import import IMPORT_TOOL_NAME, integration_gated
 from . import outbound_media   # 导入图片时顺手登记成这一轮可引用的 image artifact（B7）
 from . import outbound_files   # offer_file: a file of the task folder registered to send (ADR-092)
+from . import intake
+
+
+def _placed(source):
+    """The place of the line a task was asked in, beside its id, when the intake draws it (map G3): the notice names
+    that line by its 〔n〕; composition still finds it on the surface by its id (context-delivery.js)."""
+    place = intake.place_of(source)
+    return {'original_input_place': place} if place else {}
 from .history_query import HISTORY_TOOL, HISTORY_TOOL_NAME
 from .discussion_digest import DIGEST_TOOL, DIGEST_TOOL_NAME
 from .development import DEVELOPMENT_TOOLS, DEVELOPMENT_NAMES, PERSONA_JOB_TOOLS
@@ -658,7 +666,7 @@ class TaskService:
                 # Tool records on the first page only where the task changed something (key_observations); all of
                 # them are on the report's last pages.
                 event['trusted_context_events'][0].update(original_input=(source or {}).get('text'),
-                    original_input_id=(source or {}).get('_id'),brief=task.get('brief') or task['goal'],
+                    original_input_id=(source or {}).get('_id'),**_placed(source),brief=task.get('brief') or task['goal'],
                     **({'observations':key} if (key:=key_observations(observations)) else {}),
                     observations_total=len(observations),finished_at=current.get('finished_at'))
             if outside:
@@ -702,7 +710,8 @@ class TaskService:
                      % (len(text),len(pages),task['_id']))
         value={'kind':'task_result','task':task['_id'],'title':task.get('title') or task['goal'],'short':True,
                **_why_then(self.store,task),'brief':task.get('brief') or task['goal'],
-               'original_input':(source or {}).get('text'),'original_input_id':(source or {}).get('_id'),'report':report,
+               'original_input':(source or {}).get('text'),'original_input_id':(source or {}).get('_id'),**_placed(source),
+               'report':report,
                **({'report_pages':len(pages)} if len(pages)>1 else {}),
                'finished_at':current.get('finished_at'),'uncertainties':shown(result.get('uncertainties') or [])}
         return {'event_id':handover.result_event_id(task,True),

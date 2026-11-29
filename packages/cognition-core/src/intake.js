@@ -288,8 +288,14 @@ export function renderIntake(composed, { full = {}, old = new Set() } = {}) {
         if (value.line) put('叫醒你的那一行', value.line);
         // What a turn the program opened says is the program's (or her action side's) words; a person's are never renamed.
         if (typeof value.text === 'string') body.push(['叫醒你的事', context.woken_by_program ? prose(value.text) : value.text]);
-        if (Array.isArray(value.trusted_context_events) && value.trusted_context_events.length)
-          body.push(['交回来的结果', word(spec(s.keys.trusted_context_events), value.trusted_context_events, 'event.trusted_context_events', ctx)]);
+        if (Array.isArray(value.trusted_context_events) && value.trusted_context_events.length) {
+          // The line a task was asked in is named by its place when the worker gave it (map G3); composition found it
+          // on the surface by its id, which goes here.
+          const placed = item => plain(item) && typeof item.original_input_place === 'string'
+            ? (({ original_input_place: place, ...rest }) => ({ ...rest, original_input_id: place }))(item) : item;
+          body.push(['交回来的结果', word(spec(s.keys.trusted_context_events), value.trusted_context_events.map(placed),
+            'event.trusted_context_events', ctx)]);
+        }
         for (const field of Object.keys(value)) if (!['line', 'text', 'trusted_context_events', 'event_id'].includes(field))
           put(spec(s.keys[field])?.as ?? (ctx.unknown('event.' + field), field), value[field]);
         continue;

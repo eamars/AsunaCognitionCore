@@ -54,6 +54,13 @@ def on():
     return table() is not None
 
 
+def place_of(row):
+    """A line's place as the intake names it (map G3: 〔n〕, its conversation's own number), or None: without the
+    intake, or for a row without its number."""
+    seq = (row or {}).get('scene_seq')
+    return '〔%d〕' % seq if on() and isinstance(seq, int) and not isinstance(seq, bool) else None
+
+
 def wording(key):
     """A block's wording in her notices, or None (no table, or a key it does not name)."""
     found = table()

@@ -118,6 +118,14 @@ def test_with_the_intake_the_notes_about_a_checkpoint_name_it_by_its_mark(monkey
     assert 'delivered_history' in carried_block('')['note'], "today's form, byte for byte, without the table"
 
 
+def test_a_task_result_gives_the_place_of_its_line_only_with_the_intake(monkeypatch):
+    from asuna.tasks import _placed
+    assert _placed({'_id': 'in-ep-1', 'scene_seq': 340}) == {}, "today's form, byte for byte, without the table"
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    assert _placed({'_id': 'in-ep-1', 'scene_seq': 340}) == {'original_input_place': '〔340〕'}
+    assert _placed({'_id': 'in-ep-1'}) == {} and _placed(None) == {} and _placed({'scene_seq': True}) == {}
+
+
 def test_the_tables_words_for_codes_are_the_programs_own():
     table = json.loads(TABLE.read_text(encoding='utf-8'))
     assert {code: table['values']['wake_reason'][code] for code in attend.GATED} == attend.GATED

@@ -110,6 +110,7 @@ The intake (ADR-137 D1): the plugin's table of her words for the program's keys,
 - def `table` — The table the Host named, or None (no table named, or none readable there).
 - def `version` — The table's version, or None without one.
 - def `on` — Whether this worker words its side for the intake.
+- def `place_of` — A line's place as the intake names it (map G3: 〔n〕, its conversation's own number), or None: without the intake, or for a row without its number.
 - def `wording` — A block's wording in her notices, or None (no table, or a key it does not name).
 - def `named` — How a refusal names a notice key: by its wording with the code name in brackets while either form can be on her surface (map §8), or by the code name alone without the table.
 - def `cause` — What failed, in words (map §7, §10): the first line of a stored failure that is not a traceback's frame, without paths; the record keeps the whole.

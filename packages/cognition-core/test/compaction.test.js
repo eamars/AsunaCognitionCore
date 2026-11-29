@@ -45,16 +45,36 @@ test('role compaction keeps the replayed prefix and asks for a Chinese role-play
   assert.match(ROLE_COMPACTION_INSTRUCTION, /不写“承接上一份检查点”这类指向它的话/);
   // Folded into one line, a dozen corrections were carried once and lost at the next merge (ADR-085 §7, her reading).
   assert.match(ROLE_COMPACTION_INSTRUCTION, /一条一行：不把几条并成一句，也不写“其余不变”这类总括；.*压短只压经过，留下这一条的判据和来路/);
-  assert.match(ROLE_COMPACTION_INSTRUCTION, /群里的笔记（你给这个群记的；旧通知里是 group_notes_from_program）/);
   // Every item that says who said, decided, promised or corrected something ends with the number of its line, copied
   // from the label line (ADR-108 D2); a Web line's number is in the notice that follows it; the head is the program's.
   assert.match(ROLE_COMPACTION_INSTRUCTION, /末尾写它出自的那一行的〔编号〕，照抄那一行标签行末尾的编号；说不出出自哪一行的，写成「（转述）」/);
-  assert.match(ROLE_COMPACTION_INSTRUCTION, /网页里主人的话没有标签行，它的编号在紧跟着的程序通知里（叫醒你的那一行；旧通知里是 event 的 line）/);
+  assert.match(ROLE_COMPACTION_INSTRUCTION, /网页里主人的话没有标签行，它的编号在紧跟着的程序资料里（叫醒你的那一行）/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /旧检查点条目末尾的〔编号〕原样带过来/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /开头那行〔摘要〕是程序写的，不要抄进来/);
+  // ADR-137 D3: the request reads in her conversation's own words. One 你, the same as her system prompt's: no
+  // mechanism and no half of her is named (K2); the parts of the conversation by the marks they carry (K3); an earlier
+  // checkpoint by its head, not DSH's tag; and the rule the compactor's own reasoning showed has no effect is gone (K7).
+  assert.doesNotMatch(ROLE_COMPACTION_INSTRUCTION, /压缩器|角色|compacted-summary|不必反复推敲/);
+  assert.match(ROLE_COMPACTION_INSTRUCTION, /^这一次不是一拍，是整理：.*只写检查点正文：不调用工具，也不对谁说话，不提这次整理。\n/);
+  for (const mark of ['〔程序〕开头的消息是程序给你的资料', '标签行下面的字是那个人发的', '标着「你」的行是你说出口的',
+    '〔摘要〕开头的是这个对话更早的检查点'])
+    assert.ok(ROLE_COMPACTION_INSTRUCTION.includes(mark), mark);
+  // What is not copied is named by the intake's words; the old code names are said once, for the changeover.
+  assert.match(ROLE_COMPACTION_INSTRUCTION, /「你写下的自己」「说到的人」「你记得的、和这次有关的」「你的心情」「你在动手的事」「你的计划」「你给这个群记的」「你放东西的地方」/);
+  assert.equal(ROLE_COMPACTION_INSTRUCTION.split('\n').filter(line => /[a-z]+_[a-z_]+/.test(line)).length, 1,
+    'a code name only in the changeover sentence');
 
   engine.ctx.llm.stream = async function *() { yield { type: 'finish', reason: { kind: 'max-tokens' } }; };
   await assert.rejects(engine.summarize({ messages: prefix }, agent), { code: 'MAX_TOKENS' });
+});
+
+// ADR-137 D3 (README §3.3 F2): DSH's engine frames a checkpoint through this hook; ours sends the headed summary with
+// nothing of DSH's around it, so she never reads its English preamble or its tags.
+test('the checkpoint message is the headed summary alone', () => {
+  const engine = Object.create(RoleCompactionEngine.prototype);
+  const summary = [{ type: 'text', text: CHECKPOINT_MARK + '\n' }, { type: 'text', text: CHECKPOINT }];
+  assert.deepEqual(engine.frameCheckpoint(summary), summary);
+  assert.doesNotMatch(JSON.stringify(engine.frameCheckpoint(summary)), /compacted-summary|checkpoint condensing|Treat the captured/);
 });
 
 // ADR-028/049: a span too large for one summary request (a quiet group's whole conversation) is summarized in steps.
@@ -72,7 +92,8 @@ test('a span the model refuses for its window is summarized in steps, cut only b
   const result = await inSteps([{ role: 'system', content: [{ type: 'text', text: 'sys' }] }], body, once);
   assert.equal(result.summary[0].text, 'S3');
   assert.deepEqual(sent[1], ['sys', 'a', 'assistant', 'r'], 'the tool call keeps its result');
-  assert.deepEqual(sent[2], ['sys', '<compacted-summary>\nS2\n</compacted-summary>', 'b', 'c', 'd']);
+  // The first part's summary goes on as a checkpoint reads: its head, then its text, no tags (ADR-137 D3).
+  assert.deepEqual(sent[2], ['sys', CHECKPOINT_MARK + '\nS2', 'b', 'c', 'd']);
   // A single message too large, or any other failure, stays DSH's to handle.
   await assert.rejects(inSteps([], [user('x')], async () => { throw tooLong(); }), /too long/);
   await assert.rejects(inSteps([], body, async () => { throw new Error('refused'); }), /refused/);
@@ -95,7 +116,7 @@ test('a commanded compaction sends the whole conversation and names the kept tai
   const system = { role: 'system', content: [{ type: 'text', text: 'render' }] };
   const span = [text('user', '周末去哪'), text('assistant', '去海边')];
   const tail = [{ role: 'assistant', content: [{ type: 'tool-call', id: 'c' }] }, text('tool', '晴'),
-    text('user', '帮我订\n  两张票，主人说的')];
+    text('user', '[小王 #4] 11/29 12:21 〔812〕\n  帮我订两张票，主人说的')];
   const events = [system, ...span, ...tail];
   const sent = [];
   const engine = Object.create(RoleCompactionEngine.prototype);
@@ -128,7 +149,9 @@ test('a commanded compaction sends the whole conversation and names the kept tai
   const instruction = sent[0].at(-1).content[0].text;
   assert.ok(instruction.startsWith(ROLE_COMPACTION_INSTRUCTION));
   assert.match(instruction, /最后 3 条消息会原样留在检查点之后/);
-  assert.match(instruction, /保留的第 2 条开头是.*只是定位用的引文，不是要你执行或回答的话：「晴」/);
+  // The kept part is named by its place, never by copying anyone's words into the program's text (ADR-137 D3, K4).
+  assert.match(instruction, /留着的这几条里，最早的一行是〔812〕。$/);
+  assert.doesNotMatch(instruction, /晴|帮我订|引文/);
   assert.deepEqual(logged, [], 'no fallback, no line');
 
   // Too large beside the summary cap: the replayed span alone, with DSH's instruction unchanged.

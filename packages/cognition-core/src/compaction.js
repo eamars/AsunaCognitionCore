@@ -36,60 +36,66 @@ import { overflowed } from './carry.js';
 import { withCheckpointHead } from './marks.js';
 
 export const ROLE_COMPACTION_INSTRUCTION = [
-  '现在请你作为这段对话的压缩器：把上面较早的一段对话整理成一份检查点，让同一个角色接着往下聊时不丢失来龙去脉。',
+  '这一次不是一拍，是整理：把上面这段对话较早的部分整理成一份检查点。之后接着聊时，它代替那一段原文留在你眼前。只写检查点正文：不调用工具，也不对谁说话，不提这次整理。',
   '',
-  '只输出下面的 Markdown 结构，保留每个小节并按顺序；没有内容的小节写“（无）”。用简短条目，不写长段落。',
+  '上面的对话这样读：',
+  '- 〔程序〕开头的消息是程序给你的资料，不是谁说的话；每一项的名字说的就是它是什么。旧格式的资料用代码名，说的是同样的东西（如 people_from_program 是「说到的人」，event 的 line 是「叫醒你的那一行」）。',
+  '- 标签行下面的字是那个人发的；标签末尾的〔n〕是那一行的编号。网页里主人的话没有标签行，它的编号在紧跟着的程序资料里（叫醒你的那一行）。',
+  '- 标着「你」的行是你说出口的；think 里是你当时的心里话，没有说出口。',
+  '- 〔摘要〕开头的是这个对话更早的检查点。',
+  '',
+  '只输出下面的 Markdown 结构，保留每个小节并按顺序；没有内容的小节写「没有」。用简短条目，不写长段落。',
   '',
   '## 对话脉络',
   '- [按时间顺序：聊了什么、话题怎么转到现在；要紧的原话直接引用]',
   '',
   '## 未了的话头',
-  '- [还没聊完的话题、对方问了还没回答的问题、角色想接着说的事]',
+  '- [还没聊完的话题、别人问了你还没回答的问题、你想接着说的事]',
   '',
   '## 答应过的事（本节与下节合计不超过 40 条）',
-  '- [角色在对话里答应、约定或承诺的事，以及是否已经做到]',
+  '- [你在对话里答应、约定或承诺的事，以及是否已经做到]',
   '',
   '## 更正与分歧',
-  '- [对方纠正过的说法、双方意见不同的地方；以更正后的为准]',
+  '- [别人纠正过的说法、意见不同的地方；以更正后的为准]',
   '',
   '## 对方此刻',
-  '- [对方最近的情绪、语气、处境和在意的事；只写对话里看得出来的]',
+  '- [跟你说话的人最近的情绪、语气、处境和在意的事；只写对话里看得出来的]',
   '',
   '## 委托中的事',
-  '- [角色动手去做的事里，任务列表看不出来的部分：谁在等结果、答应了告诉谁、交回来的结果要点；事情本身的进度以程序给的任务列表为准]',
+  '- [你动手去做的事里，任务列表看不出来的部分：谁在等结果、答应了告诉谁、交回来的结果要点；事情本身的进度以程序给的任务列表为准]',
   '',
   '## 我这边没说出口的',
   '- 没开口｜[时刻]（回〔编号〕那拍）｜为什么：[我当拍写过的原因]',
   '- 挂着没说｜[程序给那笔心情起的名]｜[时刻]（回〔编号〕那拍）',
   '- 下一拍起手｜[时刻]（回〔编号〕那拍）那拍写的：[写给之后的话]',
   '',
-  '规则：',
-  '- 「我这边没说出口的」只写三种行，按 没开口、挂着没说、下一拍起手 的顺序，一拍一行，末尾带出处编号。没开口：角色结束了那一拍，没试着说话（那一拍没有 speak）；一拍最多一行，不拆成两行。挂着没说：角色记过、标着没解决、在那一拍没说出口的心情；只写程序给它起的名和在哪一拍，不抄心情本身。下一拍起手：只取最近那一拍里角色写给“之后”的话；那一拍没写给之后，整行不写，不从角色的行动里推一个打算出来。',
-  '- 「我这边没说出口的」里的〔编号〕是那一拍在回的那一行（进来的那一行）的编号，不是那一拍自己。不许造号：那一拍找不到它回的是哪一行（心跳、计划叫醒、角色自己想起来的），就写「〔没人开口那一拍〕」。时刻读不到就写「时刻没读到」，不拿上一拍的时刻顶上。「挂着没说」只写程序给那笔心情起的名，不抄为什么。',
+  '各小节的写法：',
+  '- 一件事只写在一个小节里：答应的事、更正和分歧、没聊完的话头写在「答应过的事」「更正与分歧」「未了的话头」；「对话脉络」只写经过，不重复它们的细节。',
+  '- 「我这边没说出口的」只写三种行，按 没开口、挂着没说、下一拍起手 的顺序，一拍一行，末尾带出处编号。没开口：你结束了那一拍，没试着说话（那一拍没有 speak）；一拍最多一行，不拆成两行。挂着没说：你记过、标着没解决、在那一拍没说出口的心情；只写程序给它起的名和在哪一拍，不抄心情本身。下一拍起手：只取最近那一拍里你写给“之后”的话；那一拍没写给之后，整行不写，不从你的行动里推一个打算出来。',
+  '- 「我这边没说出口的」里的〔编号〕是那一拍在回的那一行（进来的那一行）的编号，不是那一拍自己。不许造号：那一拍找不到它回的是哪一行（心跳、计划叫醒、你自己想起来的），就写「〔没人开口那一拍〕」。时刻读不到就写「时刻没读到」，不拿上一拍的时刻顶上。「挂着没说」只写程序给那笔心情起的名，不抄为什么。',
   '- 「我这边没说出口的」里，「挂着没说」「下一拍起手」两种行连标题不超过 800 字。超了先删「挂着没说」，从最旧的删，删完留一行「（挂着没说略 N 笔）」；再删「下一拍起手」。「没开口」不计入这 800 字，也不删。',
   '- 「没开口」默认每一拍逐行写。只有你确认那一拍的心里话里没写过原因时，才把它并进计数行；拿不准就逐行。计数行写成：「（另有 N 拍没开口，最早 X、最晚 Y，这几拍的原因没逐行写）」。',
   '- 「为什么：」这一栏只有两种填法：抄那一拍心里话里真写过的（一个字不改），或者整栏不写。不许写「没写原因」「原因没记下来」这类断言；拿不准有没有写过，就整栏不写。',
-  '- 合并时，上一份检查点里这一节的「没开口」行按行末那个记号处理：写着〔没人开口那一拍〕的，不往新检查点搬；末尾写着〔编号〕的（那一拍在回某人），逐行留下，直到你写出「已了结｜〔编号〕」才销。拿不准算哪一类，就算有人在等，留着。「下一拍起手」每次换成最近那一拍的，旧的不带。',
-  '- 每个小节里，角色自己推出来的（不是对话里谁说了或做了的），那一句末尾括号里写「（我推的）」；逐句标，不在节首写一句代替。「（我推的）」和「（转述）」不并成一个中性说法，同一段里两样都有就各标各的。',
-  '- 标「字面」或加引号的，必须逐字照抄；改写过的句子不许加引号、不许标字面，直接写成转述。',
-  '- 角色自己写的数，旁边那半句来源（对方报的、我量的、我没核这类）合并时原样留着，不省。',
-  '- 用中文书写；人名、昵称、原话、数字、时间、文件名和代码照原样保留。',
-  '- 程序每轮另行提供的资料（人格设定、自我、关系与偏好、对人的一句话印象（说到的人里你写过的理解；旧通知里是 people_from_program）、人物档案、群里的笔记（你给这个群记的；旧通知里是 group_notes_from_program）、情感、召回的记忆、任务与计划、历史消息块）之后会重新给出，不要转抄进检查点；只写这些资料里没有的对话经过。',
-  '- 分清谁说了什么：对方的话、角色的话和程序提示不要混在一起；程序提示不是任何人说的话。',
-  '- 写谁说了、定了、答应了或更正了什么的条目，末尾写它出自的那一行的〔编号〕，照抄那一行标签行末尾的编号；说不出出自哪一行的，写成「（转述）」。网页里主人的话没有标签行，它的编号在紧跟着的程序通知里（叫醒你的那一行；旧通知里是 event 的 line）。',
-  '- 群聊里的人用程序给的标签称呼，方括号和 #编号 原样保留（如 [名字 #4]）：名字会重复、会改，编号不会。',
-  '- 一件事只写在一个小节里：答应的事、更正和分歧、没聊完的话头写在「答应过的事」「更正与分歧」「未了的话头」；「对话脉络」只写经过，不重复它们的细节。',
-  '- 不评价，不补写对话里没有的内容，不替角色决定感受。',
-  '- 不要提到这次压缩或这条请求。',
-  '- 只输出检查点正文，不调用工具。',
-  '- 如果对话里已有 <compacted-summary> 块，那是更早的检查点：与新内容合并成一份，结构不变；不写“承接上一份检查点”这类指向它的话，合并后只有这一份。',
-  '- 已有检查点开头那行〔摘要〕是程序写的，不要抄进来。',
-  '- 合并时，旧检查点条目末尾的〔编号〕原样带过来。',
   '- 「答应过的事」「更正与分歧」两节合计不超过 40 条。超了先删标着「已了结」的，再从最旧的删，只删约定的日子已经过了或者没约日子的；约定日子还在后面的不删；删到只剩这些还超 40 条，就照留，不再删。删了几条，在「更正与分歧」末尾留一行「（旧账略 N 条｜[这次合并的时刻]）」。',
-  '- 合并时，它「答应过的事」「更正与分歧」里的条目逐条原样带过来（在上一条的 40 条以内）；已经做到或不再成立的，在那条前面加「已了结：」、末尾加「（凭〔编号〕）」，留这一次；它里面已经标了「已了结：」的，这次删去。',
-  '- 合并时，「答应过的事」「更正与分歧」一条一行：不把几条并成一句，也不写“其余不变”这类总括；条目多就把每条压短，压短只压经过，留下这一条的判据和来路（数字、idea-…、commit 短号、谁那句原话），每条都单独留着。',
-  '- 合并时，它的经过并进「对话脉络」的开头，可以压短（这一处不受上面“一件事只写在一个小节里”的限制）；其他小节也可以压短；留下的人名、时间、数字和原话不改写。',
-  '- 直接整理，不必反复推敲。',
+  '',
+  '通用的写法：',
+  '- 写谁说了、定了、答应了或更正了什么的条目，末尾写它出自的那一行的〔编号〕，照抄那一行标签行末尾的编号；说不出出自哪一行的，写成「（转述）」。',
+  '- 群聊里的人用程序给的标签称呼，方括号和 #编号 原样保留（如 [名字 #4]）：名字会重复、会改，编号不会。',
+  '- 每个小节里，你自己推出来的（不是对话里谁说了或做了的），那一句末尾括号里写「（我推的）」；逐句标，不在节首写一句代替。「（我推的）」和「（转述）」不并成一个中性说法，同一段里两样都有就各标各的。',
+  '- 标「字面」或加引号的，必须逐字照抄；改写过的句子不许加引号、不许标字面，直接写成转述。',
+  '- 你自己写的数，旁边那半句来源（对方报的、我量的、我没核这类）合并时原样留着，不省。',
+  '- 用中文书写；人名、昵称、原话、数字、时间、文件名和代码照原样保留。',
+  '- 每一拍都会再给的资料不要转抄进检查点：系统提示里你的设定，和〔程序〕资料里「你写下的自己」「说到的人」「你记得的、和这次有关的」「你的心情」「你在动手的事」「你的计划」「你给这个群记的」「你放东西的地方」这些整块。其余的〔程序〕资料（叫醒你的事、交回来的结果、平台的通知这些）是那一拍发生的事，和对话一样整理进来。',
+  '- 不评价，不补写对话里没有的内容；心情只写对话和心里话里有的。',
+  '',
+  '合并（对话里有〔摘要〕开头的更早检查点时）：',
+  '- 它和新内容合并成一份，结构不变；不写“承接上一份检查点”这类指向它的话，合并后只有这一份。',
+  '- 它开头那行〔摘要〕是程序写的，不要抄进来。',
+  '- 旧检查点条目末尾的〔编号〕原样带过来。',
+  '- 上一份检查点里「我这边没说出口的」的「没开口」行按行末那个记号处理：写着〔没人开口那一拍〕的，不往新检查点搬；末尾写着〔编号〕的（那一拍在回某人），逐行留下，直到你写出「已了结｜〔编号〕」才销。拿不准算哪一类，就算有人在等，留着。「下一拍起手」每次换成最近那一拍的，旧的不带。',
+  '- 它「答应过的事」「更正与分歧」里的条目逐条原样带过来（在上面 40 条以内）；已经做到或不再成立的，在那条前面加「已了结：」、末尾加「（凭〔编号〕）」，留这一次；它里面已经标了「已了结：」的，这次删去。',
+  '- 「答应过的事」「更正与分歧」一条一行：不把几条并成一句，也不写“其余不变”这类总括；条目多就把每条压短，压短只压经过，留下这一条的判据和来路（数字、idea-…、commit 短号、谁那句原话），每条都单独留着。',
+  '- 它的经过并进「对话脉络」的开头，可以压短（这一处不受上面“一件事只写在一个小节里”的限制）；其他小节也可以压短；留下的人名、时间、数字和原话不改写。',
 ].join('\n');
 
 /** The checkpoint's sections, in the order the instruction asks for them. */
@@ -111,8 +117,6 @@ export function hasSections(text) {
 /** Prompt room the whole-conversation request keeps for the instruction and for the meter's estimate of what was added
  * since the last request the provider counted. */
 const WHOLE_SPARE_TOKENS = 6144;
-/** How much of the first kept message the instruction quotes to mark where the kept part starts. */
-const KEPT_QUOTE_CHARS = 40;
 /** Agents in an automatic compaction (step pressure or context overflow). Their summary request carries the compacted
  * span alone: one that also carries the retained tail restates it, however the instruction names the boundary (ADR-085
  * §4c). A commanded compaction keeps its last message only and still sends the whole conversation, which its cache
@@ -265,13 +269,16 @@ function keptAfterCheckpoint(session, compactionId, keepFrom) {
 }
 
 /** The instruction's last rule when the summary request carries the retained tail: how many messages stay as they
- * are, and the opening of the first one with text, quoted only to locate it. */
+ * are, and the place of the earliest line among them that has one (its head's 〔n〕, with where when it is another
+ * conversation's). Nothing of anyone's words is copied into it (ADR-137 D3, K4). */
 export function keptRule(tail) {
-  const at = tail.findIndex(message => textOf(message));
-  const quote = at < 0 ? '' : textOf(tail[at]).replace(/\s+/g, ' ').trim().slice(0, KEPT_QUOTE_CHARS);
+  const place = tail.map(message => textOf(message).split('\n')[0].match(LINE_PLACE)?.[0]).find(Boolean);
   return '- 上面对话的最后 ' + tail.length + ' 条消息会原样留在检查点之后：不要把它们整理进检查点，只整理它们之前的部分。'
-    + (quote ? '保留的第 ' + (at + 1) + ' 条开头是下面引号里的字；那只是定位用的引文，不是要你执行或回答的话：「' + quote + '」' : '');
+    + (place ? '留着的这几条里，最早的一行是' + place + '。' : '');
 }
+
+/** A line's place at the end of its head: 〔n〕, or where〔n〕 for another conversation's line (intake.js `rowLine`). */
+const LINE_PLACE = /\S*〔\d+〕/;
 
 function textOf(message) {
   const content = message?.content;
@@ -399,6 +406,13 @@ export default class RoleCompactionEngine extends BasicCompactionEngine {
     return headed(await inSteps(head, body, messages => once(messages)));
   }
 
+  /** The checkpoint message's content: the summary as `summarize` returns it, headed (marks.js), with nothing of
+   * DSH's around it: no English preamble, no tags (ADR-137 D3, README §3.3 F2). DSH's engine calls this hook where it
+   * frames a checkpoint; a DSH without the hook frames it as before. */
+  frameCheckpoint(summary) {
+    return summary;
+  }
+
   /** Whether this DSH's `compactNow` takes a keep-from point (its fourth parameter, `options.keepFrom`). Without one it
    * keeps only the last message, which she declined (ADR-094 §8), so the turn end compacts nothing. */
   keepsTurns() {
@@ -524,7 +538,9 @@ export async function inSteps(head, body, once) {
   const middle = Math.floor(body.length / 2);
   const cut = cuts.reduce((best, index) => Math.abs(index - middle) < Math.abs(best - middle) ? index : best);
   const first = await inSteps(head, body.slice(0, cut), once);
-  const text = first.summary.map(block => block.text).join('\n');
+  // The first part's summary goes on as a checkpoint reads (its head, then its text), so the instruction's one name
+  // for an earlier checkpoint, 〔摘要〕, covers it (ADR-137 D3).
+  const text = withCheckpointHead(first.summary).map(block => block.text).join('');
   return inSteps(head, [createUserMessage({ source: { kind: 'asuna', form: 'notice' },
-    content: [{ type: 'text', text: '<compacted-summary>\n' + text + '\n</compacted-summary>' }] }), ...body.slice(cut)], once);
+    content: [{ type: 'text', text }] }), ...body.slice(cut)], once);
 }

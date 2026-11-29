@@ -11,7 +11,7 @@ export const MARKS_VERSION = 1;
 export const PROGRAM_MARK = '〔程序〕';
 
 /** The first line of a checkpoint's body: what it is, what its numbers mean. */
-export const CHECKPOINT_MARK = '〔摘要〕下面是压缩器把这个对话较早的一段整理成的检查点：条目末尾的〔编号〕是它出自的那一行，没有编号的是压缩器的转述。';
+export const CHECKPOINT_MARK = '〔摘要〕下面是你把这个对话较早的一段整理成的检查点：条目末尾的〔编号〕是它出自的那一行，没有编号的是你当时的转述。';
 
 /** A notice's text, marked as the program's: the mark is the message's own first line. */
 export const marked = text => PROGRAM_MARK + '\n' + text;

@@ -53,5 +53,5 @@ test('a person\'s entry is folded while the session shows it and sent again when
 
 test('the checkpoint instruction names the entry among the program data it must not copy', () => {
   const rule = ROLE_COMPACTION_INSTRUCTION.split('\n').find(line => line.includes('不要转抄进检查点'));
-  assert.ok(rule && rule.includes('people_from_program'), rule);
+  assert.ok(rule && rule.includes('「说到的人」'), rule);
 });

@@ -227,11 +227,12 @@ def test_the_member_list_states_every_members_role_in_the_words_of_the_people_en
     from test_people import SCENE
     from test_woken_by_program import setup
     scene = setup(store)
-    account = re.compile(r'\d{5,12}')
-    posted = [{'user_id': 20001, 'nickname': '甲', 'role': 'owner', 'last_sent_time': 1764300000},
-              {'user_id': 20002, 'nickname': '乙', 'role': 'admin', 'last_sent_time': 1764300100},
-              {'user_id': 20003, 'nickname': '丙', 'role': 'member', 'last_sent_time': 1764300200},
-              {'user_id': 20004, 'nickname': '丁', 'last_sent_time': 1764300300}]
+    from datetime import datetime, timezone
+    account, at = re.compile(r'\d{5,12}'), int(datetime(2026, 11, 28, tzinfo=timezone.utc).timestamp())
+    posted = [{'user_id': 20001, 'nickname': '甲', 'role': 'owner', 'last_sent_time': at},
+              {'user_id': 20002, 'nickname': '乙', 'role': 'admin', 'last_sent_time': at + 100},
+              {'user_id': 20003, 'nickname': '丙', 'role': 'member', 'last_sent_time': at + 200},
+              {'user_id': 20004, 'nickname': '丁', 'last_sent_time': at + 300}]
     rows = [group_members._member(raw, account) for raw in posted]
     group_members.save(store, {'_id': SCENE, 'scene_id': SCENE, 'members': rows, 'count': len(rows),
                                'fetched_at': '2026-11-28T00:00:00+00:00', 'scope_key': scene['scope_key']})

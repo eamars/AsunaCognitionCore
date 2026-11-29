@@ -231,7 +231,8 @@ def block(store, persona, moment=None, *, tag=None):
         'people': _fill(newest(understood), BUDGET['people'], lambda e: {'who': e['who']}, '另有 %d 个人的理解改过，没列出')}
     out = {'since_at': since, **({'window': window} if window else {}), 'index': index, 'changed': changed,
            'attention': attention or ['上次以来没有要判断的行。'],
-           'sources': ('群笔记和你的文档：state_heads 与 state_revisions（改过的节＝和 since_at 那一刻的版本比，正文不同或新加；理由是'
+           'sources': ('群笔记和你的文档：state_heads 与 state_revisions（改过的节＝和 '
+                       + ('「从什么时候起」' if _intake.on() else 'since_at') + ' 那一刻的版本比，正文不同或新加；理由是'
                        '那段时间每次修改时你写的 why）；人：relationship:…|person；记忆 memory_units、memory_tiers、audit memory.moved；'
                        '感受 affect_events；想法 ideas；计划 plans；问题 questions；便条 notes；差事 '
                        + ('和「你托的事」同源' if _intake.on() else 'errands_from_program 同源') + '；开关 '

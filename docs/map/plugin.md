@@ -318,7 +318,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `state`
   - `next` — The worker's next event for this conversation: a stage queued behind is taken first, unless `inputs` is given (her own input being admitted: only the worker's answer to those messages, never a stage that waits).
   - `message`
-  - `restored` — A compaction committed since her notice was composed: what of its context the surface (with the messages this step adds) no longer shows, as a follow-up notice; null when nothing fell out.
+  - `restored` — A compaction committed since her notice was composed: what of its context the surface (with the messages this step adds) no longer shows, as a follow-up notice (under the intake, after a lines message of the rows that fell out, when any did
   - `drawIntake` — A composed context drawn in the intake (intake.js).
   - `relay` — Her words for a running action session (collab.js), marked so its claim can be acknowledged.
   - `onEvent`

@@ -315,3 +315,21 @@ def test_her_ideas_read_back_in_the_words_her_notice_lists_them(monkeypatch):
     notice = drawn({'scene': '家里·私聊', 'session_class': 'owner_private', 'ideas_from_program': {'items': items}},
                    'dm')['notice']
     assert result['items'] == notice['你记下的想法']['各条'] and result['items'][0]['编号'] == 'idea-1'
+
+
+def test_where_a_home_reading_comes_from_names_its_parts_by_the_words_the_block_shows(store, monkeypatch):
+    # The review: the map's and the tools week's 出自 named their own keys by code (since_at, calls, turn_shape, …) while
+    # the block shows those keys in words; a stored name (relationship:…|person, audit_events) names code and stays.
+    from asuna import reflection_map, tools_week
+    today = reflection_map.block(store, 'demo')['sources']
+    assert 'since_at' in today, "today's form, byte for byte, without the table"
+    monkeypatch.setenv(intake.ENV, str(TABLE))
+    blocks = {'map_from_program': reflection_map.block(store, 'demo'), 'tools_week_from_program': tools_week.block(store, 'demo')}
+    notice = drawn({'scene': '家里·私聊', 'session_class': 'owner_private', **blocks}, 'dm')['notice']
+    shown = {'map_from_program': notice['你的地图'], 'tools_week_from_program': notice['你这周用工具的情况']}
+    for key, block in blocks.items():
+        own = {name for name in block if '_' in name or name in ('calls', 'refused', 'lengths', 'parameters', 'thoughts')}
+        said = shown[key]['出自']
+        assert not [name for name in own if re.search(r'(?<![A-Za-z_.])%s(?![A-Za-z_])' % re.escape(name), said)], said
+    assert 'relationship:…|person' in shown['map_from_program']['出自'] and '「从什么时候起」' in shown['map_from_program']['出自']
+    assert '「调用」到「每次怎么走」' in shown['tools_week_from_program']['出自']

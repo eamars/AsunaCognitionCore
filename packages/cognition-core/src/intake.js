@@ -315,7 +315,9 @@ export function renderIntake(composed, { full = {}, old = new Set(), line } = {}
             .map(row => '〔' + row.scene_seq + '〕');
           if (numbers.length) put(THREAD_WORDS[field], numbers);
         }
-        if (context.event?.line || value.reply_line) put('那一行回复的是', value.reply_line ?? '没有回复哪一行');
+        // A reply to a line with no number (one the program has no record of) says what its label line says.
+        if (context.event?.line || value.reply_line) put('那一行回复的是', value.reply_line
+          ?? (value.reply_message_id || value.reply_to ? '回复了一条更早的消息' : '没有回复哪一行'));
         for (const [field, inner] of Object.entries(value)) {
           if (THREAD_ROWS.includes(field) || field === 'reply_line') continue;
           const sub = spec(s.keys[field]);

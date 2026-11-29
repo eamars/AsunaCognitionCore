@@ -174,3 +174,11 @@ test('her own English comes through the program\'s renaming unchanged', () => {
   assert.equal(prose(title), title);
   assert.equal(prose('（event.trusted_context_events 里有你当时的交代）'), '（「交回来的结果」 里有你当时的交代）');
 });
+
+// A line that replies to one the program has no number for says what its label line says (people.transcript).
+test('a reply to a line with no number is not told as no reply', () => {
+  const thread = { ...groupAt().group_continuity_from_program, reply_message_id: 'in-0', reply_to: '9001' };
+  const object = noticeObject(core().message(stage(groupAt({ group_continuity_from_program: thread }), true), session()));
+  assert.equal(object['那一行回复的是'], '回复了一条更早的消息');
+  assert.equal(noticeObject(core().message(stage(groupAt(), true), session()))['那一行回复的是'], '没有回复哪一行');
+});

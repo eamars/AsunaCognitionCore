@@ -949,7 +949,8 @@ export class CognitionCore {
   }
 
   /** A compaction committed since her notice was composed: what of its context the surface (with the messages this
-   * step adds) no longer shows, as a follow-up notice; null when nothing fell out. */
+   * step adds) no longer shows, as a follow-up notice (under the intake, after a lines message of the rows that fell
+   * out, when any did); [] when nothing fell out. */
   restored(session, pending) {
     const notice = this.state(session.id).notice;
     if (!notice) return [];

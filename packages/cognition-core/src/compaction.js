@@ -79,6 +79,7 @@ export const ROLE_COMPACTION_INSTRUCTION = [
   '- 「答应过的事」「更正与分歧」两节合计不超过 40 条。超了先删标着「已了结」的，再从最旧的删，只删约定的日子已经过了或者没约日子的；约定日子还在后面的不删；删到只剩这些还超 40 条，就照留，不再删。删了几条，在「更正与分歧」末尾留一行「（旧账略 N 条｜[这次合并的时刻]）」。',
   '',
   '通用的写法：',
+  '- 分清谁说了什么：别人的话、你的话和程序资料不要混在一起。',
   '- 写谁说了、定了、答应了或更正了什么的条目，末尾写它出自的那一行的〔编号〕，照抄那一行标签行末尾的编号；说不出出自哪一行的，写成「（转述）」。',
   '- 群聊里的人用程序给的标签称呼，方括号和 #编号 原样保留（如 [名字 #4]）：名字会重复、会改，编号不会。',
   '- 每个小节里，你自己推出来的（不是对话里谁说了或做了的），那一句末尾括号里写「（我推的）」；逐句标，不在节首写一句代替。「（我推的）」和「（转述）」不并成一个中性说法，同一段里两样都有就各标各的。',
@@ -272,13 +273,19 @@ function keptAfterCheckpoint(session, compactionId, keepFrom) {
  * are, and the place of the earliest line among them that has one (its head's 〔n〕, with where when it is another
  * conversation's). Nothing of anyone's words is copied into it (ADR-137 D3, K4). */
 export function keptRule(tail) {
-  const place = tail.map(message => textOf(message).split('\n')[0].match(LINE_PLACE)?.[0]).find(Boolean);
+  const place = tail.filter(lineHeaded).map(message => textOf(message).split('\n')[0].match(LINE_PLACE)?.[0]).find(Boolean);
   return '- 上面对话的最后 ' + tail.length + ' 条消息会原样留在检查点之后：不要把它们整理进检查点，只整理它们之前的部分。'
     + (place ? '留着的这几条里，最早的一行是' + place + '。' : '');
 }
 
 /** A line's place at the end of its head: 〔n〕, or where〔n〕 for another conversation's line (intake.js `rowLine`). */
 const LINE_PLACE = /\S*〔\d+〕/;
+
+/** A message whose first line is a line's head the program wrote: a platform line (navigation.js `channelMessage`) or
+ * the lines message of a notice (index.js `linesMessage`). An owner's Web line and her own messages have no head: their
+ * first line is someone's words. */
+const lineHeaded = message => message?.role === 'user' && (message.source?.kind === 'user' && Boolean(message.source.channel)
+  || message.source?.kind === 'asuna' && message.source.form === 'lines');
 
 function textOf(message) {
   const content = message?.content;
@@ -539,8 +546,10 @@ export async function inSteps(head, body, once) {
   const cut = cuts.reduce((best, index) => Math.abs(index - middle) < Math.abs(best - middle) ? index : best);
   const first = await inSteps(head, body.slice(0, cut), once);
   // The first part's summary goes on as a checkpoint reads (its head, then its text), so the instruction's one name
-  // for an earlier checkpoint, 〔摘要〕, covers it (ADR-137 D3).
-  const text = withCheckpointHead(first.summary).map(block => block.text).join('');
+  // for an earlier checkpoint, 〔摘要〕, covers it (ADR-137 D3); its blocks one after another, as the summary was joined
+  // before the head.
+  const [mark, ...blocks] = withCheckpointHead(first.summary);
+  const text = mark.text + blocks.map(block => block.text).join('\n');
   return inSteps(head, [createUserMessage({ source: { kind: 'asuna', form: 'notice' },
     content: [{ type: 'text', text }] }), ...body.slice(cut)], once);
 }

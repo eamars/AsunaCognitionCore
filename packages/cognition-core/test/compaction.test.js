@@ -7,7 +7,7 @@ import SessionStore, { Session, SessionId } from '@deepseek-ai/dsh-session';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import TokenMeter from '@deepseek-ai/dsh-token-meter';
 import RoleCompactionEngine, { ROLE_COMPACTION_INSTRUCTION, ROLE_SECTIONS, TurnEnds, compactAtTurnEnd, hasSections, inSteps,
-  lastTurnStart } from '../src/compaction.js';
+  keptRule, lastTurnStart } from '../src/compaction.js';
 import { compactionOpen } from '../src/pairing.js';
 import { CHECKPOINT_MARK } from '../src/marks.js';
 
@@ -50,6 +50,8 @@ test('role compaction keeps the replayed prefix and asks for a Chinese role-play
   assert.match(ROLE_COMPACTION_INSTRUCTION, /末尾写它出自的那一行的〔编号〕，照抄那一行标签行末尾的编号；说不出出自哪一行的，写成「（转述）」/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /网页里主人的话没有标签行，它的编号在紧跟着的程序资料里（叫醒你的那一行）/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /旧检查点条目末尾的〔编号〕原样带过来/);
+  // Keeping parties apart is said once, before the rule that cites a line (compaction-map §5, line 78).
+  assert.match(ROLE_COMPACTION_INSTRUCTION, /通用的写法：\n- 分清谁说了什么：别人的话、你的话和程序资料不要混在一起。\n- 写谁说了/);
   assert.match(ROLE_COMPACTION_INSTRUCTION, /开头那行〔摘要〕是程序写的，不要抄进来/);
   // ADR-137 D3: the request reads in her conversation's own words. One 你, the same as her system prompt's: no
   // mechanism and no half of her is named (K2); the parts of the conversation by the marks they carry (K3); an earlier
@@ -115,8 +117,10 @@ test('a commanded compaction sends the whole conversation and names the kept tai
   const text = (role, value) => ({ role, content: [{ type: 'text', text: value }] });
   const system = { role: 'system', content: [{ type: 'text', text: 'render' }] };
   const span = [text('user', '周末去哪'), text('assistant', '去海边')];
+  // The platform line as navigation.js records it (its source a channel line's, with its receipt).
   const tail = [{ role: 'assistant', content: [{ type: 'tool-call', id: 'c' }] }, text('tool', '晴'),
-    text('user', '[小王 #4] 11/29 12:21 〔812〕\n  帮我订两张票，主人说的')];
+    { ...text('user', '[小王 #4] 11/29 12:21 〔812〕\n  帮我订两张票，主人说的'),
+      source: { kind: 'user', channel: 'qq', receipt: 'in-ep-812' } }];
   const events = [system, ...span, ...tail];
   const sent = [];
   const engine = Object.create(RoleCompactionEngine.prototype);
@@ -538,4 +542,33 @@ test('a turn-end compaction that did not commit cleanly stops them in its conver
   const before = calls;
   assert.equal(await ends.run({ agent: { session: { id: 'asuna-role-3' } }, engine, meter, idle: () => true }), undefined);
   assert.equal(calls, before, 'off for every conversation on this run');
+});
+
+// The kept part's place comes only from a line's head the program wrote: a platform line or a lines message. An owner's
+// Web line and her own messages begin with someone's words, which the program's text never copies (ADR-137 D3, K4).
+test('the kept part is named by a line head only, never by the first words of a Web line or of her own', () => {
+  const text = (role, value, source) => ({ role, content: [{ type: 'text', text: value }], ...(source ? { source } : {}) });
+  const web = text('user', '看〔12〕那条，帮我订票', { kind: 'user' });
+  const hers = text('assistant', '回〔13〕那句：好');
+  const lines = text('user', '[阿饼 #3] 11/28 12:21 〔346〕\n  今晚打本', { kind: 'asuna', form: 'lines', carried: { rows: ['in-a'] } });
+  const platform = text('user', '[小王 #4] 11/29 12:21 〔812〕\n  帮我订', { kind: 'user', channel: 'qq', receipt: 'in-ep-812' });
+  assert.doesNotMatch(keptRule([web, hers]), /〔/);
+  assert.match(keptRule([web, hers, lines, platform]), /最早的一行是〔346〕。$/);
+  assert.match(keptRule([hers, platform]), /最早的一行是〔812〕。$/);
+});
+
+// A span summarized in steps: the first part's summary goes on headed, its blocks one after another.
+test('the summary carried between steps keeps its blocks apart', async () => {
+  const user = value => ({ role: 'user', content: [{ type: 'text', text: value }] });
+  const sent = [];
+  let calls = 0;
+  const once = async messages => {
+    sent.push(messages.map(message => message.content[0].text));
+    calls += 1;
+    if (calls === 1) throw Object.assign(new Error('too long'), { code: CONTEXT_WINDOW_EXCEEDED_CODE });
+    return { summary: calls === 2 ? [{ type: 'text', text: '## 对话脉络' }, { type: 'text', text: '- 聊了打本' }]
+      : [{ type: 'text', text: 'S' }] };
+  };
+  await inSteps([], [user('a'), user('b'), user('c'), user('d')], once);
+  assert.equal(sent[2][0], CHECKPOINT_MARK + '\n## 对话脉络\n- 聊了打本');
 });

@@ -302,6 +302,22 @@ def _last_time(store, persona, since):
     return out[-ASKED_SHOWN:]
 
 
+# Where each reading comes from: the readings by their keys, the records by their stored names. The intake (ADR-137 D1)
+# names the readings by the words the block shows them under; the stored names stay (they name code).
+SOURCES = ('窗口 %s 到 %s（上周往前再 7 天）。calls 到 turn_shape：audit_events type=role_tool，refused 按 code 或第一句'
+           '（「」和数字抹掉）分组，retried＝同一 stream_id 后面同一工具调成了；looking_things_up：tasks 的 artifacts.tool 全在 '
+           'tools_week.READING；action_brain：tasks、artifacts、audit execution.rejected；list_change：对上次展示时记下的表；'
+           'last_time：questions 里问开发者那条线的（asked_at ≥ 上次展示）；local_paths：audit_events '
+           'type=roots.speech_replaced 的 count 之和，type=roots.tally 按对话加总')
+THOUGHTS_SOURCE = '；thoughts：audit_events type=thought.taken 和 thought.none（按 why）'
+SOURCES_INTAKE = ('窗口 %s 到 %s（上周往前再 7 天）。「调用」到「每次怎么走」：audit_events type=role_tool，「被退回的」按 code 或第一句'
+                  '（「」和数字抹掉）分组，「又试了」＝同一 stream_id 后面同一工具调成了；「查东西」：tasks 的 artifacts.tool 全在 '
+                  'tools_week.READING；「动手那边」：tasks、artifacts、audit execution.rejected；「工具单的变化」：对上次展示时记下的表；'
+                  '「上一次看是什么时候」：questions 里问开发者那条线的（asked_at ≥ 上次展示）；「本机路径」：audit_events '
+                  'type=roots.speech_replaced 的 count 之和，type=roots.tally 按对话加总')
+THOUGHTS_SOURCE_INTAKE = '；「心里话」：audit_events type=thought.taken 和 thought.none（按 why）'
+
+
 def block(store, persona, moment=None):
     """The readings, or None when shown within the week. Records the showing with the list it saw."""
     moment = moment or clock.now()
@@ -335,13 +351,9 @@ def block(store, persona, moment=None):
     thoughts = _thoughts(store, since, until)
     if thoughts:
         readings['thoughts'] = thoughts
-    sources = ('窗口 %s 到 %s（上周往前再 7 天）。calls 到 turn_shape：audit_events type=role_tool，refused 按 code 或第一句'
-               '（「」和数字抹掉）分组，retried＝同一 stream_id 后面同一工具调成了；looking_things_up：tasks 的 artifacts.tool 全在 '
-               'tools_week.READING；action_brain：tasks、artifacts、audit execution.rejected；list_change：对上次展示时记下的表；'
-               'last_time：questions 里问开发者那条线的（asked_at ≥ 上次展示）；local_paths：audit_events '
-               'type=roots.speech_replaced 的 count 之和，type=roots.tally 按对话加总'
-               '%s' % (since[:16], until[:16], '；thoughts：audit_events type=thought.taken 和 thought.none（按 why）'
-                       if 'thoughts' in readings else ''))
+    from . import intake
+    sources = ((SOURCES_INTAKE if intake.on() else SOURCES) % (since[:16], until[:16])
+               + ((THOUGHTS_SOURCE_INTAKE if intake.on() else THOUGHTS_SOURCE) if 'thoughts' in readings else ''))
     out = {**readings, 'sources': sources, 'note': NOTE}
     cut = []
     for key in CUT_ORDER:

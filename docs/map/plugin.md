@@ -323,6 +323,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `relay` — Her words for a running action session (collab.js), marked so its claim can be acknowledged.
   - `onEvent`
   - `startStage` — The stage's message goes to DSH for the next turn: it is current from here.
+  - `holdBack` — ADR-127 S2: a stage waits behind a current stage or a running turn, and starts when that turn ends (resume).
   - `replaceCopies` — ADR-127 S1: one copy of a stage's message.
   - `resume` — A turn of this conversation has ended with no stage current: the next stage waiting starts (ADR-127 S2).
   - `retryBroken` — ADR-127 R1: a step whose model answer came back malformed (MALFORMED_RESPONSE) is requested again, once, when it holds no tool call or result of its own (what cannot be read counts as one); `decision` stands otherwise.
@@ -348,7 +349,8 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `deny` — A denial the worker returned for a call whose body ran: kept for the door, which returns it as it is.
   - `attachPreset`
   - `takeIn` — ADR-037 T1: her Web messages never wait in DSH's inbox.
-  - `handIn` — Hands her Web messages to the worker (`input`, with the pictures attached to them), after any that an earlier hand-over of this conversation could not give.
+  - `handIn` — Hands her Web messages to the worker (`input`, with the pictures attached to them).
+  - `giveBack` — Her Web messages the worker did not take go back to DSH's inbox, marked with why, so the owner sees it as a failed turn: the one turn that claims one fails with these words before any request (pre-step), and its end takes every marked messa
   - `offerTools` — ADR-037 T1: the tools her Agent's next step offers: the stage's (what exposed() reads), or none without a stage.
   - `attachRole` — Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the ones its stage lists (offerTools).
   - `attachAction`

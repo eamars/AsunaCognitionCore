@@ -267,6 +267,32 @@ test('S3: two Web messages handed while an earlier stage is owed: that stage\'s 
   assert.equal(count(h.requests[2], 'Second words'), 1);
 });
 
+test('T1: a Web message the worker refuses ends one turn in an error with its code; no later turn carries it, and the next one goes through', async t => {
+  let refuse = true;
+  const answer = async (core, args) => {
+    // The worker's own answer: its Denied code, as worker.js gives a reply error.
+    if (refuse) { refuse = false; throw Object.assign(new Error('NATIVE_CONVERSATION_RETIRED'), { reply: true }); }
+    await core.onEvent(stage('web', { inputs: args.message_ids }));
+  };
+  const h = await harness(t, [], answer);
+  h.role.followup(human('Refused words'));
+  await until(() => of(h.role, 'turn/end').some(e => e.data.reason.kind === 'error'), 'the refusal shown as a turn');
+  await settled(h.role);
+  const failed = of(h.role, 'turn/end').filter(e => e.data.reason.kind === 'error');
+  assert.equal(failed.length, 1);
+  assert.match(failed[0].data.reason.error.message, /NATIVE_CONVERSATION_RETIRED/);
+  assert.equal(h.requests.length, 0, 'failed before any request');
+  assert.equal(h.role.inbox.nextTurn.length + h.role.inbox.nextStep.length, 0, 'out of DSH\'s inbox after its turn');
+  assert.equal(h.core.state('role').refused.size, 0);
+  h.role.followup(human('Next words'));
+  await until(() => h.results.length === 1, 'the next message answered');
+  await settled(h.role);
+  assert.equal(h.requests.length, 1);
+  assert.equal(count(h.requests[0], 'Next words'), 1);
+  assert.equal(count(h.requests[0], 'Refused words'), 0, 'the refused message is in no request');
+  assert.equal(of(h.role, 'turn/end').filter(e => e.data.reason.kind === 'error').length, 1, 'no later turn fails on it');
+});
+
 test('S2: a waiting stage whose episode the worker gave up on is dropped, not run', async t => {
   let release;
   const gate = new Promise(resolve => { release = () => resolve('ok'); });

@@ -600,6 +600,7 @@ Her web_search, underneath (ADR-026): one search provider on DSH's web seam (ctx
 - def `DEFAULT_ORDER`
 - def `SNIPPET_CHARS`
 - def `WEB_SEARCH_SOURCES`
+- def `WEB_SEARCH_QUERIES`
 - def `SEARXNG_DEFAULTS`
 - def `GEMINI_DEFAULTS`
 - def `EXA_DEFAULTS`

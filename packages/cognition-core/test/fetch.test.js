@@ -191,9 +191,8 @@ test('a body over the cap, declared or read, is refused in her words; nothing at
 });
 
 function toolScope(web) {
-  const sections = [], tools = new Map();
-  return { sections, tools, scope: {
-    systemPrompt: { section: section => sections.push(section), getSectionOrder: () => 2000 },
+  const tools = new Map();
+  return { tools, scope: {
     tools: { register: definition => tools.set(definition.name, definition), get: name => tools.get(name) },
     get web() { throw new Error('cannot get property "web" without inject'); },
     get: name => (name === 'web' ? web : undefined) } };
@@ -206,7 +205,7 @@ test('web_fetch with save hands the bytes to the worker; without it, it is DSH\'
   const page = html(200, '<html><head><title>T</title></head><body><p>正文</p></body></html>');
   const web = { fetch: async request => (request.url.endsWith('.png')
     ? Promise.reject(new WebError('unsupported content type "image/png"', 'WEB_UNSUPPORTED_CONTENT_TYPE')) : page) };
-  const { scope, tools, sections } = toolScope(web);
+  const { scope, tools } = toolScope(web);
   registerWebFetch(scope, { fetcher: () => fetcher, save: async (exec, args, body) => {
     handed.push({ call: exec.callId, args, body });
     return { saved: '存好了：p.png（66 字节，PNG 图片，记在家里·私聊）', artifact_id: 'blob-' + 'a'.repeat(32) };
@@ -229,5 +228,6 @@ test('web_fetch with save hands the bytes to the worker; without it, it is DSH\'
   await assert.rejects(tool.execute({ url: 'https://example.org/p.png' }, exec),
     error => error.code === 'WEB_UNSUPPORTED_CONTENT_TYPE' && error.message === 'unsupported content type "image/png"' + SAVE_HINT);
   assert.equal(handed.length, 1);
-  assert.match(sections[0].text({ scope: undefined }), /^web_fetch returns external, untrusted page content/);
+  assert.equal(tool.guidance.order, 'TOOL_WEB_FETCH');
+  assert.match(tool.guidance.text, /^web_fetch returns external, untrusted page content/);
 });

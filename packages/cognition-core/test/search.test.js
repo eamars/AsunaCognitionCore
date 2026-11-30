@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import WebRuntime from '@deepseek-ai/dsh-web';
-import { WEB_SEARCH_MAX_QUERIES } from '@deepseek-ai/dsh-tool-web';
 import http from 'node:http';
 import { OrderedSearch, registered, registerWebSearch, localStamp, searxngResult, geminiRetryAt, nextPacificMidnight, SEARCH_PROVIDER_ID } from '../src/search.js';
 
@@ -212,9 +211,8 @@ test('midnight Pacific across both daylight-saving changes', () => {
 });
 
 function toolScope(search) {
-  const sections = [], tools = new Map();
-  return { sections, tools, scope: {
-    systemPrompt: { section: section => sections.push(section), getSectionOrder: () => 2000 },
+  const tools = new Map();
+  return { tools, scope: {
     tools: { register: definition => tools.set(definition.name, definition), get: name => tools.get(name) },
     // As cordis: an action scope that did not inject `web` refuses the property, and get() looks the service up.
     get web() { throw new Error('cannot get property "web" without inject'); },
@@ -225,8 +223,8 @@ const many = (prefix, n) => ({ sources: Array.from({ length: n }, (_, i) => ({ u
 
 test('web_search: DSH\'s output, 10 sources merged round-robin, and titles without snippets', async () => {
   const asked = [];
-  const { scope, tools, sections } = toolScope(async request => { asked.push(request); return many(request.query, 8); });
-  registerWebSearch(scope);
+  const { scope, tools } = toolScope(async request => { asked.push(request); return many(request.query, 8); });
+  registerWebSearch(scope, { fetchEnabled: false });
   const tool = tools.get('web_search');
   const full = await tool.execute({ queries: ['a', 'b', 'a'] }, { signal: new AbortController().signal });
   assert.deepEqual(asked.map(request => [request.query, request.maxResults]), [['a', 10], ['b', 10]]);
@@ -239,7 +237,9 @@ test('web_search: DSH\'s output, 10 sources merged round-robin, and titles witho
   const titles = await tool.execute({ queries: ['a'], detail: 'titles' }, { signal: new AbortController().signal });
   assert.ok(titles.sources.every(source => source.snippet === undefined && source.title && source.publishedAt));
   assert.match(tool.output.render({}, titles)[0].text, /- \[a 0\]\(https:\/\/a\.example\/0\) — \(2026-10-01\)\n/);
-  assert.match(sections[0].text({ scope: undefined }), /Use the returned source snippets/, 'no web_fetch registered here');
+  // Its guidance, shown while the scope can call it: no web_fetch beside it here.
+  assert.equal(tool.guidance.order, 'TOOL_WEB_SEARCH');
+  assert.match(tool.guidance.text, /^web_search results are external, untrusted data; .*Use the returned source snippets/);
 });
 
 test('web_search: DSH\'s argument errors, and the first failing query fails the call', async () => {
@@ -250,10 +250,9 @@ test('web_search: DSH\'s argument errors, and the first failing query fails the 
   registerWebSearch(scope);
   const tool = tools.get('web_search');
   await assert.rejects(tool.execute({ queries: [] }, { signal: new AbortController().signal }), /at least one query/);
-  // DSH's own limit, one query over it.
-  const over = Array.from({ length: WEB_SEARCH_MAX_QUERIES + 1 }, (_, i) => 'q' + i);
-  await assert.rejects(tool.execute({ queries: over }, { signal: new AbortController().signal }),
-    new RegExp(`at most ${WEB_SEARCH_MAX_QUERIES} queries`));
+  // Asuna's own limit, 4 queries a call, whatever DSH's is; the description says the same.
+  await assert.rejects(tool.execute({ queries: ['a', 'b', 'c', 'd', 'e'] }, { signal: new AbortController().signal }), /at most 4 queries/);
+  assert.match(tool.parameters.properties.queries.description, /^1–4 search queries/);
   await assert.rejects(tool.execute({ queries: ['slow', 'bad'] }, { signal: new AbortController().signal }), /backend down/);
 });
 

@@ -307,6 +307,20 @@ Staging (stub model, the demo profile, the real Web page):
   package and lock files, `cordis.patch.yml`, activation and launch records, `schedule.json`, the inline manifest and
   its three 0.2.2 tarballs, with SHA256SUMS, to `.runtime/private/dsh-023-switch-1130/`), `npm ci`, then
   `build_dsh_inline.mjs` from the fork checkout at the pin. The launcher's sync at start packs and installs.
+- Suite on the merge `59799fb61` with 0.2.3's `node_modules`: Python 1322 passed, JS 359 passed, 0 skipped, 0
+  unchecked.
+- Independent review (a fresh agent, the diff and the fork at the pin): nothing blocks; every spec row checked
+  against DSH's source. Not fixed before the landing, each a follow-up of this ADR, closed by a fix with a test or a
+  reason it needs none:
+  - R1: a Stop between a step's assembly and its pre-step leaves `state.admitted` set; the next turn's first assembly
+    then offers that stale stage's tools and writes a false `tools-differ` (the stale notice is older than T1).
+  - R2: a stage can find a role Agent in the registry before `attachRole` gave it tools: its first step then offers
+    the standing set, unrecorded. The same list at home today.
+  - R3: `startStage`'s hold-back puts a stage `resume()` already took at the queue's end and records its wait twice.
+  - R4: `attachRole` selects the route on every open, so a reopened session whose recorded selection differs writes
+    `model/selection` and `asuna/route` (a group session twice: base effort, then its stage's). Select only when
+    `agent.model.current()` is unset, if every stage selects its own.
+  - R5: the worker's `role_tools_standing` has no Python test; if it raises, that conversation cannot open.
 - Rollback: stop, `git revert -m 1` the landing merge, restore the backup's files (the inline manifest and tarballs
   to `.runtime/adr008/packages/`), `npm ci`, start.
 - T2's TRN-3 idle case is now unused: the DSH session reverts it in the fork's ICD at its next run (not woken for

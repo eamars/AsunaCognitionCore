@@ -213,6 +213,7 @@ Her mind's tools: what the character brain may do in one native turn (ADR-011 §
 - def `speak_spec` — speak as a conversation with these parts shows it, with `quote` only where her line can quote.
 - def `declared_specs` — Specs as DSH registers them and the model reads them: each tool's parameters declared (tool_schema.declared).
 - def `session_specs` — Her tools as one conversation shows them: `speak` with the parts and the quote its channel's adapter declared (ADR-079 §9.7), and each option left out that no turn there can use (`placed_spec`, ADR-087 §4.3); the rest as all_specs.
+- def `standing` — The tools her conversation lists now (`toolbox`), the list each of its turns is given until a setting changes: what her session offers before a turn's own list reaches it.
 - def `conversation_class` — The class of a conversation's turns: the local chat's is its person's, a private chat's the person it is with, a group's its own.
 - def `placed_spec` — One tool's spec as a conversation of this class and kind shows it, `listed` being what it lists (abilities): the sentences and fields of the abilities it lists, in the same words everywhere (ADR-135 D5 R5).
 - def `aliases` — Old name -> the tool it runs as (the plugin lets one through where that tool is listed).

@@ -21,7 +21,7 @@ import { CognitionCore, another, failureText } from '../src/index.js';
 
 /** Each request takes the next answer: 'ok', a failure code, `{ call, args }` (one tool call), or a promise the answer
  * waits for first. `specs`: her tools in this conversation, as the worker gives them. */
-async function harness(t, answers, onInput, onResult, specs = []) {
+async function harness(t, answers, onInput, onResult, specs = [], standing = undefined) {
   const ctx = new Context();
   new LlmRuntime(ctx); new SessionStore(ctx); new SessionProjectionRegistry(ctx);
   await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
@@ -58,6 +58,7 @@ async function harness(t, answers, onInput, onResult, specs = []) {
   const results = [];
   core.worker = { async call(method, args) {
     if (method === 'role_tool_specs') return specs;
+    if (method === 'role_tools_standing') return standing;
     if (method === 'role_tool') return { value: 'done' };
     if (method === 'input') await onInput?.(core, args);
     if (method === 'result') {
@@ -220,6 +221,16 @@ test('T1: a Web turn whose stage lists fewer tools: step 1 offers the standing s
   await settled(h.role);
   assert.deepEqual(h.tools, [['speak', 'stay_silent'], ['speak']]);
   assert.deepEqual(of(h.role, 'asuna/tools-differ').map(e => e.data), [{ operation: 'web', extra: ['stay_silent'], missing: [] }]);
+});
+
+test('T1: a conversation opens on the tools it lists (the worker\'s), not every registered one', async t => {
+  const answer = (core, args) => core.onEvent(stage('web', { inputs: args.message_ids, tools: ['speak'] }));
+  const h = await harness(t, [], answer, null, SPECS, ['speak']);
+  h.role.followup(human('Human input'));
+  await until(() => h.results.length === 1, 'answered');
+  await settled(h.role);
+  assert.deepEqual(h.tools, [['speak']]);
+  assert.equal(of(h.role, 'asuna/tools-differ').length, 0);
 });
 
 test('T1: a Web message the worker refuses fails its turn with the worker\'s code, before any request', async t => {

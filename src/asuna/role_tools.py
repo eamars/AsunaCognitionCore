@@ -831,6 +831,14 @@ def session_specs(store, scene_id, person_id=None, intake=False):
     return [shaped if spec['name'] == 'speak' else spec for spec in out]
 
 
+def standing(store, scene_id, person_id=None, persona=None):
+    """The tools her conversation lists now (`toolbox`), the list each of its turns is given until a setting changes:
+    what her session offers before a turn's own list reaches it. `person_id` and `persona`: the session's."""
+    scene = scene_records.get(store, scene_id) or {'_id': scene_id}
+    cls = conversation_class(store, scene, person_id)
+    return toolbox(store, {'scene_id': scene_id, 'persona': persona, 'manifest': {'session_class': cls}})
+
+
 def _session_words(store, spec, cls):
     """Fields whose choices are a table of this deployment: feel's words from her affect table, and where an outside
     note can go, by the names home's places have outside (ADR-135 D5, D6)."""

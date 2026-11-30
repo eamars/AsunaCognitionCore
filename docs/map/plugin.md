@@ -352,7 +352,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `admit` — A role turn's claimed input, admitted once per step, in the step's assembly: the worker answers with the stage (its persona and its tools).
   - `offerTools` — ADR-037 T1: the tools her Agent's steps offer from the next one on: the stage's (what exposed() reads).
   - `mismatch` — ADR-037 T1: a stage admitted with her Web input whose tools are not the ones its first step offers (the standing set): its own apply from the next step, and the difference is recorded once (`asuna/tools-differ`: what the step offered beyond
-  - `attachRole` — Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the ones its stage set (offerTools), and every one of them until a first stage sets its own.
+  - `attachRole` — Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the ones its stage set (offerTools), and the ones its conversation lists until a first stage sets its own.
   - `attachAction`
   - `dispose`
 - def `apply`

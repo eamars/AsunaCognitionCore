@@ -1855,8 +1855,8 @@ export class CognitionCore {
   }
 
   /** Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the
-   * ones its stage set (offerTools), and every one of them until a first stage sets its own. The Agent takes her
-   * character route when it is created or reopened, so its first step never resolves DSH's default. */
+   * ones its stage set (offerTools), and the ones its conversation lists until a first stage sets its own. The Agent
+   * takes her character route when it is created or reopened, so its first step never resolves DSH's default. */
   async attachRole(agent) {
     const scope = agent.ctx;
     this.selectRoute(agent, 'character', null);
@@ -1888,7 +1888,11 @@ export class CognitionCore {
           return attachImage({ attachments: scope.reflect.get('attachments') }, reply.value);
         },
       }));
-      registry.set(agent, (specs ?? []).map(spec => spec.name));
+      // Until a stage sets its own, its steps offer the tools its conversation lists now (the worker's); a session the
+      // worker has no record of, every one of them.
+      const standing = await this.worker.call('role_tools_standing', { session_id: agent.session.id });
+      const names = Array.isArray(standing) ? standing : (specs ?? []).map(spec => spec.name);
+      registry.set(agent, names.filter(name => registry.get(name) !== undefined));
       // Included once its definitions are registered, so a name the scope already offers fails here.
       scope.tools.include(registry);
       return registry;

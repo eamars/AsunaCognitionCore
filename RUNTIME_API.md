@@ -894,6 +894,7 @@ Her tools: `src/asuna/role_tools.py` (`TOOLS`; where each is offered: `EVERYWHER
 |---|---|
 | parameter names she is shown, and old names still taken | `src/asuna/param_names.py` (`RENAMED`, `STILL_TAKEN`) |
 | a conversation's tool list and the options it shows (an option no turn there can use is left out, one spec per place and class), fixed when its session starts | `src/asuna/role_tools.py` (`session_specs`, `placed_spec`) |
+| the tools a role session offers until a stage sets its own: its conversation's list now (worker method `role_tools_standing`) | `src/asuna/role_tools.py` (`standing`, `toolbox`) |
 | the schema the model reads and the plugin's guard checks (permissive: a field the program fills in is not required, `speak`'s `parts` is one JSON value, no field declares an enum), the strict schema the worker checks a call against, and the shapes it repairs first | `src/asuna/tool_schema.py` (`declared`, `violations`, `repair`) |
 | a call's layers (permission stops alone; everything else is collected into one numbered refusal, her own first thought first, every code in the audit row), the handlers that collect (`SPLIT`) and what a length refusal says | `src/asuna/role_tools.py` (`RoleTools.call`, `combined`, `checkpoint`, `_text`), `src/asuna/config.py` (`too_long`, `over`) |
 | what woke a turn when no one spoke, in the head where `speaker` is for a person's line | `src/asuna/wake_words.py` |

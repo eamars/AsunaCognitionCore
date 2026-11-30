@@ -1507,6 +1507,15 @@ class BusinessWorker:
                 'speak_parts': speak['parameters']['parts']['items']['properties']['kind'].get('enum') if speak else None,
                 'quote': bool(speak and 'quote' in speak['parameters'])}, record.get('scope_key', 'operator'))
             return specs
+        if method == 'role_tools_standing':
+            # The tools a role session offers until a stage sets its own: its conversation's list now; none for a
+            # session with no record.
+            from .role_tools import standing
+            record = (session_records.get(self.app.store, args['session_id'], native=True)
+                      if args.get('session_id') else None)
+            if not record:
+                return None
+            return standing(self.app.store, record['scene_id'], record.get('person_id'), record.get('persona'))
         if method == 'role_tool_aliases':
             # Her old names, one map for every conversation (a plugin asks once at start; one that names a session
             # gets the same).

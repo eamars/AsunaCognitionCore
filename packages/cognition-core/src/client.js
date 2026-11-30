@@ -560,14 +560,16 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
     .asuna-action-meter .JObwrW_fill { stroke: var(--dsw-static-blue-600); }
     body[data-ds-dark-theme] .asuna-action-meter .JObwrW_fill { stroke: var(--dsw-static-blue-300); }
   `;
-  /** DSH's own ContextMeter, read from the meter it already renders next to this dock. DSH does not
-   * export it; when the lookup fails (another DSH revision) the action meter is simply absent. */
+  /** DSH's own ContextMeter, read from the meter it already renders next to this dock, with the locale seat and the
+   * document portal DSH renders it with. DSH does not export it; when the lookup fails (another DSH revision) the
+   * action meter is simply absent. */
   function shippedContextMeter(anchor) {
     for (const element of anchor?.parentElement?.parentElement?.children ?? []) {
       const key = Object.keys(element).find(name => name.startsWith('__reactFiber$'));
       for (let fiber = key && element[key], depth = 0; fiber && depth < 4; fiber = fiber.return, depth++)
-        if (typeof fiber.type === 'function' && fiber.type.name === 'ContextMeter' && fiber.memoizedProps?.t)
-          return { Meter: fiber.type, t: fiber.memoizedProps.t };
+        if (typeof fiber.type === 'function' && fiber.type.name === 'ContextMeter' && fiber.memoizedProps?.t
+          && fiber.memoizedProps.Portal)
+          return { Meter: fiber.type, t: fiber.memoizedProps.t, Portal: fiber.memoizedProps.Portal };
     }
     return null;
   }
@@ -1308,7 +1310,7 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
       const action = state?.action;
       return h('span', { ref: anchor, className: 'asuna-action-meter' },
         state && h('style', null, meterPalette),
-        action && shipped && h(shipped.Meter, { useProjection: key => action[key], t: shipped.t }));
+        action && shipped && h(shipped.Meter, { useProjection: key => action[key], t: shipped.t, Portal: shipped.Portal }));
     }
     ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
       name: 'conversation.composer.dock', id: 'asuna-brain-meters', order: 100 }, BrainMeters));

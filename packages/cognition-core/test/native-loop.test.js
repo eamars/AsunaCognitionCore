@@ -11,7 +11,7 @@ import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import AgentRegistry from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
 import { start } from './dsh-start.js';
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native';
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools, { defineTool } from '@deepseek-ai/dsh-tools';
 import Loader, { Group } from '@deepseek-ai/cordis-plugin-loader';
@@ -31,9 +31,9 @@ import Persistence from '../src/persistence.js';
 async function harness(t, finish = 'stop', composition) {
   const ctx = new Context();
   new LlmRuntime(ctx); new SessionStore(ctx); new SessionProjectionRegistry(ctx);
-  await start(new AgentRegistry(ctx)); new SystemPrompt(ctx, {}); new Tools(ctx);
+  await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
   await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls: 4 });
-  await ctx.plugin(NativeToolExecutor);   // DSH 0.2.2 runs tool calls only through a mounted executor
+  await ctx.plugin(NativeToolRegistry);   // DSH runs tool calls only through a mounted root registry
   new Loader(ctx, { baseUrl: import.meta.url });
   await start(new AgentPresetRegistry(ctx, { default: 'asuna', selectedDefault: { get: () => undefined } }));
   if (composition) { ctx.loader.builtins.group = Group; await start(new TokenMeter(ctx)); new Commands(ctx); }

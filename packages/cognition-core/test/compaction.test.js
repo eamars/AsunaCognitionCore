@@ -12,6 +12,8 @@ import { compactionOpen } from '../src/pairing.js';
 import { CHECKPOINT_MARK } from '../src/marks.js';
 
 const CHECKPOINT = ROLE_SECTIONS.map(head => head + '\n- （无）').join('\n\n');
+/** A context an engine can be built in: DSH's engine registers a session projection when it is constructed. */
+const engineContext = () => { const ctx = new Context(); new SessionStore(ctx); new SessionProjectionRegistry(ctx); return ctx; };
 
 // The role summary must reuse the replayed prefix byte for byte (provider cache)
 // and differ from DSH's request only in the final, Chinese instruction.
@@ -205,7 +207,7 @@ test('a commanded compaction sends the whole conversation and names the kept tai
 test('the summary request names the conversation\'s thinking level, else the configured one, when the model offers it, and a summary must carry every section', async t => {
   let sent, text = CHECKPOINT;
   const logged = [];
-  const plugins = new Context();
+  const plugins = engineContext();
   t.after(() => plugins.fiber.dispose());
   const engine = new RoleCompactionEngine(plugins, { maxTokens: 24576, summaryReasoningEffort: 'medium', auto: false });
   assert.equal(engine.summaryReasoningEffort, 'medium', 'its own key, kept apart from the keys DSH checks');
@@ -258,12 +260,12 @@ test('the summary request names the conversation\'s thinking level, else the con
 // ADR-094: her conversation is compacted at the end of its turn, from the live end, once it is large enough; the
 // in-turn path (compactIfNeeded, tested above: the span alone) stays as the guard.
 test('a conversation is compacted at the end of its turn at turnEndRatio of the window, only hers, only when idle', async t => {
-  const plugins = new Context();
+  const plugins = engineContext();
   t.after(() => plugins.fiber.dispose());
   const engine = new RoleCompactionEngine(plugins, { maxTokens: 24576, auto: false });
   assert.equal(engine.turnEndRatio, 0.7, 'the default when the preset names none');
   assert.equal(RoleCompactionEngine.Config({ turnEndRatio: 0.65 }).turnEndRatio, 0.65);
-  const other = new Context();
+  const other = engineContext();
   t.after(() => other.fiber.dispose());
   assert.equal(new RoleCompactionEngine(other, { turnEndRatio: 0.65, auto: false }).turnEndRatio, 0.65);
   engine.ctx = { llm: { resolveModelInfo: async () => ({ context: { contextWindow: 262144 } }) } };

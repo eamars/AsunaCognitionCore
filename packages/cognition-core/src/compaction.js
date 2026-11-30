@@ -313,7 +313,7 @@ function textOf(message) {
 
 function finishError(finish) {
   if (finish.kind === 'error' || finish.kind === 'aborted')
-    return new LlmError(finish.failure.message, finish.failure.code, finish.failure);
+    return LlmError.fromFailure(finish.failure);
   if (finish.kind === 'max-tokens') {
     const error = new Error('summarization truncated at the token cap (incomplete checkpoint)');
     error.code = 'MAX_TOKENS';

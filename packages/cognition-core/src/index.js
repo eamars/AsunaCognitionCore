@@ -1259,10 +1259,10 @@ export class CognitionCore {
     // An errand's copy (errandSession): the conversation's events up to its last completed turn, as DSH's fork seeds.
     const copy = !persisted && stage.copy;
     const handle = persisted
-      ? await this.ctx.agents.resume({ resumeSessionId: stage.session_id, parentAgent, agentOptions: options, setup })
+      ? await this.ctx.agents.resume({ resumeSessionId: stage.session_id, agentOptions: options, setup })
       : await this.ctx.agents.create({ sessionId: stage.session_id,
         ...(copy ? { seed: buildForkSeed(copy.events, copy.boundary), inheritedEventCount: copy.boundary + 1 } : {}),
-        parentAgent, meta: { cwd: stage.binding.cwd, agentPreset: preset,
+        meta: { cwd: stage.binding.cwd, agentPreset: preset,
           ...(copy ? { parentSession: copy.from, isSeeded: true } : {}),
           ...(parentAgent ? { parentSession: parentAgent.id, origin: 'subagent',
             delegationDepth: (parentAgent.session.header.delegationDepth ?? 0) + 1 } : {}) },
@@ -1611,7 +1611,8 @@ export class CognitionCore {
       const assembly = await next();
       return { ...assembly,
         sections: lane === 'character'
-          ? [{ name: PERSONA_PREFIX_SECTION, text: state.system, interpolate: false }]
+          ? [{ name: PERSONA_PREFIX_SECTION, order: scope.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
+            text: state.system, interpolate: false }]
           : assembly.sections.map(section =>
             section.name === PERSONA_PREFIX_SECTION ? { ...section, text: state.system } : section) };
     });

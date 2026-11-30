@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import WebRuntime from '@deepseek-ai/dsh-web';
+import { WEB_SEARCH_MAX_QUERIES } from '@deepseek-ai/dsh-tool-web';
 import { OrderedSearch, registered, registerWebSearch, localStamp, searxngResult, geminiRetryAt, nextPacificMidnight, SEARCH_PROVIDER_ID } from '../src/search.js';
 
 const SEARX = { url: 'http://searx.invalid:8080/search', engines: ['bing', 'yandex'], cooldown_seconds: 30, rest_minutes: 15 };
@@ -226,7 +227,10 @@ test('web_search: DSH\'s argument errors, and the first failing query fails the 
   registerWebSearch(scope);
   const tool = tools.get('web_search');
   await assert.rejects(tool.execute({ queries: [] }, { signal: new AbortController().signal }), /at least one query/);
-  await assert.rejects(tool.execute({ queries: ['a', 'b', 'c', 'd', 'e'] }, { signal: new AbortController().signal }), /at most 4 queries/);
+  // DSH's own limit, one query over it.
+  const over = Array.from({ length: WEB_SEARCH_MAX_QUERIES + 1 }, (_, i) => 'q' + i);
+  await assert.rejects(tool.execute({ queries: over }, { signal: new AbortController().signal }),
+    new RegExp(`at most ${WEB_SEARCH_MAX_QUERIES} queries`));
   await assert.rejects(tool.execute({ queries: ['slow', 'bad'] }, { signal: new AbortController().signal }), /backend down/);
 });
 

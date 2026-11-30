@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
+import SessionStore from '@deepseek-ai/dsh-session';
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import { CognitionCore } from '../src/index.js';
 import RoleCompactionEngine, { summaryAsNextRequest } from '../src/compaction.js';
 
@@ -97,6 +99,7 @@ test('her conversation\'s own engine asks the Host too: the instance\'s level, a
   let sent;
   const logged = [];
   const plugins = new Context();
+  new SessionStore(plugins); new SessionProjectionRegistry(plugins);   // DSH's engine registers a session projection
   t.after(() => plugins.fiber.dispose());
   const engine = new RoleCompactionEngine(plugins, { maxTokens: 24576, summaryReasoningEffort: 'medium', auto: false });
   const instance = { lane: 'character', from: "the conversation's", provider: 'local-c', model: 'local',

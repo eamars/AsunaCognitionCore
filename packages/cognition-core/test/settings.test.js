@@ -89,6 +89,9 @@ test('applied settings reach a conversation already open: it is reopened between
   assert.equal(await core.ensureAgent(stage), reopened, 'reopened once, not at every turn');
 });
 
+/** The session each resumed session was created by (its stored header's parentSession). */
+const CREATED_BY = { act: 'role' };
+
 test('a conversation that handed work to the action brain is reopened too once that work is done, and its finished action session with it', async () => {
   const live = new Map();
   const open = (id, options, parent) => {
@@ -98,7 +101,8 @@ test('a conversation that handed work to the action brain is reopened too once t
     return handle;
   };
   const ctx = { get: () => undefined,
-    agents: { get: id => live.get(id), resume: async ({ resumeSessionId, agentOptions, parentAgent }) => open(resumeSessionId, agentOptions, parentAgent?.id) },
+    // A resumed session's header is the one it was created with: the action session's names her conversation.
+    agents: { get: id => live.get(id), resume: async ({ resumeSessionId, agentOptions }) => open(resumeSessionId, agentOptions, CREATED_BY[resumeSessionId]) },
     sessionPersistence: { stat: async () => true },
     agentPresets: { mount: async () => {} },
     workspaceRegistry: { create: async () => ({ attachSession: async () => {} }), unarchiveSession: async () => {} } };
@@ -133,7 +137,7 @@ test('a task handed to the action brain keeps its conversation from reopening, n
     return { agent, dispose: async () => live.delete(id) };
   };
   const ctx = { get: () => undefined,
-    agents: { get: id => live.get(id), resume: async ({ resumeSessionId, parentAgent }) => open(resumeSessionId, parentAgent?.id) },
+    agents: { get: id => live.get(id), resume: async ({ resumeSessionId }) => open(resumeSessionId, CREATED_BY[resumeSessionId]) },
     sessionPersistence: { stat: async () => true },
     agentPresets: { mount: async () => {} },
     workspaceRegistry: { create: async () => ({ attachSession: async () => {} }), unarchiveSession: async () => {} } };

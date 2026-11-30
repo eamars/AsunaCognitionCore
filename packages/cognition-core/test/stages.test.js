@@ -20,8 +20,10 @@ const modules = {
 async function load(path) {
   let result;
   new Function('window', await fs.readFile(path, 'utf8'))({ __ModuleLoader__: {
+    // As DSH's module loader resolves a dependency: a package's `/client` entry is the package's module.
     load: ({ factory }) => { result = factory(name => {
-      assert.ok(name in modules, 'Unexpected dependency: ' + name); return modules[name];
+      const id = name in modules ? name : name.replace(/\/client$/, '');
+      assert.ok(id in modules, 'Unexpected dependency: ' + name); return modules[id];
     }); },
   } });
   return result;

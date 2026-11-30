@@ -16,6 +16,7 @@ import SkillService from '@deepseek-ai/dsh-skill';
 import { attachImage, asunaRender } from './tool-output.js';
 import { imageRefusalListener } from './image-refusal.js';
 import { asunaLogExporter } from './log-sink.js';
+import { holdSteeredInput } from './steer.js';
 import { composeContext, restoreContext, trimTurn, visibleCarried, withoutVisibleAnswers } from './context-delivery.js';
 import { ALWAYS_INTAKE, HANDLES_INTAKE, INTAKE_VERSION, drawsIntake, intakeContext, linesText, prose, renderIntake,
   systemOf } from './intake.js';
@@ -57,8 +58,12 @@ export const ERRAND_ROOM = 16384;
  * read, and one the provider's content review withheld (DeepSeek's refusal). */
 const BROKEN = new Set(['MALFORMED_RESPONSE', 'CONTENT_REFUSED']);
 
-/** A message of the owner's in her Web chat: a person's words with no platform channel (DSH's chat input). */
-const fromWeb = message => message?.source?.kind === 'user' && !message.source.channel;
+/** While her Web input is admitted (`inputs`, its message ids), a stage that answers no Web input of hers (a beat, a
+ * channel line, a task's result: `inputs` empty) is another's and waits; one that answers a Web input is the answer,
+ * whichever of her messages its turn began from, so her turn never waits for an answer that already came. */
+export function another(event, inputs) {
+  return Boolean(inputs) && Array.isArray(event.inputs) && event.inputs.length === 0;
+}
 
 /** A failed turn as the worker records it: one line led by its code, so the program names it by its code and never by
  * what the error text carries; a broken step requested again once and broken again is marked (faults.RETRIED_MARK). */
@@ -880,25 +885,30 @@ export class CognitionCore {
 
   state(id) {
     if (!this.states.has(id)) this.states.set(id, {
-      queue: [], current: null, waiter: null, system: '', finish: null,
-      // ADR-127 S3: her Web messages handed to the worker that no turn has carried yet, by id, in order.
+      queue: [], current: null, waiter: null, claimed: [], admitted: null, system: '', finish: null,
+      // ADR-127 S3: her Web messages the worker has, from a turn that did not answer them, by id, in order.
       handed: new Map(),
-      // ADR-037 T1: her Web messages a hand-over could not give, back in DSH's inbox for the turn that shows why: the
-      // words that turn fails with, by message id.
-      refused: new Map(),
     });
     return this.states.get(id);
   }
 
-  /** The worker's next event for this conversation: a stage queued behind is taken first. */
-  next(id, signal) {
+  /** The worker's next event for this conversation: a stage queued behind is taken first, unless `inputs` is given
+   * (her own input being admitted: only the worker's answer to those messages, never a stage that waits). With
+   * `inputs`, an answer already queued is taken; another's stage queued holds the worker, which answers in order, so
+   * the turn steps aside for it (ADR-127 S3). */
+  next(id, signal, inputs = null) {
     const state = this.state(id);
-    if (state.queue.length) return Promise.resolve(state.queue.shift());
+    if (!inputs && state.queue.length) return Promise.resolve(state.queue.shift());
+    if (inputs && state.queue.length) {
+      const answer = state.queue.findIndex(event => !another(event, inputs));
+      if (answer >= 0) return Promise.resolve(state.queue.splice(answer, 1)[0]);
+      return Promise.resolve({ kind: 'step-aside', operation: state.queue[0].token });
+    }
     if (state.waiter) throw new Error('Asuna stage already awaited');
     return new Promise((resolve, reject) => {
       const abort = () => { state.waiter = null; reject(signal.reason ?? new Error('Cancelled')); };
       signal?.addEventListener('abort', abort, { once: true });
-      state.waiter = {
+      state.waiter = { inputs,
         resolve: value => { signal?.removeEventListener('abort', abort); resolve(value); },
         reject: error => { signal?.removeEventListener('abort', abort); reject(error); },
       };
@@ -1061,7 +1071,9 @@ export class CognitionCore {
     }
     const state = this.state(event.session_id);
     if (event.kind === 'turn_done' && event.retire) this.retireErrand(event.session_id);
-    if (state.waiter) { const waiter = state.waiter; state.waiter = null; waiter.resolve(event); return; }
+    if (state.waiter && !(event.kind === 'stage' && another(event, state.waiter.inputs))) {
+      const waiter = state.waiter; state.waiter = null; waiter.resolve(event); return;
+    }
     if (event.kind !== 'stage') return;
     // A turn-end compaction running there ends first, and none starts while this stage starts (ADR-094 §10.1).
     const started = await this.turnEnds.begin(event.session_id);
@@ -1096,28 +1108,35 @@ export class CognitionCore {
   async startStage(agent, state, event) {
     if (event.channel_input && await lineBeforeTurn(this, agent, event.channel_input))
       this.ctx.logger.warn('Asuna: the line for ' + event.token + ' was not in its conversation; queued it before the turn');
-    // ADR-127 S2 again after that wait: a turn begun meanwhile (one a Web message of hers woke) runs first.
+    // ADR-127 S2 again after that wait: a turn begun meanwhile (a Web message of hers) runs first.
     if (state.current || agent.status !== 'idle') { this.holdBack(agent, state, event); return; }
     state.current = event;
     state.system = systemOf(event);
     this.selectRoute(agent, event.lane, event);
-    // Her Web messages still waiting in DSH's inbox (written there before this Host started) go to the worker, so this
-    // stage's turn never claims one.
-    if (event.lane === 'character') this.takeIn(agent);
-    // What joins before the notice: the lines waiting for the next step, and her handed messages when this stage
+    // ADR-127 S3: a turn claims one queued message, the first. Her messages already waiting there (left when a turn
+    // of hers stepped aside, which does not take the next one) come after this stage's turn, never into it.
+    const hers = agent.inbox.nextTurn.filter(message => message.source?.kind === 'user' && !message.source.channel);
+    for (const message of hers) agent.inbox.remove(message.id);
+    // What joins before the notice: the lines waiting for the next step, and her handed-back messages when this stage
     // answers one of hers (pre-step puts them first).
     const before = [...agent.inbox.nextStep, ...(event.inputs?.length ? state.handed.values() : [])];
-    // The tools its first step offers are the stage's, set before DSH can claim the notice.
+    // ADR-037 T1: the tools its first step offers are the stage's, set before DSH can claim the notice.
     this.offerTools(agent, event);
     agent.followup(this.message(event, agent.session, before));
+    for (const message of hers) agent.inbox.append('next-turn', message);
   }
 
   /** ADR-127 S2: a stage waits behind a current stage or a running turn, and starts when that turn ends (resume). The
-   * wait is recorded, so it can be counted on her own records: behind a stage of hers, or behind a turn with none. */
+   * wait is recorded, so it can be counted on her own records: behind a stage of hers, or behind a turn with none.
+   * ADR-127 S3: a Web turn of hers waiting for the worker steps aside: the worker answers it only after this. */
   holdBack(agent, state, event) {
     agent.session.append('asuna/stage-waited', { operation: event.token,
       behind: state.current ? 'stage' : 'turn', waiting: state.queue.length + 1 });
     state.queue.push(event);
+    if (state.waiter?.inputs) {
+      const waiter = state.waiter; state.waiter = null;
+      waiter.resolve({ kind: 'step-aside', operation: event.token });
+    }
   }
 
   /** ADR-127 S1: one copy of a stage's message. A copy of the same stage still queued, in DSH's inbox (kept across a
@@ -1403,7 +1422,7 @@ export class CognitionCore {
     for (const [id, state] of this.states) {
       state.waiter?.reject(error); state.waiter = null;
       if (state.current) this.ctx.agents.get(id)?.cancel({ kind: 'user' });
-      state.current = null; state.queue = [];
+      state.current = null; state.admitted = null; state.claimed = []; state.queue = [];
     }
     // A worker that exits is started again, further apart while it keeps failing (the delays of a failed start); a
     // start that succeeds clears the count. A start that fails reports itself and is tried again (startAgain).
@@ -1437,7 +1456,7 @@ export class CognitionCore {
       for (const [id, state] of this.states) {
         if (state.current) this.ctx.agents.get(id)?.cancel({ kind: 'user' });
         state.waiter?.reject(new Error('Asuna worker restarting'));
-        state.current = null; state.waiter = null; state.queue = [];
+        state.current = null; state.waiter = null; state.queue = []; state.claimed = []; state.admitted = null;
       }
       try {
         if (this.worker) { this.worker.onFailure = null; await this.worker.dispose(); }
@@ -1566,9 +1585,10 @@ export class CognitionCore {
       order: scope.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_PREFIX'),
       interpolate: false, text: ({ agent }) => agent ? this.state(agent.session.id).system : '' });
     // A role session's system prompt is exactly the worker render (ADR-009 D-1):
-    // no harness identity, no runtime-context snapshot. The render is the
-    // current stage's, enforced in the assemble waterfall below as the sole
-    // section; a `complete` section's text is resolved before the waterfall runs.
+    // no harness identity, no runtime-context snapshot. The render for a Web
+    // turn is only known inside the assemble waterfall below (after the worker
+    // admits the claimed input), so it is enforced there as the sole section;
+    // a `complete` section's text is resolved before the waterfall runs.
     // Every other lane is her too (or her internal machinery): none carries the harness identity or the
     // host's runtime snapshot (checkout path, Web GUI); deployment details stay in diagnostics (AGENTS.md).
     scope.systemPrompt.suppressRuntimeContext();
@@ -1580,22 +1600,27 @@ export class CognitionCore {
     // outside the runtime context, so each is blanked by name there.
     if (lane !== 'executor') for (const [name, order] of DSH_DEVELOPER_SECTIONS)
       scope.systemPrompt.section({ name, order: scope.systemPrompt.getSectionOrder(order), text: '' });
-    // ADR-037 T1: her Web message is taken out of DSH's inbox inside its insertion, before any turn can claim it (the
-    // turn the insertion woke claims nothing and DSH ends it without a request), and goes to the worker, whose stage
-    // answers it. Synchronous: on an idle agent the insertion wakes the driver, which claims within the same call.
+    // Steer into her running turn waits as the next turn instead of failing it (steer.js).
     if (lane === 'character') scope.on('agent/inbox/inserted', ({ agent, message }) => {
-      if (agent && fromWeb(message)) this.takeIn(agent);
+      if (!agent) return;
+      queueMicrotask(() => holdSteeredInput(agent, message));
     });
+    // A platform line that waited for the conversation's first turn (navigation.js) is history, not local input.
     scope.on('agent/inbox/claimed', ({ agent, message }) => {
+      if (message.source.kind === 'user' && !message.source.channel) this.state(agent.session.id).claimed.push(message);
       // Her message reached the running action session at a step: no extra round for it (tasks.py).
       if (lane === 'executor' && message.source.kind === 'asuna' && message.source.message_id)
         this.worker?.call('action_message.delivered', { message_id: message.source.message_id })
           .catch(error => this.ctx.logger.warn(`action_message.delivered: ${error}`));
     });
-    // The persona of the current stage: the worker render, set when the stage started (startStage).
-    scope.on('system-prompt/assemble', async (_assembly, { agent }, next) => {
+    // DSH fixes a step's tools when it claims the step's input, then assembles, then runs pre-step. Claimed input is
+    // admitted here (admit), so the first request has its actual persona. Its tools are the conversation's standing
+    // set (offerTools); a stage admitted with them that lists others gets its own from the next step (mismatch).
+    scope.on('system-prompt/assemble', async (_assembly, { agent, signal, toolStep }, next) => {
       if (!agent) return next();
       const state = this.state(agent.session.id);
+      await this.admit(lane, scope, agent, signal);
+      if (lane === 'character' && state.admitted?.kind === 'stage') this.mismatch(agent, state.admitted, toolStep);
       const assembly = await next();
       return { ...assembly,
         sections: lane === 'character'
@@ -1618,38 +1643,30 @@ export class CognitionCore {
       if (stage) agent.session.append('asuna/stage', { turn, step,
         operation: stage.token, lane: stage.lane, phase: stage.phase });
       // DSH fixes this step's provider, model and level when it prepares the step, and refuses others: the stage's
-      // route was selected before its turn (selectRoute). One known only now (高 after a fall) goes on the step's own
-      // and is selected for the next step.
+      // route was selected before its turn (selectRoute). One known only now (a stage admitted with its input, 高
+      // after a fall) goes on the step's own and is selected for the next step.
       const route = nativeRoute(this.requestRoute(agent, lane, stage));
       if (!sameSelection(route, request)) { selectFor(agent, route); return request; }
       return nativeRoute({ ...request, ...route });
     });
-    scope.on('agent/pre-step', async ({ agent, step }, next) => {
+    scope.on('agent/pre-step', async ({ agent }, next) => {
       const state = this.state(agent.session.id);
       release(this, agent.session);                 // lines held while her last step ran: after its result
       const decision = await next();
       if (decision.kind !== 'enter') return decision;
-      // A turn no stage of hers started: one a Web message of hers woke (the message taken out at its insertion), or
-      // one for a message the worker did not take. It sends nothing: platform lines it claimed wait for her next stage
-      // again, and a message given back fails the turn with the worker's words, before any request.
-      if (step === 1 && !state.current) {
-        const given = decision.messages.find(message => state.refused?.has(message.id));
-        const lines = decision.messages.filter(message => message.source?.kind === 'user' && message.source.channel);
-        if (given || lines.length === decision.messages.length) {
-          for (const line of lines) agent.inbox.append('next-step', line);
-          if (given) throw (state.refusal = new Error(state.refused.get(given.id)));
-          return lines.length ? { ...decision, messages: [] } : decision;
-        }
-      }
+      const stage = state.admitted; state.admitted = null;
+      if (stage && stage.kind !== 'stage') return { kind: 'reject' };
       let messages = decision.messages;
-      // ADR-127 S3: her Web messages handed to the worker come first in the first step whose stage answers a Web
-      // input of hers.
-      const answer = state.current;
+      // ADR-127 S3: her Web messages handed to the worker by a turn that did not carry them come first in the first
+      // step whose stage answers a Web input of hers (admitted with her input, or started on its own: state.current).
+      const answer = stage ?? state.current;
       if (lane === 'character' && state.handed.size && answer?.inputs?.length) {
         const back = [...state.handed.values()]; state.handed.clear();
         agent.session.append('asuna/input-returned', { operation: answer.token, messages: back.length });
         messages = [...back, ...messages];
       }
+      // Her notice comes last, composed with what this step adds before it (the line it answers among them).
+      if (stage) messages = [...messages, this.message(stage, agent.session, messages)];
       // ADR-137 D2: a group turn's pictures come in a message of their own, after the lines and before her notice.
       const at = lane === 'character' && answer?.pictures?.length ? messages.findIndex(message =>
         message.source?.kind === 'asuna' && message.source.form === 'notice'
@@ -1696,7 +1713,6 @@ export class CognitionCore {
       // worker's next stage, or its word that the episode finished.
       const waiting = lane === 'character' ? this.next(agent.session.id, signal) : null;
       state.current = null;
-      this.offerTools(agent, null);                 // a step after this one with no stage offers none
       await this.worker.call('result', { token: stage.token,
         result: { ...this.result(stage, agent.id, last, finishReason), ...view } });
       if (waiting) {
@@ -1733,13 +1749,8 @@ export class CognitionCore {
     });
     scope.on('agent/error', ({ agent, error }) => {
       const state = this.state(agent.session.id);
-      const stage = state.current; state.current = null;
+      const stage = state.current; state.current = null; state.admitted = null; state.claimed = [];
       state.waiter?.reject(error); state.waiter = null;
-      // The turn that showed why her messages were not taken: they leave DSH's inbox, so no later turn fails on them.
-      if (error === state.refusal) {
-        for (const id of state.refused.keys()) agent.inbox.remove(id);
-        state.refused.clear(); state.refusal = null;
-      }
       // Her conversation no longer fits even after DSH's overflow compaction: the worker continues it in a new
       // session carrying this one's last summary (ADR-028).
       const carry = lane === 'character' && overflowed(error)
@@ -1771,62 +1782,84 @@ export class CognitionCore {
     scope.on('agent/disposed', ({ agent }) => this.disposed(agent));
   }
 
-  /** ADR-037 T1: her Web messages never wait in DSH's inbox. Those in it are taken out before a turn can claim them
-   * and handed to the worker; the worker's stage that answers them carries them (`handed`, pre-step). One hand-over
-   * at a time per conversation, in order. */
-  takeIn(agent) {
-    const state = this.state(agent.session.id);
-    const taken = [...agent.inbox.nextStep, ...agent.inbox.nextTurn].filter(fromWeb)
-      .filter(message => !state.refused.has(message.id) && agent.inbox.remove(message.id));
-    if (!taken.length) return;
-    state.handing = (state.handing ?? Promise.resolve()).then(() => this.handIn(agent, state, taken));
-  }
-
-  /** Hands her Web messages to the worker (`input`, with the pictures attached to them). They wait in `handed` from
-   * here. A hand-over that fails, because the worker refused them or could not be reached, gives them back (giveBack).
-   * Never throws. */
-  async handIn(agent, state, humans) {
-    for (const message of humans) state.handed.set(message.id, message);
-    try {
+  /** A role turn's claimed input, admitted once per step, in the step's assembly: the worker answers with the stage (its
+   * persona and its tools). A call made while one admission runs waits for it. */
+  async admit(lane, scope, agent, signal) {
+    const id = agent.session.id;
+    const running = this.admitFor?.get(id);
+    if (running) return running;
+    const state = this.state(id);
+    const work = (async () => {
       await this.ready();
+      if (!state.claimed.length) return;
+      if (lane !== 'character') throw new Error('Action sessions accept only their bound task');
+      if (state.current) throw new Error('Asuna role input arrived during an unfinished stage');
+      const humans = state.claimed.splice(0);
       // DSH's attachment store when the host provides one (read without making it a requirement of the role).
-      const attachments = agent.ctx.reflect.get('attachments');
-      const images = attachments ? await imagesOf(attachments, humans) : [];
-      await this.worker.call('input', { session_id: agent.session.id, cwd: agent.session.header.cwd,
+      const attachments = scope.reflect.get('attachments');
+      const images = attachments ? await imagesOf(attachments, humans, signal) : [];
+      const waiting = this.next(id, signal, humans.map(x => x.id));
+      // Observe both failures immediately; the signal also releases waiting.
+      const given = this.worker.call('input', { session_id: id, cwd: agent.session.header.cwd,
         message_ids: humans.map(x => x.id), text: humans.map(textOf).join('\n'),
         ...(images.length ? { images } : {}) });
-    } catch (error) {
-      for (const message of humans) state.handed.delete(message.id);
-      await this.giveBack(agent, state, humans, error);
-    }
+      // ADR-127 S3: messages the worker has and this turn does not carry (it stepped aside, or its wait ended without
+      // an answer: a stop, a worker restart) come with the next stage that answers a Web input of hers (pre-step).
+      const keep = () => { for (const message of humans) state.handed.set(message.id, message); };
+      let stage;
+      try { [, stage] = await Promise.all([given, waiting]); } catch (error) {
+        if (await given.then(() => true, () => false)) keep();
+        throw error;
+      }
+      if (stage.kind === 'step-aside') {
+        keep();
+        agent.session.append('asuna/input-stepped-aside', { operation: stage.operation, messages: state.handed.size });
+        state.admitted = stage;
+        return;
+      }
+      // Answered by no stage (an error, the worker's word that no turn follows): the worker has them, so they are
+      // kept for its next answer rather than lost with this turn's refused step.
+      if (stage.kind !== 'stage') keep();
+      if (stage.error) throw new Error(stage.error);
+      state.admitted = stage;
+      if (stage.kind === 'stage') { state.current = stage; state.system = systemOf(stage); }
+    })();
+    this.admitFor = this.admitFor ?? new Map();
+    this.admitFor.set(id, work);
+    try { return await work; } finally { if (this.admitFor.get(id) === work) this.admitFor.delete(id); }
   }
 
-  /** Her Web messages the worker did not take go back to DSH's inbox, marked with why, so the owner sees it as a
-   * failed turn: the one turn that claims one fails with these words before any request (pre-step), and its end takes
-   * every marked message out again (agent/error). */
-  async giveBack(agent, state, messages, error) {
-    const words = String(error?.message ?? error);
-    this.ctx.logger.warn('Asuna: ' + messages.length + ' Web message(s) of ' + agent.session.id
-      + ' not taken by the worker: ' + words);
-    for (const message of messages) state.refused.set(message.id, words);
-    // Given while idle, so a turn of its own claims it: a turn that ends on an empty first step does not look at its
-    // inbox again, and one appended meanwhile would wait for the next wake.
-    while (agent.status !== 'idle') await agent.whenIdle();
-    for (const message of messages) agent.followup(message);
-  }
-
-  /** ADR-037 T1: the tools her Agent's next step offers: the stage's (what exposed() reads), or none without a
-   * stage. Set before the step starts, since DSH fixes a step's tools when it claims its input. */
+  /** ADR-037 T1: the tools her Agent's steps offer from the next one on: the stage's (what exposed() reads). The set
+   * stands until the next stage sets its own, so a step DSH starts before its stage is known (a Web message of hers)
+   * offers the conversation's last set. DSH fixes a step's tools when it claims the step's input. */
   offerTools(agent, stage) {
     const registry = this.roleTools.get(agent)?.registry;
     if (!registry) return;
     registry.set(agent, (stage?.tools ?? []).filter(name => registry.get(name) !== undefined));
   }
 
+  /** ADR-037 T1: a stage admitted with her Web input whose tools are not the ones its first step offers (the standing
+   * set): its own apply from the next step, and the difference is recorded once (`asuna/tools-differ`: what the step
+   * offered beyond the stage's list, `extra`, and what the list has that the step did not offer, `missing`). A call in
+   * that step to a tool outside the list meets the guard as any unlisted call does. */
+  mismatch(agent, stage, toolStep) {
+    const registry = this.roleTools.get(agent)?.registry;
+    if (!registry || !toolStep) return;
+    const offered = new Set(toolStep.declarations.map(tool => tool.name));
+    const listed = new Set((stage.tools ?? []).filter(name => registry.get(name) !== undefined));
+    const extra = [...offered].filter(name => !listed.has(name));
+    const missing = [...listed].filter(name => !offered.has(name));
+    if (!extra.length && !missing.length) return;
+    this.offerTools(agent, stage);
+    agent.session.append('asuna/tools-differ', { operation: stage.token, extra, missing });
+  }
+
   /** Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the
-   * ones its stage lists (offerTools). */
+   * ones its stage set (offerTools), and every one of them until a first stage sets its own. The Agent takes her
+   * character route when it is created or reopened, so its first step never resolves DSH's default. */
   async attachRole(agent) {
     const scope = agent.ctx;
+    this.selectRoute(agent, 'character', null);
     const registry = new AgentToolRegistry();
     const ready = (async () => {
       await this.ready();
@@ -1855,6 +1888,7 @@ export class CognitionCore {
           return attachImage({ attachments: scope.reflect.get('attachments') }, reply.value);
         },
       }));
+      registry.set(agent, (specs ?? []).map(spec => spec.name));
       // Included once its definitions are registered, so a name the scope already offers fails here.
       scope.tools.include(registry);
       return registry;

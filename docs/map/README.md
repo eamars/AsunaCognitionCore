@@ -458,6 +458,7 @@ The DSH plugin (JavaScript): the worker it starts, her sessions, the action brai
 - [`search.js`](../../packages/cognition-core/src/search.js) — Her web_search, underneath (ADR-026): one search provider on DSH's web seam (ctx.web) that tries the backends of `deployment.search.order` in turn.
 - [`settings.js`](../../packages/cognition-core/src/settings.js) — Business validation around DSH's authoritative revisioned settings store.
 - [`spill.js`](../../packages/cognition-core/src/spill.js) — Read only this action's native spill directory; never widen its workspace.
+- [`steer.js`](../../packages/cognition-core/src/steer.js) — Steer in her role sessions (owner 2026-10-06).
 - [`summary.js`](../../packages/cognition-core/src/summary.js) — The dialogue-summary preset plugin: a tool-free session on the action route that writes low-priority conversation summaries.
 - [`svg-worker.js`](../../packages/cognition-core/src/svg-worker.js) — Renders one SVG to PNG with resvg in a worker thread (started by svg.js), so a heavy picture cannot hold up the Host.
 - [`svg.js`](../../packages/cognition-core/src/svg.js) — The Host side of render_svg (ADR-027): resvg renders an SVG the worker has already made safe (no links to pictures outside it), in a worker thread with a time and pixel limit.

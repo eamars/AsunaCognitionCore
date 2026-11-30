@@ -599,11 +599,13 @@ Her web_search, underneath (ADR-026): one search provider on DSH's web seam (ctx
 - def `WEB_SEARCH_SOURCES`
 - def `SEARXNG_DEFAULTS`
 - def `GEMINI_DEFAULTS`
+- def `EXA_DEFAULTS`
 - def `registered` — The providers registered on the seam, by id.
 - def `searxngResult` — SearXNG JSON results as the seam's sources: url required, deduplicated, in rank order.
 - def `geminiSources` — Gemini's grounding chunks as the seam's sources (redirect links, unresolved): url and title, no snippet — the supports are Gemini's own wording, not the pages'.
 - def `nextPacificMidnight` — The next midnight in Pacific time, when Gemini's daily quotas refresh.
 - def `geminiRetryAt` — When a Gemini 429 may be tried again: the named daily quota's refresh, else its retry delay, else a minute.
+- def `exaResult` — Exa's results as the seam's sources: the first non-blank highlight is the snippet, and a result without one is dropped (nothing else could be its snippet); `publishedDate` is the publication time.
 - def `capSnippets` — Each source's snippet at most `limit` characters, cut with an ellipsis; nothing else changes.
 - class `OrderedSearch`
   - `available` — Selection is per call: a backend that cannot run is passed over then, so the seam always reaches this one.

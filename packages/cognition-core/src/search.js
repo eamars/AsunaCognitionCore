@@ -6,7 +6,8 @@
  * - `gemini`: Gemini with Grounding with Google Search, keyed by a credential reference. Its cited pages are the
  *   sources (its own answer text is dropped), each Google redirect link resolved to the page's address. A 429 rests
  *   it until the quota it names refreshes: a daily quota at midnight Pacific time, any other after its retry delay.
- * - `exa`: DSH's Exa provider (dsh-web-search-exa), keyed by a credential reference.
+ * - `exa`: the Exa search API (`POST /search`, the first highlight of each result as its snippet), keyed by a
+ *   credential reference.
  * - any other id: a provider registered on ctx.web (DSH's `deepseek-official`).
  *
  * A backend that is resting, unconfigured, failing or answers with no sources passes the query to the next one; a
@@ -16,7 +17,6 @@
  * The action brain's `web_search` is registered here too (`registerWebSearch`): DSH's tool, built from DSH's own
  * validation, output text, cards and guidance, with 10 sources and one more argument, `detail: "titles"`. */
 import { WebError } from '@deepseek-ai/dsh-web';
-import { ExaSearchProvider } from '@deepseek-ai/dsh-web-search-exa';
 import { credentialRef } from '@deepseek-ai/dsh-credentials';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { formatSearchOutput, presentSearchCall, presentSearchResult, searchMetaFromValue,
@@ -30,6 +30,9 @@ export const SEARXNG_DEFAULTS = { cooldown_seconds: 30, rest_minutes: 15, timeou
 export const GEMINI_DEFAULTS = { model: 'gemini-3.5-flash-lite', base_url: 'https://generativelanguage.googleapis.com/v1beta',
   timeout_seconds: 20 };
 const GEMINI_REDIRECT = 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/';
+export const EXA_DEFAULTS = { base_url: 'https://api.exa.ai', search_type: 'auto' };
+// The client name every Exa request carries.
+const EXA_USER_AGENT = 'deepseek-harness/0.0.1';
 
 /** The providers registered on the seam, by id. ctx.web exposes no lookup by id; the pinned DSH keeps them in this
  * map (a contract test guards it). */
@@ -91,6 +94,21 @@ export function geminiRetryAt(body, now) {
   const delay = details.map(detail => /^(\d+(?:\.\d+)?)s$/.exec(String(detail?.retryDelay ?? ''))).find(Boolean);
   return now + (delay ? Math.ceil(Number(delay[1])) : 60) * 1000;
 }
+
+/** Exa's results as the seam's sources: the first non-blank highlight is the snippet, and a result without one is
+ * dropped (nothing else could be its snippet); `publishedDate` is the publication time. Exa gives no answer text. */
+export function exaResult(body) {
+  const sources = [];
+  for (const item of body?.results ?? []) {
+    const snippet = item.highlights?.find(highlight => highlight.trim().length > 0);
+    if (snippet === undefined) continue;
+    sources.push({ url: item.url, ...(item.title != null && item.title.length > 0 ? { title: item.title } : {}), snippet,
+      ...(item.publishedDate != null && item.publishedDate.length > 0 ? { publishedAt: item.publishedDate } : {}) });
+  }
+  return { sources, truncated: false };
+}
+
+const aborted = error => error instanceof DOMException && error.name === 'AbortError';
 
 /** Each source's snippet at most `limit` characters, cut with an ellipsis; nothing else changes. */
 export function capSnippets(result, limit) {
@@ -219,9 +237,38 @@ export class OrderedSearch {
     const ref = options.api_key?.$secret;
     const apiKey = typeof ref === 'string' ? await this.secret(ref) : undefined;
     if (!apiKey) return { skipped: 'no API key' };
-    const provider = new ExaSearchProvider({ apiKey, baseURL: options.base_url || 'https://api.exa.ai',
-      searchType: options.search_type || 'auto', highlightsPerResult: 1 });
-    return { result: await provider.search(request, signal) };
+    let response;
+    try {
+      response = await this.fetch(`${options.base_url || EXA_DEFAULTS.base_url}/search`, {
+        method: 'POST', redirect: 'error',
+        headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', accept: 'application/json',
+          'user-agent': EXA_USER_AGENT },
+        body: JSON.stringify({ query: request.query, type: options.search_type || EXA_DEFAULTS.search_type,
+          contents: { highlights: { highlightsPerUrl: 1 } },
+          ...(request.maxResults !== undefined ? { numResults: request.maxResults } : {}) }),
+        ...(signal !== undefined ? { signal } : {}),
+      });
+    } catch (error) {
+      if (aborted(error)) throw new WebError('Exa search aborted', 'WEB_ABORTED', { cause: error });
+      throw new WebError(`Exa search request failed: ${String(error)}`, 'WEB_PROVIDER_ERROR', { cause: error });
+    }
+    if (!response.ok) {
+      let message = `Exa API error (HTTP ${response.status})`;
+      try {
+        const parsed = await response.json();
+        const detail = parsed.error ?? parsed.message;
+        if (detail !== undefined && detail.length > 0) message = detail;
+      } catch (error) {
+        if (aborted(error)) throw new WebError('Exa search aborted', 'WEB_ABORTED', { cause: error });
+      }
+      throw new WebError(message, 'WEB_PROVIDER_ERROR');
+    }
+    try {
+      return { result: exaResult(await response.json()) };
+    } catch (error) {
+      if (aborted(error)) throw new WebError('Exa search aborted', 'WEB_ABORTED', { cause: error });
+      throw new WebError(`Exa returned an unprocessable response body: ${String(error)}`, 'WEB_PROVIDER_ERROR', { cause: error });
+    }
   }
 }
 

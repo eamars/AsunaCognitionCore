@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import WebRuntime from '@deepseek-ai/dsh-web';
 import { WEB_SEARCH_MAX_QUERIES } from '@deepseek-ai/dsh-tool-web';
+import http from 'node:http';
 import { OrderedSearch, registered, registerWebSearch, localStamp, searxngResult, geminiRetryAt, nextPacificMidnight, SEARCH_PROVIDER_ID } from '../src/search.js';
 
 const SEARX = { url: 'http://searx.invalid:8080/search', engines: ['bing', 'yandex'], cooldown_seconds: 30, rest_minutes: 15 };
@@ -99,16 +100,38 @@ test('a cancelled call stops instead of falling through', async () => {
   assert.deepEqual(h.fallback, []);
 });
 
-test('Exa runs through DSH\'s provider with the referenced credential', async t => {
-  const h = harness({ search: { order: ['exa'], exa: { api_key: { $secret: 'EXA_API_KEY' } } }, secrets: { EXA_API_KEY: 'k' } });
-  const original = globalThis.fetch;
-  t.after(() => { globalThis.fetch = original; });
-  let headers;
-  globalThis.fetch = async (url, init) => { headers = init.headers;
-    return new Response(JSON.stringify({ results: [{ url: 'https://exa.example/1', title: 'E', highlights: ['h'] }] }), { status: 200 }); };
+test('Exa: one POST /search with the referenced key, the first highlight as the snippet; an error answer names its detail', async t => {
+  const asked = [];
+  const answers = [[200, { results: [
+    { url: 'https://exa.example/1', title: 'E', highlights: ['  ', 'h'], publishedDate: '2026-10-01T00:00:00.000Z' },
+    { url: 'https://exa.example/2', title: '', highlights: [] }] }], [401, { error: 'bad key' }]];
+  const server = http.createServer((request, response) => {
+    let body = '';
+    request.on('data', chunk => { body += chunk; });
+    request.on('end', () => {
+      asked.push({ method: request.method, url: request.url, headers: request.headers, body: JSON.parse(body) });
+      const [status, answer] = answers.shift();
+      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const exa = { api_key: { $secret: 'EXA_API_KEY' }, base_url: `http://127.0.0.1:${server.address().port}` };
+  const h = harness({ search: { order: ['exa'], exa }, secrets: { EXA_API_KEY: 'k' } });
+  h.provider.fetch = globalThis.fetch;
   const result = await h.provider.search({ query: 'q', maxResults: 4 });
-  assert.equal(result.sources[0].url, 'https://exa.example/1');
-  assert.equal(new Headers(headers).get('authorization'), 'Bearer k');
+  assert.deepEqual(result, { sources: [{ url: 'https://exa.example/1', title: 'E', snippet: 'h',
+    publishedAt: '2026-10-01T00:00:00.000Z' }], truncated: false });
+  assert.equal(asked[0].method, 'POST');
+  assert.equal(asked[0].url, '/search');
+  assert.equal(asked[0].headers.authorization, 'Bearer k');
+  assert.equal(asked[0].headers['content-type'], 'application/json');
+  assert.equal(asked[0].headers.accept, 'application/json');
+  assert.equal(asked[0].headers['user-agent'], 'deepseek-harness/0.0.1');
+  assert.deepEqual(asked[0].body, { query: 'q', type: 'auto', contents: { highlights: { highlightsPerUrl: 1 } }, numResults: 4 });
+  await assert.rejects(h.provider.search({ query: 'r' }), error => error.code === 'WEB_PROVIDER_UNAVAILABLE'
+    && /exa: failed: bad key/.test(error.message));
+  assert.deepEqual(asked[1].body, { query: 'r', type: 'auto', contents: { highlights: { highlightsPerUrl: 1 } } });
 });
 
 test('SearXNG answers and dates map to the seam', () => {

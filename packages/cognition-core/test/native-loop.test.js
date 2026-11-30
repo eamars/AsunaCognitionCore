@@ -65,9 +65,11 @@ async function harness(t, finish = 'stop', composition) {
   core.worker = { async call(method, args) {
     if (method === 'role_tool_specs') return [];          // her tools for the session: none in these fixtures
     business.push({ method, args });
+    // Her Web input's stage, as the worker sends it: its conversation's binding and the message ids it answers.
     if (method === 'input') await core.onEvent({ kind: 'stage', session_id: args.session_id,
-      token: 'stage-' + args.session_id, phase: 'TURN', lane: 'character',
-      system: 'Current persona from existing state: ' + args.session_id, text: 'Internal context' });
+      token: 'stage-' + args.session_id, phase: 'TURN', lane: 'character', binding: { scene_id: 'local-scene' },
+      inputs: args.message_ids, system: 'Current persona from existing state: ' + args.session_id,
+      text: 'Internal context' });
     if (method === 'result') await core.onEvent({ kind: 'turn_done', session_id: stages.get(args.token) ?? args.token.slice(6) });
     return { accepted: true };
   } };
@@ -84,11 +86,23 @@ async function harness(t, finish = 'stop', composition) {
   return { ctx, core, requests, business, create, entered, notes, imageNote: fn => { note = fn; } };
 }
 
+/** A Web message's whole path: its hand-over to the worker, then the turn of the stage that answers it. */
+async function settled(core, agent) {
+  for (let i = 0; i < 200; i++) {
+    await core.state(agent.session.id).handing;
+    await agent.whenIdle();
+    await new Promise(resolve => setTimeout(resolve, 2));
+    const state = core.state(agent.session.id);
+    if (agent.status === 'idle' && !state.current && !state.queue.length) return;
+  }
+  assert.fail('the conversation did not settle');
+}
+
 test('first native request has persona; one real input and no duplicate assistant history', async t => {
   const h = await harness(t);
   const role = await h.create('role');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Human input' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   assert.equal(h.requests.length, 1, JSON.stringify(role.session.snapshotEvents().filter(event => event.type === 'turn/end')));
   assert.match(JSON.stringify(h.requests[0].messages), /Current persona from existing state/);
   assert.equal(h.business.filter(x => x.method === 'input').length, 1);
@@ -97,7 +111,8 @@ test('first native request has persona; one real input and no duplicate assistan
   assert.equal(events.filter(x => x.type === 'user/message' && x.data.source.kind === 'user').length, 1);
   assert.equal(events.filter(x => x.type === 'user/message' && x.data.source.kind === 'asuna').length, 1);
   const stage = events.find(x => x.type === 'asuna/stage');
-  assert.deepEqual(stage.data, { turn: 1, step: 1, operation: 'stage-role', lane: 'character', phase: 'TURN' });
+  // Turn 1 is the one her message woke: it claimed nothing and made no request; her stage's turn is the next.
+  assert.deepEqual(stage.data, { turn: 2, step: 1, operation: 'stage-role', lane: 'character', phase: 'TURN' });
   assert.equal(events.find(x => x.type === 'user/message' && x.data.source.kind === 'asuna').data.source.lane, 'character');
   assert.ok(stage.seq < events.find(x => x.type === 'assistant/message').seq);
   assert.equal(h.business.find(x => x.method === 'result').args.result.content, 'actual native assistant event');
@@ -121,7 +136,7 @@ test('native max-token finish remains incomplete at the business boundary', asyn
   const h = await harness(t, 'max-tokens');
   const role = await h.create('role');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Input' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   assert.equal(h.business.find(x => x.method === 'result').args.result.finish_reason, 'length');
 });
 
@@ -131,7 +146,7 @@ test('one standing preset serves two role agents without sharing input or person
   const second = await h.create('role-two');
   for (const agent of [first, second]) agent.followup(createUserMessage({ source: { kind: 'user' },
     content: [{ type: 'text', text: 'Input for ' + agent.id }] }));
-  await Promise.all([first.whenIdle(), second.whenIdle()]);
+  await Promise.all([settled(h.core, first), settled(h.core, second)]);
   assert.equal(h.requests.length, 2);
   for (const id of ['role-one', 'role-two']) {
     const request = h.requests.find(x => JSON.stringify(x.messages).includes('Input for ' + id));
@@ -175,7 +190,7 @@ test('T0.5 role system prompt is exactly the worker render, without harness iden
   h.ctx.systemPrompt.context({ name: 'fixture-runtime-context', order: 1, text: 'RUNTIME_CONTEXT_FIXTURE' });
   const role = await h.create('role');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Human input' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   const ordinary = await h.create('ordinary', false);
   ordinary.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Ordinary input' }] }));
   await ordinary.whenIdle();
@@ -221,7 +236,7 @@ test('T6.4 the action brain question runs as her turn in the idle role session w
   assert.equal(state.current, null);
   assert.equal(state.waiter, null, 'the worker ended her answering turn (turn_done)');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'Human input' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   assert.equal(h.business.filter(x => x.method === 'input').length, 1);
   assert.equal(h.business.filter(x => x.method === 'result').length, 2);
   releaseTool();
@@ -382,12 +397,12 @@ test('the restore that brought back the calling line\'s words is the last to sen
     .map(event => ({ seq: event.seq, sent: JSON.parse(event.data.content[0].text.split('\n')[1]) }));
   plan.push('all');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'one' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   const [first] = restores();
   assert.equal(first?.sent.event?.text, '看图', 'the line was taken: its words come back with the restore');
   plan.push('kept');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'two' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   assert.equal(n, 2, 'both compactions ran');
   assert.ok(role.session.surface.nodes.includes(first.seq), 'the first restore is still in view');
   assert.deepEqual(restores().slice(1).filter(restore => 'text' in (restore.sent.event ?? {})), [],
@@ -416,7 +431,8 @@ async function rootsHarness(t, wire, refused) {
     if (method === 'roots.tally' || method === 'roots.refused') return { kept: true };
     if (method === 'input') {
       await h.core.onEvent({ kind: 'stage', session_id: args.session_id, token: 'stage-' + args.session_id, phase: 'TURN',
-        lane: 'character', system: 'Persona. 你的源码在 ' + WIN.workspace + BS + 'packages', text: 'Internal context' });
+        lane: 'character', binding: { scene_id: 'local-scene' }, inputs: args.message_ids,
+        system: 'Persona. 你的源码在 ' + WIN.workspace + BS + 'packages', text: 'Internal context' });
       return { accepted: true };
     }
     return call(method, args);
@@ -441,7 +457,7 @@ test('ADR-098: her requests carry zero roots and zero user names; the action bra
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text',
     text: '看 ' + WIN.home + BS + 'Desktop' + BS + 'a.txt 和 ' + JSON.stringify(WIN.workspace + BS + 'src')
       + '，whoami 是 ' + WIN.user }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   const action = await h.open('action', 'asuna-action', 'ordinary');
   action.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'do ' + WIN.workspace }] }));
   await action.whenIdle();
@@ -475,7 +491,7 @@ test('ADR-108 A11: her request carries no working directory; the action brain\'s
   };
   const role = await open('role', 'asuna', 'asuna');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'hello' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   const action = await open('action', 'asuna-action', 'ordinary');
   action.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'do it' }] }));
   await action.whenIdle();
@@ -491,7 +507,7 @@ test('ADR-098: without a table her lane is refused with the coded fault and one 
   for (const id of ['role', 'role-two']) {
     const role = await h.open(id, 'asuna', 'asuna');
     role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'hello' }] }));
-    await role.whenIdle();
+    await settled(h.core, role);
   }
   assert.equal(h.requests.length, 0, 'nothing of hers reached the model');
   const failed = h.calls.filter(x => x.method === 'result' && x.args.error);
@@ -516,7 +532,7 @@ test("ADR-098: the image note's path is contracted in her request only (DSH's fs
     { imageHostPath: () => host }, path => adapterScope.get('fs')?.processPathFromHostPath(path), ref)));
   const role = await h.open('role', 'asuna', 'asuna');
   role.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'look' }] }));
-  await role.whenIdle();
+  await settled(h.core, role);
   const action = await h.open('action', 'asuna-action', 'ordinary');
   action.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'open it' }] }));
   await action.whenIdle();
@@ -600,9 +616,10 @@ test("a gate question and her group turns run at their stage's own level through
     if (method === 'role_tool_specs') return [];
     if (method === 'stage.valid') return { valid: true };
     if (method === 'session') return group;
-    // Local input in the group's conversation is admitted with its stage, inside the step DSH already prepared.
+    // Local input in the group's conversation: the worker's stage that answers it, with the message ids it answers.
     if (method === 'input') await core.onEvent({ kind: 'stage', session_id: args.session_id, lane: 'character',
-      scene_kind: 'group', phase: 'TURN', token: 'turn-input', text: 'typed here', system: 'persona', binding: group });
+      scene_kind: 'group', phase: 'TURN', token: 'turn-input', text: 'typed here', system: 'persona', binding: group,
+      inputs: args.message_ids });
     if (method === 'result') {
       results.get(args.token)?.(args);
       if (args.token.startsWith('turn-')) setImmediate(() => core.onEvent({ kind: 'turn_done', session_id: group._id }));
@@ -642,15 +659,14 @@ test("a gate question and her group turns run at their stage's own level through
   // A level changed on the settings card applies to the next turn: the program's own selection is not deliberate.
   core.efforts = { attend: 'low', group: 'low' };
   assert.equal(await turn('turn-2'), 'low');
-  // A stage known only when its input is admitted goes on the level the step was prepared with, never an error;
-  // the next turn takes the stage's own.
+  // Local input's stage is known before its turn, like any other: its first request is at the stage's own level.
   const agent = h.ctx.agents.get(group._id);
   core.efforts = { attend: 'low', group: 'medium' };
   const typed = done('turn-input');
   agent.followup(createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'typed here' }] }));
   assert.equal((await typed).error, undefined, (await typed).error);
-  await agent.whenIdle();
-  assert.equal(effortOf(group._id).at(-1), 'low');
+  await settled(h.core, agent);
+  assert.equal(effortOf(group._id).at(-1), 'medium');
   assert.equal(await turn('turn-4'), 'medium');
   // A model chosen in DSH for this conversation lasts until its next step: the program's route is selected over it
   // (ADR-121), and the session's last selection is the program's.
@@ -660,7 +676,9 @@ test("a gate question and her group turns run at their stage's own level through
   const ours = new Set(events.filter(e => e.type === 'asuna/route').map(e => e.data.selection_seq));
   assert.ok(ours.has(events.findLast(e => e.type === 'model/selection').seq), "the last selection is the program's");
   const ends = agent.session.snapshotEvents().filter(e => e.type === 'turn/end').map(e => e.data.reason?.kind);
-  assert.deepEqual(ends, Array(5).fill('completed'));
+  // Five stage turns, and the one the typed line woke, which made no request.
+  assert.deepEqual(ends, Array(6).fill('completed'));
+  assert.equal(effortOf(group._id).length, 5);
 });
 
 

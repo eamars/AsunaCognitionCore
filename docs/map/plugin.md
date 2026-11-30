@@ -261,7 +261,6 @@ A model that refuses a picture must not end her turn, nor leave the conversation
 The Host plugin's core: `CognitionCore` starts the Python worker and runs the turns it prepares in her native DSH sessions, with her role and action tools served by the worker.
 
 - def `ERRAND_ROOM` — Room an errand's notice and turn take on top of the conversation it copies (ADR-066), in DSH's token measure.
-- def `another` — While her Web input is admitted (`inputs`, its message ids), a stage that answers no Web input of hers (a beat, a channel line, a task's result: `inputs` empty) is another's and waits; one that answers a Web input is the answer, whichever o
 - def `failureText` — A failed turn as the worker records it: one line led by its code, so the program names it by its code and never by what the error text carries; a broken step requested again once and broken again is marked (faults.RETRIED_MARK).
 - def `completedPrefix` — The end of a session's last completed turn, with the standalone events after it (DSH's own default fork cut), or undefined when no turn has completed.
 - def `name`
@@ -317,7 +316,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `validateSettings`
   - `applySettings`
   - `state`
-  - `next` — The worker's next event for this conversation: a stage queued behind is taken first, unless `inputs` is given (her own input being admitted: only the worker's answer to those messages, never a stage that waits).
+  - `next` — The worker's next event for this conversation: a stage queued behind is taken first.
   - `message`
   - `restored` — A compaction committed since her notice was composed: what of its context the surface (with the messages this step adds) no longer shows, as a follow-up notice (under the intake, after a lines message of the rows that fell out, when any did
   - `drawIntake` — A composed context drawn in the intake (intake.js).
@@ -348,8 +347,10 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `barred` — A refusal by the access table that the plugin made where it runs (a tool the task was not given for its origin, a local address its fetch reached): recorded by the worker for her review (access.record), never waited on and never a failure o
   - `deny` — A denial the worker returned for a call whose body ran: kept for the door, which returns it as it is.
   - `attachPreset`
-  - `admit` — A role turn's claimed input, admitted once per step: the worker answers with the stage (its persona and its tools).
-  - `attachRole` — Her mind's tools in a role session (ADR-011 §5.1); each turn exposes some of them (exposed()).
+  - `takeIn` — ADR-037 T1: her Web messages never wait in DSH's inbox.
+  - `handIn` — Hands her Web messages to the worker (`input`, with the pictures attached to them), after any that an earlier hand-over of this conversation could not give.
+  - `offerTools` — ADR-037 T1: the tools her Agent's next step offers: the stage's (what exposed() reads), or none without a stage.
+  - `attachRole` — Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the ones its stage lists (offerTools).
   - `attachAction`
   - `dispose`
 - def `apply`
@@ -643,14 +644,6 @@ Business validation around DSH's authoritative revisioned settings store.
 Read only this action's native spill directory; never widen its workspace.
 
 - def `readSpill`
-
-## `steer.js`
-
-[packages/cognition-core/src/steer.js](../../packages/cognition-core/src/steer.js)
-
-Steer in her role sessions (owner 2026-10-06). Her turn takes a person's words only at a turn's start, through the worker, with the program's context (index.js, system-prompt/assemble); a message steered into a running turn used to fail that turn. It now waits as the next turn instead, exactly where Queue would have put it. Her program's own stage notes (source `asuna`) and platform lines keep their own delivery.
-
-- def `holdSteeredInput` — Steer in her role sessions (owner 2026-10-06).
 
 ## `summary.js`
 

@@ -1,6 +1,7 @@
 // ADR-127 on the installed DSH loop: one copy of a stage's message (S1), a stage current only in the turn that answers
-// it (S2), her Web turn stepping aside for a stage held back (S3), and a malformed step requested again once (R1).
-// Inference is a scripted fixture adapter. The worker double keeps the real worker's order where S3 is tested: one
+// it (S2), her Web messages carried by the stage that answers them (S3), and a malformed step requested again once
+// (R1); and ADR-037 T1: a step offers its stage's tools, and her Web message reaches the worker before any turn takes
+// it. Inference is a scripted fixture adapter. The worker double keeps the real worker's order where S3 is tested: one
 // episode at a time, so her input is answered only after the result of a stage it sent before.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +17,11 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
 import Loader from '@deepseek-ai/cordis-plugin-loader';
 import { AgentPresetRegistry } from '@deepseek-ai/dsh-agent-preset-registry';
-import { CognitionCore, another, failureText } from '../src/index.js';
+import { CognitionCore, failureText } from '../src/index.js';
 
-/** Each request takes the next answer: 'ok', a failure code, or a promise the answer waits for first. */
-async function harness(t, answers, onInput, onResult) {
+/** Each request takes the next answer: 'ok', a failure code, or a promise the answer waits for first. `specs`: her
+ * tools in this conversation, as the worker gives them. */
+async function harness(t, answers, onInput, onResult, specs = []) {
   const ctx = new Context();
   new LlmRuntime(ctx); new SessionStore(ctx); new SessionProjectionRegistry(ctx);
   await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
@@ -27,10 +29,11 @@ async function harness(t, answers, onInput, onResult) {
   await ctx.plugin(NativeToolRegistry);
   new Loader(ctx, { baseUrl: import.meta.url });
   await start(new AgentPresetRegistry(ctx, { default: 'asuna', selectedDefault: { get: () => undefined } }));
-  const requests = [];
+  const requests = [], tools = [];
   class Adapter extends LlmAdapter {
     async *stream(options) {
       requests.push(JSON.stringify(options.messages));
+      tools.push((options.tools ?? []).map(tool => tool.name));
       let answer = answers.shift() ?? 'ok';
       if (answer instanceof Promise) answer = await answer;
       if (answer === 'ok') {
@@ -48,7 +51,7 @@ async function harness(t, answers, onInput, onResult) {
   ctx.provide('asuna', core);
   const results = [];
   core.worker = { async call(method, args) {
-    if (method === 'role_tool_specs') return [];
+    if (method === 'role_tool_specs') return specs;
     if (method === 'input') await onInput?.(core, args);
     if (method === 'result') {
       results.push(args);
@@ -63,7 +66,7 @@ async function harness(t, answers, onInput, onResult) {
   const handle = await ctx.agents.create({ sessionId: 'role', agentOptions: { provider: 'fixture', model: 'one-model' },
     setup: async scope => { await ctx.agentPresets.mount(scope, 'asuna'); } });
   handles.push(handle);
-  return { core, requests, results, role: handle.agent };
+  return { core, requests, tools, results, role: handle.agent };
 }
 
 const stage = (token, extra = {}) => ({ kind: 'stage', session_id: 'role', token, phase: 'TURN', lane: 'character',
@@ -75,6 +78,9 @@ const until = async (check, what) => {
   assert.ok(check(), what);
 };
 const human = text => createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text }] });
+/** Two tools of hers, as the worker's role_tool_specs gives them. */
+const SPECS = ['speak', 'stay_silent'].map(name => ({ name, description: name + ' fixture',
+  parameters: { text: { type: 'string' } } }));
 const count = (text, part) => text.split(part).length - 1;
 /** The real worker's order: her input waits behind the episode whose stage it sent first; its answer comes after
  * that stage's result. */
@@ -179,25 +185,49 @@ test('S2: a stage arriving while a turn with no stage runs waits, and is answere
   assert.deepEqual(h.results.map(r => [r.token, r.result?.content]), [['s2', 'answer 2']]);
 });
 
-test('S3: another stage arriving while her Web turn waits: the turn steps aside, the stage runs, her message comes with its answer', async t => {
+test('T1: her Web message on an idle agent goes to the worker; the turn it woke makes no request, and the first request of the stage that answers it offers that stage\'s tools and carries her message once', async t => {
+  const answer = (core, args) => core.onEvent(stage('web', { inputs: args.message_ids, tools: ['speak'] }));
+  const h = await harness(t, [], answer, null, SPECS);
+  assert.equal(h.role.status, 'idle');
+  h.role.followup(human('Human input'));
+  await until(() => h.results.length === 1, 'answered');
+  await settled(h.role);
+  assert.equal(h.requests.length, 1, 'only the stage\'s turn asked the model');
+  assert.deepEqual(of(h.role, 'turn/end').map(e => e.data.reason.kind), ['completed', 'completed']);
+  assert.deepEqual(h.tools[0], ['speak'], 'the stage\'s tools, not every tool of hers');
+  assert.equal(count(h.requests[0], 'Human input'), 1);
+  assert.ok(h.requests[0].includes('stage text web'));
+  assert.deepEqual(of(h.role, 'asuna/input-returned').map(e => e.data), [{ operation: 'web', messages: 1 }]);
+  assert.equal(h.core.state('role').handed.size, 0);
+});
+
+test('T1: a stage the worker starts offers its own tools from its first request, and the next stage its own', async t => {
+  const h = await harness(t, [], null, null, SPECS);
+  await h.core.onEvent(stage('line', { tools: ['stay_silent'] }));
+  await settled(h.role);
+  await h.core.onEvent(stage('beat', { tools: ['speak', 'stay_silent'] }));
+  await settled(h.role);
+  assert.equal(h.requests.length, 2);
+  assert.deepEqual(h.tools, [['stay_silent'], ['speak', 'stay_silent']]);
+});
+
+test('S3: her Web message handed while the worker still owes an earlier stage: that stage runs in its own turn, then her message with its answer', async t => {
   const worker = serial();
   const h = await harness(t, [], (core, args) => worker.onInput(core, args, stage('beat', { inputs: [] })),
     worker.onResult);
   h.role.followup(human('Human input'));
-  await until(() => h.results.length === 2, 'both answered (on the code before S3 this never ends)');
+  await until(() => h.results.length === 2, 'both answered');
   await settled(h.role);
   assert.deepEqual(h.results.map(r => r.token), ['beat', 'web']);
-  assert.equal(h.requests.length, 2, 'the turn that stepped aside made no request');
+  assert.equal(h.requests.length, 2, 'the turn her message woke made no request');
   assert.ok(h.requests[0].includes('stage text beat') && !h.requests[0].includes('Human input'));
   assert.equal(count(h.requests[1], 'Human input'), 1);
   assert.ok(h.requests[1].includes('stage text web'));
-  assert.deepEqual(of(h.role, 'asuna/input-stepped-aside').map(e => e.data), [{ operation: 'beat', messages: 1 }]);
   assert.deepEqual(of(h.role, 'asuna/input-returned').map(e => e.data), [{ operation: 'web', messages: 1 }]);
-  assert.equal(of(h.role, 'turn/end')[0].data.reason.kind, 'blocked');
   assert.equal(h.core.state('role').handed.size, 0);
 });
 
-test('S3: a stage already waiting when her Web turn begins: the turn steps aside at once', async t => {
+test('S3: her Web message during another stage\'s turn goes to the worker at once; the stage waiting behind runs first', async t => {
   let release;
   const gate = new Promise(resolve => { release = () => resolve('ok'); });
   const worker = serial();
@@ -206,40 +236,25 @@ test('S3: a stage already waiting when her Web turn begins: the turn steps aside
     source: { kind: 'asuna', form: 'notice', summary: 'asuna:character:TURN', operation: 'old', lane: 'character', phase: 'TURN' } }));
   while (h.requests.length === 0) await new Promise(resolve => setTimeout(resolve, 2));
   await h.core.onEvent(stage('beat', { inputs: [] }));      // waits behind the running turn
-  h.role.followup(human('Human input'));                     // her next turn, begun while the beat still waits
+  h.role.followup(human('Human input'));                     // while that turn runs
+  assert.equal(h.role.inbox.nextTurn.length, 0, 'not left in DSH\'s inbox for the next turn to claim');
+  await until(() => worker.ids, 'handed to the worker while the turn runs');
   release();
-  await until(() => h.results.length === 2, 'both answered (on the code before S3 this never ends)');
+  await until(() => h.results.length === 2, 'both answered');
   await settled(h.role);
   assert.deepEqual(h.results.map(r => r.token), ['beat', 'web']);
   assert.ok(h.requests[1].includes('stage text beat') && !h.requests[1].includes('Human input'));
   assert.equal(count(h.requests[2], 'Human input'), 1);
-  assert.deepEqual(of(h.role, 'asuna/input-stepped-aside').map(e => e.data), [{ operation: 'beat', messages: 1 }]);
 });
 
-test('S3: a Web turn stopped while it waits: its message comes with the answer that starts on its own', async t => {
-  const worker = serial();
-  const h = await harness(t, [], (core, args) => worker.onInput(core, args));
-  h.role.followup(human('Human input'));
-  await until(() => h.core.state('role').waiter, 'waiting for the worker');
-  h.role.cancel({ kind: 'user' });
-  await settled(h.role);
-  assert.equal(h.requests.length, 0);
-  await h.core.onEvent(stage('web', { inputs: worker.ids }));
-  await until(() => h.results.length === 1, 'answered');
-  await settled(h.role);
-  assert.equal(count(h.requests[0], 'Human input'), 1);
-  assert.ok(h.requests[0].includes('stage text web'));
-  assert.deepEqual(of(h.role, 'asuna/input-returned').map(e => e.data), [{ operation: 'web', messages: 1 }]);
-});
-
-test('S3: her message waiting behind a turn that stepped aside comes after the held stage, never into its turn', async t => {
+test('S3: two Web messages handed while an earlier stage is owed: that stage\'s turn carries neither; the first answer carries both, each once', async t => {
   const inputs = []; let n = 0;
   const h = await harness(t, [], async (core, args) => { inputs.push(args.message_ids); },
     async (core) => { if (inputs.length) await core.onEvent(stage('web' + (++n), { inputs: inputs.shift() })); });
   h.role.followup(human('First words'));
-  await until(() => h.core.state('role').waiter, 'her first turn waits for the worker');
-  h.role.followup(human('Second words'));                    // waits as her next turn
-  await h.core.onEvent(stage('beat', { inputs: [] }));       // the worker's earlier work: the first turn steps aside
+  h.role.followup(human('Second words'));
+  await until(() => inputs.length === 2, 'both handed to the worker');
+  await h.core.onEvent(stage('beat', { inputs: [] }));       // the worker's earlier work
   await until(() => h.results.length === 3, 'all answered');
   await settled(h.role);
   assert.deepEqual(h.results.map(r => r.token), ['beat', 'web1', 'web2']);
@@ -268,12 +283,7 @@ test('S2: a waiting stage whose episode the worker gave up on is dropped, not ru
   assert.deepEqual(of(h.role, 'asuna/stage-dropped').map(e => e.data), [{ operation: 'late', reason: 'STAGE_TIMEOUT' }]);
 });
 
-test('another and failureText', () => {
-  assert.equal(another({ inputs: [] }, ['m1']), true, 'a beat while her input is admitted waits');
-  assert.equal(another({ inputs: ['m0'] }, ['m1']), false, 'an answer to an earlier message of hers is still her answer');
-  assert.equal(another({ inputs: ['m1'] }, ['m1']), false);
-  assert.equal(another({}, ['m1']), false);
-  assert.equal(another({ inputs: [] }, null), false);
+test('failureText', () => {
   const session = { snapshotEvents: () => [] };
   assert.equal(failureText(session, Object.assign(new Error('multi\nline'), { code: 'TIMEOUT' })), 'TIMEOUT: Error: multi line');
   assert.equal(failureText(session, new Error('plain')), 'Error: plain');

@@ -272,6 +272,23 @@ test('S3: two Web messages handed while an earlier stage is owed: that stage\'s 
   assert.equal(count(h.requests[2], 'Second words'), 1);
 });
 
+test('T1: before her first turn, the turn a Web message wakes sends nothing; the platform lines waiting there wait for her next stage, whose first request carries them', async t => {
+  const answer = (core, args) => core.onEvent(stage('web', { inputs: args.message_ids }));
+  const h = await harness(t, [], answer);
+  // A conversation with no turn yet keeps its received lines in the next-step inbox (navigation.js).
+  const line = createUserMessage({ source: { kind: 'user', channel: 'qq', receipt: 'r1' },
+    content: [{ type: 'text', text: 'platform line' }] });
+  h.role.inbox.append('next-step', line);
+  h.role.followup(human('Human input'));
+  await until(() => h.results.length === 1, 'answered');
+  await settled(h.role);
+  assert.equal(h.requests.length, 1, 'no request without a stage');
+  assert.deepEqual(of(h.role, 'turn/end').map(e => e.data.reason.kind), ['completed', 'completed']);
+  assert.ok(h.requests[0].includes('stage text web'));
+  assert.equal(count(h.requests[0], 'platform line'), 1);
+  assert.equal(count(h.requests[0], 'Human input'), 1);
+});
+
 test('T1: a Web message the worker refuses ends one turn in an error with its code; no later turn carries it, and the next one goes through', async t => {
   let refuse = true;
   const answer = async (core, args) => {

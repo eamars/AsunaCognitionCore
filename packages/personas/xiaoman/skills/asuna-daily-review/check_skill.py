@@ -7,6 +7,7 @@
    「改不改」三答案、四个落口、「夜间回合的边界」三拍与时间顺序都在；发起／回复归类的本机口径（`reply_to` 不可当机械锚点、归类须标「手判」）与「查空只报查过哪些面」也在；
 2b. 一份反向名单 STALE：旧口径的原句被抄回正文就红（正向断言查不出这种事）；
 2c. v3 读数与回流（V3 组）：四条读数名目、内部词只用词表正本那一把尺、④ 的先探测再展开那一格（默认报「量不到」、第二条禁令（不许写成「数据不够」或等补载体那一类）、唯一出口（那一拍当场留下东西才报）、不算进「数据不够」、不豁免禁拿 0 出站当证据、两跑腿号在位；旧「载体未启用」字面另有反向钉，只许活在那条禁令那一行）、d 维整场只剩 owner 判「不判」、回流三样与「今日空转」都在；
+2d. 喂回去的凭据（REFLOW_EVIDENCE 组）：写新节不等于那一拍在身上、`append_section`／`set_tags` 不刷新「最后用到」、全仓只有 `memory_tiers.py` 两处写 `last_use_at`、展示折那把尺与掉随身名额那把尺不同、凭据要当拍 manifest 里那条 `doc:slug#sid`、只拿到修订号报「写进去了，没验到在身上」、三把尺分开报与「拿一把顶另一把算取数错」都在；
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
 4. 没有占位符残留；随书 CHANGELOG.md 首条是「10-30 新建：金主委托每日自省」。
@@ -227,6 +228,27 @@ V3 = [
     ("v3_reflow_action_brain_no_write", "行动脑在报告里只列这三样的候选落点"),
 ]
 
+# 12-01 加：回流凭据那一格（正文「读数与回流口径（v3）」节里紧跟「回流硬口径」那一段）单独一组钉。
+# 形状照这本既有体例：(钉名, 正文里能照抄的字面)。拆掉那一段只红这一组，不与 V3 合成一发。
+REFLOW_EVIDENCE = [
+    ("v3_reflow_ev_heading", "**喂回去的凭据加一格（实测）**"),
+    ("v3_reflow_ev_written_not_worn", "**不等于那一拍它在我身上**"),
+    ("v3_reflow_ev_no_touch_last_use", "**都不刷新「最后用到」**"),
+    ("v3_reflow_ev_two_writers_only", "`memory_tiers.py` 里 `memorable()`／`surfaced()` 两处写 `last_use_at`"),
+    ("v3_reflow_ev_display_scale", "`max(last_use_at, recalled_at, rewritten_at, added)`"),
+    ("v3_reflow_ev_slot_scale", "掉随身名额看 `memorable_at`"),
+    ("v3_reflow_ev_scales_differ", "**折尺不等于掉名额的尺**"),
+    ("v3_reflow_ev_report_row", "**报告里「喂回去没有」那一处要算"),
+    ("v3_reflow_ev_manifest", "`context.prepared` 的 manifest 里出现那条 `doc:slug#sid`"),
+    ("v3_reflow_ev_written_phrase", "报成「写进去了，没验到在身上」"),
+    ("v3_reflow_ev_not_counted", "不计入 M"),
+    ("v3_reflow_ev_three_scales", "三把尺分开报"),
+    ("v3_reflow_ev_scale_gear", "**程序卡的档位尺**"),
+    ("v3_reflow_ev_scale_inject", "**库面 `inject` 直量尺**"),
+    ("v3_reflow_ev_scale_slots", "**随身名额尺（10 枚）**"),
+    ("v3_reflow_ev_wrong_scale", "拿其中一把的数去顶另一把的结论，算取数错"),
+]
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
@@ -373,7 +395,7 @@ def main():
     for index, section in enumerate(SECTIONS):
         check("section_%d" % index, ("\n" + section) in ("\n" + body), section)
 
-    for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3):
+    for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3, REFLOW_EVIDENCE):
         for name, token in group:
             check(name, token in body, token)
 

@@ -285,8 +285,14 @@ Staging (stub model, the demo profile, the real Web page):
 - T1b, 16:17: a QQ line (`post.py`) opened a new group conversation; its first request offered the group's 19 tools
   with her stage at step 1, one turn.
 - The schedule session lists her two automation tasks; no console error.
-- Not staged: the action meter and a click on it (B4, S2's second meter) and the inline action view (S4). The demo's
-  home conversation lists no action tools (no workspace grant in its config), so no action session can start there.
+- S4, S2, B4 and the settings card, 18:01 to 18:05 (the demo's home does list `delegate`: its config's `chat` has a
+  person and a workspace; the earlier note that it had none was wrong). Her turn thought, delegated and spoke; the
+  action view showed inline under her words with the brief, "In progress", and on expanding, its live record; the
+  action brain was held, then released: "Done · She has read it", its answer, "The action brain reported back", and
+  her turn on the report. Both context meters showed, and a click on each opened its own breakdown (tool
+  definitions about 2.7K and 4.7K tokens, messages about 0.5K and 5.3K: the stub reports no real usage, so both
+  headers read 0%). The plugin's settings card read the business process ready,
+  Mongo connected, her persona, the channel admission and both brains' routes. No console error.
 - Seen, not T1's: the restart block's `loaded.edited` (a package installed from uncommitted edits) has no words in
   the intake table (`asuna/intake-unknown`).
 
@@ -294,8 +300,17 @@ Staging (stub model, the demo profile, the real Web page):
 
 - Held (owner, 11-30 16:06): no landing before 18:00, and none until he says go; he is low on usage and will not have
   the install run into trouble without big sis there. The branch is otherwise ready to land from `794d1f98b`.
-- Before the landing, on the staging profile with a workspace grant at home: the action brain inline (S4), both
-  meters and a click on the action meter (S2, B4), the settings card; then an independent review of the branch.
+- The owner's go came at 17:59. Staged then (above), then an independent review of the branch.
+- The suite runs on the landing merge with the branch's own `node_modules` (`suite_at.sh`, `SUITE_NODE_MODULES`):
+  the main checkout's are 0.2.2 until the switch. land.py cites that run (`--suite-skip`).
+- land.py's `--between`, while she is stopped, in the main checkout: back up (`switch_backup.py`: the profile's
+  package and lock files, `cordis.patch.yml`, activation and launch records, `schedule.json`, the inline manifest and
+  its three 0.2.2 tarballs, with SHA256SUMS, to `.runtime/private/dsh-023-switch-1130/`), `npm ci`, then
+  `build_dsh_inline.mjs` from the fork checkout at the pin. The launcher's sync at start packs and installs.
+- Rollback: stop, `git revert -m 1` the landing merge, restore the backup's files (the inline manifest and tarballs
+  to `.runtime/adr008/packages/`), `npm ci`, start.
+- T2's TRN-3 idle case is now unused: the DSH session reverts it in the fork's ICD at its next run (not woken for
+  it); the code at the pin does not depend on it.
   Her sessions are `session.v4.jsonl.zstd` already, so 0.2.3 changes no session format; the schedule store is backed
   up before the switch with the rest.
 - Her persona package's `package.json` pins change her package: she is told before the landing. land.py's `--between`

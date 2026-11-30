@@ -194,3 +194,76 @@ in her profile (owner).
   once she runs clean.
 - Her checks after the switch: her package matches main file for file; 28 plans active; her two fetch checks on
   11-05 (ADR-116 progress).
+
+## Fifth run (0.2.3-alpha.3, 2026-11-30)
+
+The owner's words (11-30): "Yes I didn't realize her software stack doesn't support Node 26 after the upgrade. So I
+want you to 1. Update her existing stack to Node 26, verify she is up then. 2. Update the DSH to the pinned version
+from 0.2.3." The DSH upgrade session's pickup list of the same day is the starting map; rows it did not have are
+marked *(found here)*. Fork branch `asuna/0.2.3-alpha.3` at `daea04084f31`: the previous branch's patches, the ICD,
+and ui-chat's main variant passing `inspectRequest`.
+
+### Node 26 (step 1, done 13:54)
+
+The machine moved to Node 26.13.1, and Node 25 and later no longer ship corepack (0.36.0 installed with npm, 13:28);
+her Host was down. Her stack as installed ran on Node 26 without a change: DSH 0.2.2-alpha.3 declares
+`node >=24.9.0`; node-pty 1.2.0-beta.15 and koffi 3.1.1 load and run; `pnpm` is on PATH from the npm-installed
+corepack (11.28.5, resolved offline), which the launcher looks for before corepack next to `node.exe`, and DSH's plugin
+manager runs it through execa (PATHEXT, so `pnpm.cmd`). Started through Explorer at 13:53:41, back 13:54:41
+(`restart-20261130005342`): the same packages, all five selections ACTIVE, worker and adapter up, her line answers,
+no error in host.log. What in the repository still assumed Node 24 is rows N1 and N2.
+
+### Map
+
+| Row | What | Where | Checked by |
+|---|---|---|---|
+| N1 | corepack is looked for next to `node.exe` only, where Node 24 and earlier keep it; from 25 it is an npm global on PATH. Find it on PATH too; with neither pnpm nor corepack, say so in the log | `tools/asuna-launch.mjs` `packageManagerEnv`, `tools/setup_native_profile.py` `with_pnpm`, `launch.test.js` | test; one call on Node 26 with pnpm off PATH |
+| N2 *(found here)* | PowerShell resolves `corepack` to npm's `corepack.ps1`, which the execution policy refuses: the inline build failed at its first step | `tools/build_dsh_inline.mjs`: `corepack.cmd` on Windows, as `npm.cmd` already is | the build from `daea04084f31` |
+| P1 | Pins: nine `package.json`, `source.json`, a regenerated `package-lock.json`, the version the docs name. *(found here)* cordis `~4.2.0-alpha.2`, its loader `~1.2.0-alpha.2`, schemastery `~3.20.0-alpha.2`: the old ranges refuse 0.2.3 | | `npm install` |
+| P2 | The three inline packages from `daea04084f31` | `.runtime/adr008/packages/` | built |
+| P3 *(found here)* | 0.2.3 removes DSH's Exa provider (upstream `3859913c68`), and the 0.2.2 package pins 0.2.2 peers. Her order is searxng, exa, deepseek-official. Owner 11-30: carry Exa in Asuna, DSH 0.2.2's provider as an `exa` backend of `search.js`, the same requests and key | `search.js`, its test | test against a local server; her first real search after the switch |
+| B1 | INS-4: the base config no longer sets `web.searchProvider`; her profile sets `asuna-search` | her profile | kept, no change |
+| B2 | `dsh-tool-executor-native` is `dsh-tool-registry-native` (`setExecutor` is `setRoot`) | six tests: carry, errand, native-loop, navigation, stage-order, stages | suite |
+| B3 | The DeepSeek adapter starts only after `dsh-deepseek-auth` | what mounts `dsh-llm-deepseek-api-key` alone | suite |
+| B4 | `ContextMeter` takes `Portal`; `client.js` renders it with `{useProjection, t}` only | `client.js` | staging: a click on the action meter |
+| T1 | Her role tools' stage (below) | `index.js` `attachRole`, `admit`, `startStage`; `steer.js` | tests; staging T1a-T1e |
+| T2 | The ICD tools requirement (TL) for T1, so the next upgrade catches a break there | fork `asuna-icd` | big sis writes it, the DSH session commits it |
+| S1 | Text shown only while a tool is callable goes in that tool's `guidance` | `fetch.js`, `search.js` | suite |
+| S2 | The meter lookup walks two `parentElement`s; 0.2.3 wraps slot items (`display: contents`) | `client.js` `shippedContextMeter` | staging: both meters |
+| S3 | React 19 is the client runtime: no removed API | `client.js` | read; staging |
+| S4 | `sessions.retain` needs `facets: { conversation: true }` | `client.js` InlineWork | staging: an action turn inline |
+| S5 | `parentAgent` is ignored by `agents.create` and resume: dropped | `index.js` | suite |
+| S6 | `new LlmError` takes DSH's own codes only: `LlmError.fromFailure` for a passed-through one | `compaction.js` | suite |
+| S7 | DeepSeek refusals arrive as `CONTENT_REFUSED`, not `MALFORMED_RESPONSE`: ADR-127's retry and `faults.py`'s words | `index.js` `retryBroken`, `faults.py` | suite |
+
+### T1: her Web messages get their stage before their turn (owner's choice, 11-30)
+
+0.2.3 captures a step's tools (`ToolStep.capture`, synchronous) before `system-prompt/assemble` and `agent/pre-step`,
+and tools have no `when`. Her role tools waited in `when` for the worker's stage (`admit`), which now has no place
+before the capture. Put to the owner: (1) the stage before the turn; (2) a fork hook before the capture, carried by
+every later upgrade; (3) every role tool on every step, refused when called, which changes what she sees. Owner: (1).
+
+- Her role tools are registered in one `AgentToolRegistry` included in her role scope; a step shows the names set for
+  her Agent before the step starts.
+- A stage the worker starts (QQ, lines, schedules, results) has its stage before its turn: `startStage` sets the
+  Agent's tools to the stage's before `followup`.
+- A Web message of hers (DSH's chat: `source.kind` `user`, no channel) is taken out of DSH's inbox when DSH inserts it
+  (`agent/inbox/inserted` fires inside the insertion, before the driver wakes) and handed to the worker (`input`,
+  which `controller.submit` writes as an inbound row). It waits in `state.handed`; the worker's stage that answers it
+  starts through `startStage` like any other and carries the handed messages before its notice (ADR-127 S3, as now).
+  A step-aside keeps them for the next stage that answers one. DSH opens and closes the turn the insertion woke with
+  no model call (its documented case).
+- What goes: `when`, `admit`'s claim path, and `holdSteeredInput` for her Web messages (they never wait in DSH's
+  inbox).
+- Staging: T1a a Web message's first step requests with its stage's tools; T1b a QQ stage likewise; T1c the message
+  stays visible from send to her turn (DSH's chat shows the browser's echo and the Host's pending items; if taking it
+  out of the inbox hides it, that is fixed before landing); T1d a step-aside, then the stage that carries it; T1e a
+  Host restart between the hand-over and the stage: her turn still has the owner's words.
+
+### Rehearsal, landing, rollback
+
+- Staging profile (stub model, its own database), the real Web page: the action brain inline, both meters, the
+  settings card, the schedule session, T1a-T1e. 0.2.3's session-log and schedule-store formats against 0.2.2's: what
+  0.2.3 rewrites on its first write is backed up before the switch.
+- Her persona package's `package.json` pins change her package: she is told before the landing. land.py's `--between`
+  reinstalls the main checkout's `node_modules` while she is stopped.

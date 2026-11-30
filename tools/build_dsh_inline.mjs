@@ -30,8 +30,9 @@ process.env.COREPACK_ENABLE_DOWNLOAD_PROMPT = '0';
 // PowerShell quotes each argv literally on Windows; no shell interpolation of paths.
 function run(command, args, cwd, step) {
   if (process.platform === 'win32' && command === 'npm') command = 'npm.cmd';
-  // DSH pins its pnpm through corepack, which ships with Node.
-  if (command === 'pnpm') [command, args] = ['corepack', ['pnpm', ...args]];
+  // DSH pins its pnpm through corepack: shipped with Node up to 24, installed with npm from 25 on. Its npm shims
+  // include a .ps1, which PowerShell prefers and an execution policy may refuse, so Windows names the .cmd.
+  if (command === 'pnpm') [command, args] = [process.platform === 'win32' ? 'corepack.cmd' : 'corepack', ['pnpm', ...args]];
   const quote = value => "'" + value.replaceAll("'", "''") + "'";
   const result = process.platform === 'win32'
     ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',

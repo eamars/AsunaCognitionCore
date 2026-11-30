@@ -400,7 +400,7 @@ Install the core, one persona package and its channel packages into a local-only
 - def `profile_yaml`
 - def `profile_base` — The owner's original profile keeps its existing location; others are isolated.
 - def `data_folder` — (dataRoot, stateDir) of a profile set up from this checkout (ADR-010 D3).
-- def `with_pnpm` — DSH installs plugins with `pnpm` from PATH; without one, use the pnpm Node ships through corepack.
+- def `with_pnpm` — DSH installs plugins with `pnpm` from PATH; without one, use the pnpm corepack gives: corepack next to node (Node up to 24), else the one installed on PATH (Node 25 and later).
 - def `installed_commit` — The checkout's commit this install is made from, and `edited` when tracked files differ from it (what is on disk is installed); nothing outside a checkout.
 - def `persona_package` — Read the persona package's npm name, project id and agent preset from its own files.
 - def `channel_package` — A channel package's npm name, project id and kind module (its one python/<module> package).

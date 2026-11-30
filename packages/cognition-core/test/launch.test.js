@@ -28,12 +28,23 @@ test('a restart can install the selected candidate without a global pnpm: the DS
     assert.equal(env.DSH_HOME, 'home');
     assert.match(await fs.readFile(path.join(shim, pnpmName), 'utf8'), new RegExp(corepackName.replace('.', '\\.') + '" pnpm'));
 
-    // An installed pnpm is used as is, and without corepack nothing is invented.
+    // Node 25 and later ship no corepack next to node: the one installed on PATH serves the same way.
+    const global = path.join(dir, 'global'), fromPath = path.join(dir, 'shim-path');
+    await fs.mkdir(global);
+    await fs.writeFile(path.join(global, corepackName), '');
+    const onPath = await packageManagerEnv({ Path: [tools, global].join(path.delimiter) },
+      { nodeDir: path.join(dir, 'empty'), shimDir: fromPath });
+    assert.deepEqual(onPath.Path.split(path.delimiter), [fromPath, tools, global]);
+    assert.ok((await fs.readFile(path.join(fromPath, pnpmName), 'utf8')).includes(path.join(global, corepackName)));
+
+    // An installed pnpm is used as is, and without corepack nothing is invented: the log says so, once.
     await fs.writeFile(path.join(tools, pnpmName), '');
     const own = { Path: tools };
     assert.equal(await packageManagerEnv(own, { nodeDir: node, shimDir: path.join(dir, 'unused') }), own);
-    const bare = { Path: path.join(dir, 'empty') };
-    assert.equal(await packageManagerEnv(bare, { nodeDir: path.join(dir, 'empty'), shimDir: path.join(dir, 'unused') }), bare);
+    const bare = { Path: path.join(dir, 'empty') }, said = [];
+    assert.equal(await packageManagerEnv(bare, { nodeDir: path.join(dir, 'empty'), shimDir: path.join(dir, 'unused'),
+      log: text => said.push(text) }), bare);
+    assert.deepEqual(said, ['Asuna: neither pnpm nor corepack is on PATH or next to node; DSH cannot install or update plugins']);
     await assert.rejects(fs.access(path.join(dir, 'unused')));
   } finally {
     await fs.rm(dir, { recursive: true, force: true });

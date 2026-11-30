@@ -146,8 +146,17 @@ async function commandTemp(candidate) {
 /** What a failed or stopped command's temporary folder held, in her words, or undefined when nothing (as
  * sandbox_backend.temp_removed). */
 async function tempRemoved(temp) {
-  const entries = await fs.readdir(temp, { recursive: true, withFileTypes: true }).catch(() => []);
-  const files = entries.filter(entry => entry.isFile()).length;
+  // The folder's own files: never through a link or junction the command made (Node's recursive readdir follows a
+  // junction on Windows).
+  const count = async folder => {
+    let total = 0;
+    for (const entry of await fs.readdir(folder, { withFileTypes: true }).catch(() => [])) {
+      if (entry.isSymbolicLink()) continue;
+      total += entry.isDirectory() ? await count(path.join(folder, entry.name)) : entry.isFile() ? 1 : 0;
+    }
+    return total;
+  };
+  const files = await count(temp);
   if (!files) return undefined;
   const names = (await fs.readdir(temp)).sort();
   const shown = names.slice(0, 10).join('、') + (names.length > 10 ? `等 ${names.length} 项` : '');

@@ -14,17 +14,25 @@ const read = async (file, fallback) => {
 const usage = 'Usage: asuna-launch.mjs ui [--profile <name>] [--config <path>] [--port <port>] [--no-sync] [--once] [--dry-run] | --list';
 const exists = file => fs.access(file).then(() => true, () => false);
 
-// DSH installs plugins by running `pnpm` from PATH. Node ships pnpm through corepack, so a machine
-// without its own pnpm still has one: the DSH child gets a one-line shim to it. Without this, every
-// restart meant to activate a published candidate falls back to the repair floor.
+// DSH installs plugins by running `pnpm` from PATH. pnpm comes through corepack, so a machine
+// without its own pnpm still has one: the DSH child gets a one-line shim to it. Node up to 24 keeps corepack
+// next to node; from 25 it is a package of its own, installed on PATH. Without this, every restart meant to
+// activate a published candidate falls back to the repair floor; with neither, the log says so.
 export async function packageManagerEnv(env, { nodeDir = path.dirname(process.execPath),
-  shimDir = path.join(root, '.runtime/bin') } = {}) {
+  shimDir = path.join(root, '.runtime/bin'), log = text => process.stderr.write(text + '\n') } = {}) {
   const key = Object.keys(env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH';
   const dirs = (env[key] ?? '').split(path.delimiter).filter(Boolean);
   const names = process.platform === 'win32' ? ['pnpm.cmd', 'pnpm.exe'] : ['pnpm'];
   for (const dir of dirs) for (const name of names) if (await exists(path.join(dir, name))) return env;
-  const corepack = path.join(nodeDir, process.platform === 'win32' ? 'corepack.cmd' : 'corepack');
-  if (!await exists(corepack)) return env;
+  const corepackName = process.platform === 'win32' ? 'corepack.cmd' : 'corepack';
+  let corepack = null;
+  for (const dir of [nodeDir, ...dirs]) {
+    if (await exists(path.join(dir, corepackName))) { corepack = path.join(dir, corepackName); break; }
+  }
+  if (!corepack) {
+    log('Asuna: neither pnpm nor corepack is on PATH or next to node; DSH cannot install or update plugins');
+    return env;
+  }
   await fs.mkdir(shimDir, { recursive: true });
   if (process.platform === 'win32') await fs.writeFile(path.join(shimDir, 'pnpm.cmd'), `@"${corepack}" pnpm %*\r\n`);
   else await fs.writeFile(path.join(shimDir, 'pnpm'), `#!/bin/sh\nexec "${corepack}" pnpm "$@"\n`, { mode: 0o755 });

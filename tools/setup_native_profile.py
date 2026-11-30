@@ -55,15 +55,21 @@ def data_folder(profile):
 
 
 def with_pnpm(env):
-    """DSH installs plugins with `pnpm` from PATH; without one, use the pnpm Node ships through corepack.
+    """DSH installs plugins with `pnpm` from PATH; without one, use the pnpm corepack gives: corepack next to node (Node
+    up to 24), else the one installed on PATH (Node 25 and later). With neither, it says so on stderr.
 
     tools/asuna-launch.mjs gives the Web host the same shim, so a restart can activate a published candidate.
     """
     if shutil.which('pnpm', path=env.get('PATH')):
         return env
+    name = 'corepack.cmd' if os.name == 'nt' else 'corepack'
     node = shutil.which('node', path=env.get('PATH'))
-    corepack = node and Path(node).with_name('corepack.cmd' if os.name == 'nt' else 'corepack')
-    if not corepack or not corepack.exists():
+    beside = node and Path(node).with_name(name)
+    found = shutil.which(name, path=env.get('PATH'))
+    corepack = beside if beside and beside.exists() else Path(found) if found else None
+    if not corepack:
+        print('neither pnpm nor corepack is on PATH or next to node; DSH cannot install or update plugins',
+              file=sys.stderr)
         return env
     shim = ROOT / '.runtime/bin'
     shim.mkdir(parents=True, exist_ok=True)

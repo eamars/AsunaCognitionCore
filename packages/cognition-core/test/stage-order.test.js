@@ -146,6 +146,11 @@ test('R1: not when that step holds a tool call, nor when its records cannot be r
   const retried = agent([{ type: 'asuna/retry', data: { turn: 3, step: 2, by: 'fallback' } }]);
   assert.equal(core.retryBroken({ agent: retried, turn: 3, step: 2, failure }, failed), failed);
   assert.equal(core.retryBroken({ agent: other, turn: 3, step: 2, failure: { code: 'TIMEOUT' } }, failed), failed);
+  // DeepSeek's refusal under its content review comes as its own code, and its step is requested again the same way.
+  const refused = agent([]);
+  assert.deepEqual(core.retryBroken({ agent: refused, turn: 4, step: 1, failure: { code: 'CONTENT_REFUSED' } }, failed),
+    { kind: 'retry' });
+  assert.deepEqual(refused.session.appended, [['asuna/retry', { turn: 4, step: 1, code: 'CONTENT_REFUSED', by: 'retry' }]]);
   // A retry DSH already decided stands as it is.
   const dsh = { kind: 'retry', delayMs: 5 };
   assert.equal(core.retryBroken({ agent: agent([]), turn: 3, step: 2, failure }, dsh), dsh);

@@ -53,8 +53,9 @@ import { fileURLToPath } from 'node:url';
 /** Room an errand's notice and turn take on top of the conversation it copies (ADR-066), in DSH's token measure. */
 export const ERRAND_ROOM = 16384;
 
-/** The model's answer could not be read (DSH's failure code): the one failure a step is requested again for (ADR-127). */
-const MALFORMED = 'MALFORMED_RESPONSE';
+/** The failures a step is requested again for (ADR-127 R1), by DSH's failure codes: a model answer that could not be
+ * read, and one the provider's content review withheld (DeepSeek's refusal). */
+const BROKEN = new Set(['MALFORMED_RESPONSE', 'CONTENT_REFUSED']);
 
 /** A message of the owner's in her Web chat: a person's words with no platform channel (DSH's chat input). */
 const fromWeb = message => message?.source?.kind === 'user' && !message.source.channel;
@@ -66,7 +67,7 @@ export function failureText(session, error) {
   const code = typeof error?.code === 'string' && /^[A-Z][A-Z0-9_]+$/.test(error.code) ? error.code : null;
   // Already led by it (after the error's own name, `Error: CODE: …`): as it is.
   const line = code && !text.replace(/^\w+: /, '').startsWith(code) ? code + ': ' + text : text;
-  if (code !== MALFORMED) return line;
+  if (!BROKEN.has(code)) return line;
   try {
     const events = session.snapshotEvents();
     const attempt = events.findLast(event => event.type === 'assistant/attempt');
@@ -1151,10 +1152,10 @@ export class CognitionCore {
     } finally { started(); }
   }
 
-  /** ADR-127 R1: a step whose model answer came back malformed (MALFORMED_RESPONSE) is requested again, once, when it
-   * holds no tool call or result of its own (what cannot be read counts as one); `decision` stands otherwise. */
+  /** ADR-127 R1: a step whose model answer came back broken (BROKEN) is requested again, once, when it holds no tool
+   * call or result of its own (what cannot be read counts as one); `decision` stands otherwise. */
   retryBroken(payload, decision) {
-    if (decision?.kind === 'retry' || !payload.agent || payload.failure?.code !== MALFORMED) return decision;
+    if (decision?.kind === 'retry' || !payload.agent || !BROKEN.has(payload.failure?.code)) return decision;
     const { agent, turn, step } = payload;
     try {
       const own = event => event.data?.turn === turn && event.data?.step === step;

@@ -7,7 +7,7 @@ contracts are in [RUNTIME_API.md](RUNTIME_API.md); working on the code is in [do
 
 ## How Asuna is put together
 
-Asuna runs as plugins in one native DSH **0.2.2-alpha.3** Web Host:
+Asuna runs as plugins in one native DSH **0.2.3-alpha.3** Web Host:
 
 - `@asuna/cognition-core` (`packages/cognition-core`) supplies cognition, task/channel authorization, the business worker, and publication tools. It names no persona and no platform.
 - **One persona package** (`packages/personas/*`) supplies the persona baseline, selected skills and its role preset. Any persona package can replace another; `tests/fixtures/personas/demo` is a synthetic one.
@@ -22,7 +22,7 @@ The core and the channel packages are licensed under the GNU General Public Lice
 
 ## Install from a checkout
 
-You need Node (the version DSH 0.2.2-alpha.3 supports), Python **3.12+** through [uv](https://docs.astral.sh/uv/), MongoDB with vector search (Atlas, Atlas Local, or Community with mongot; see [INSTALL.md](INSTALL.md#what-you-need)), and a model server for each brain (both may share one). Model and embedding services run independently of Asuna. Commands run under DSH's own sandbox.
+You need Node (the version DSH 0.2.3-alpha.3 supports), Python **3.12+** through [uv](https://docs.astral.sh/uv/), MongoDB with vector search (Atlas, Atlas Local, or Community with mongot; see [INSTALL.md](INSTALL.md#what-you-need)), and a model server for each brain (both may share one). Model and embedding services run independently of Asuna. Commands run under DSH's own sandbox.
 
 First write `config/local.json` from [config/local.example.json](config/local.example.json) (see [Settings and private files](#settings-and-private-files)). Then pack the packages and install them into the profile. Pass the persona package and **every** channel package you want to both the packer and the installer:
 
@@ -209,7 +209,7 @@ The **记忆** right tab reads bounded pages for the current native scene bindin
 
 ## Web search
 
-The action brain's `web_search` is DSH's tool (its validation, output text, result cards and guidance) with up to 10 sources a call and one more argument: `detail: "titles"` returns only each source's title, link and date, for scanning before `web_fetch`; the default `"snippets"` adds an excerpt of at most `search.snippet_chars` characters (default 300) from any backend. Publication times are shown on the conversation's clock. Asuna chooses the backend underneath. The installer pins the profile's search provider to `asuna-search`, which tries the backends of `deployment.search.order` in turn and passes a query on when a backend is resting, not configured, failing, or answers with no sources. Edit `search` on the cognition-core card (or put it in `config/local.json` before installing):
+The action brain's `web_search` is DSH's tool (its validation, output text, result cards and guidance) with up to 4 queries and 10 sources a call and one more argument: `detail: "titles"` returns only each source's title, link and date, for scanning before `web_fetch`; the default `"snippets"` adds an excerpt of at most `search.snippet_chars` characters (default 300) from any backend. Publication times are shown on the conversation's clock. Asuna chooses the backend underneath. The installer pins the profile's search provider to `asuna-search`, which tries the backends of `deployment.search.order` in turn and passes a query on when a backend is resting, not configured, failing, or answers with no sources. Edit `search` on the cognition-core card (or put it in `config/local.json` before installing):
 
 ```json
 "search": {
@@ -225,7 +225,7 @@ The action brain's `web_search` is DSH's tool (its validation, output text, resu
 |---|---|---|
 | `searxng` | `url` of the instance's `/search` with `json` in its `search.formats` | At most one query per `cooldown_seconds` (default 30); the other queries of a call go on. After a failure, or an empty answer in which every asked engine was blocked, it rests for `rest_minutes` (default 15). `engines` lists the engines to ask (empty: the instance's defaults), including ones disabled on the instance. |
 | `gemini` | a credential reference in `api_key` (a Gemini API key) | One `generateContent` request with Grounding with Google Search on `model` (default `gemini-3.5-flash-lite`; `timeout_seconds` default 20). The pages Gemini cites are the sources, each Google redirect link followed to the page's own address; Gemini's answer text is not passed on. After a 429 it rests until the quota the error names refreshes: a daily quota at midnight Pacific time, any other after its retry delay (a minute when none is given). |
-| `exa` | a credential reference in `api_key` | DSH's Exa provider (`dsh-web-search-exa`). |
+| `exa` | a credential reference in `api_key` | One `POST /search` to the Exa API (`base_url`, default `https://api.exa.ai`; `search_type` `auto`, `keyword` or `neural`, default `auto`). Each result's first highlight is its snippet; a result without one is left out. |
 | any other id | a provider registered on DSH's web service | `deepseek-official` is DSH's DeepSeek search, keyed by the Models page's `DEEPSEEK_API_KEY`; each search is a model request. |
 
 A backend whose credential reference has no stored value is passed over; the worker never reads `search`, so an unset reference does not stop it. Without a `search` section the order is `searxng`, `gemini`, `exa`, `deepseek-official`, and the first three are skipped as not configured. When no backend answers with sources, an empty answer is the result; when none answers at all, the tool returns an error naming each backend's state. Each search writes an `asuna/web-search` event (the query, the backend that answered, and why earlier ones were passed over) to the calling conversation's log; the model does not see it.

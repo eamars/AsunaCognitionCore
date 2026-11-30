@@ -52,6 +52,11 @@ BODY_PINS = [
     ("pin_probe_not_cleared", "`probe-<日期>.txt` 不清"),
     # 11-23 加：三格新口径各一枚（拆掉对应段要能红）
     ("pin_weekly_rename_steps_written", "星期日那一份怎么变成 `-weekly`"),
+    # 11-30 加：改名那一步的新口径两格（死规定＋逐字一致）、历史账不回改、命令里真带两栏重写，各一枚钉；拆对应段红在这里
+    ("pin_weekly_rename_rewrites_sidecar_fields", "改名＝同拍重写 sidecar 里"),
+    ("pin_sidecar_fields_verbatim_after_rename", "与改名后的实际文件名**逐字一致**"),
+    ("pin_sidecar_history_not_rewritten", "仍照实存在，**不回改**"),
+    ("pin_weekly_rename_command_rewrites_fields", "u['file']=j"),
     ("pin_interpreter_from_sys_executable", "解释器只认 `sys.executable`"),
     ("pin_delete_report_shape_named", "删除段的报法"),
     ("pin_nas_sidecar_goes_with_snapshot", "不留孤儿 sidecar"),
@@ -60,7 +65,8 @@ SCRIPT_PINS = {
     "backup_push.py": ["require_lan_host", "--verify-only", "SMB 读回"],
     "backup_retain.py": ["--keep-local", "--keep-nas", "default=2", "default=7", "weekly"],
     "backup_drill.py": ["pick_seq", "revision", "json_util.loads"],
-    "backup_export.py": ["CANONICAL_JSON_OPTIONS", "count_documents", ".find("],
+    "backup_export.py": ["CANONICAL_JSON_OPTIONS", "count_documents", ".find(",
+                         "条数不变", "导出中有新增", "全局写计数器 Δinsert"],
     "_bk_common.py": ["use_ntlm", "is_private", "nas_file"],
 }
 FENCE_WORDS = ["Mongo 只读", "xiaoman-backups", "NAS 只认局域网", "nas-smb", "SMB 读回一致"]
@@ -168,6 +174,14 @@ def main():
     check("push_never_removes_except_own_partial",
           open(os.path.join(HERE, "backup_push.py"), encoding="utf-8").read().count("smbclient.remove(") == 1,
           "push 里的 remove 只许有一处（自己刚写的半成品）")
+    _exp = open(os.path.join(HERE, "backup_export.py"), encoding="utf-8").read()
+    _ret = open(os.path.join(HERE, "backup_retain.py"), encoding="utf-8").read()
+    check("old_export_write_zero_wording_gone", "导出中写入" not in _exp,
+          "导出那一步的印句又回到旧说法（它量的是逐表条数差，读起来像没人写过库）")
+    check("old_retain_no_original_rule_gone", "没有原文可照" not in _ret,
+          "backup_retain.py 又自称「没有原文可照」——SKILL.md 第七节那七条就是原文")
+    check("old_weekly_deviation_wording_gone", "一处已知的走样" not in body,
+          "第七节又把改名写成「已知的走样」（11-30 起它是死规定，走样那半句作废）")
 
     lp, entries = private_list()
     if entries is None:

@@ -201,7 +201,8 @@ The owner's words (11-30): "Yes I didn't realize her software stack doesn't supp
 want you to 1. Update her existing stack to Node 26, verify she is up then. 2. Update the DSH to the pinned version
 from 0.2.3." The DSH upgrade session's pickup list of the same day is the starting map; rows it did not have are
 marked *(found here)*. Fork branch `asuna/0.2.3-alpha.3` at `daea04084f31`: the previous branch's patches, the ICD,
-and ui-chat's main variant passing `inspectRequest`.
+and ui-chat's main variant passing `inspectRequest`. The pin is `66866084ca25`, the ICD commit (T2) the DSH session
+pushed on it.
 
 ### Node 26 (step 1, done 13:54)
 
@@ -220,14 +221,17 @@ no error in host.log. What in the repository still assumed Node 24 is rows N1 an
 | N1 | corepack is looked for next to `node.exe` only, where Node 24 and earlier keep it; from 25 it is an npm global on PATH. Find it on PATH too; with neither pnpm nor corepack, say so in the log | `tools/asuna-launch.mjs` `packageManagerEnv`, `tools/setup_native_profile.py` `with_pnpm`, `launch.test.js` | test; one call on Node 26 with pnpm off PATH |
 | N2 *(found here)* | PowerShell resolves `corepack` to npm's `corepack.ps1`, which the execution policy refuses: the inline build failed at its first step | `tools/build_dsh_inline.mjs`: `corepack.cmd` on Windows, as `npm.cmd` already is | the build from `daea04084f31` |
 | P1 | Pins: nine `package.json`, `source.json`, a regenerated `package-lock.json`, the version the docs name. *(found here)* cordis `~4.2.0-alpha.2`, its loader `~1.2.0-alpha.2`, schemastery `~3.20.0-alpha.2`: the old ranges refuse 0.2.3 | | `npm install` |
-| P2 | The three inline packages from `daea04084f31` | `.runtime/adr008/packages/` | built |
+| N3 *(found here)* | Node 26's recursive `fs.readdir` enters a junction on Windows: a failed command's temporary-folder sentence counted the files it pointed at | `floor.js` | the publication test (failed on Node 26) |
+| P2 | The three inline packages from `66866084ca25` | `.runtime/adr008/packages/` | built |
 | P3 *(found here)* | 0.2.3 removes DSH's Exa provider (upstream `3859913c68`), and the 0.2.2 package pins 0.2.2 peers. Her order is searxng, exa, deepseek-official. Owner 11-30: carry Exa in Asuna, DSH 0.2.2's provider as an `exa` backend of `search.js`, the same requests and key | `search.js`, its test | test against a local server; her first real search after the switch |
 | B1 | INS-4: the base config no longer sets `web.searchProvider`; her profile sets `asuna-search` | her profile | kept, no change |
 | B2 | `dsh-tool-executor-native` is `dsh-tool-registry-native` (`setExecutor` is `setRoot`) | six tests: carry, errand, native-loop, navigation, stage-order, stages | suite |
 | B3 | The DeepSeek adapter starts only after `dsh-deepseek-auth` | what mounts `dsh-llm-deepseek-api-key` alone | suite |
 | B4 | `ContextMeter` takes `Portal`; `client.js` renders it with `{useProjection, t}` only | `client.js` | staging: a click on the action meter |
-| T1 | Her role tools' stage (below) | `index.js` `attachRole`, `admit`, `startStage`; `steer.js` | tests; staging T1a-T1e |
-| T2 | The ICD tools requirement (TL) for T1, so the next upgrade catches a break there | fork `asuna-icd` | big sis writes it, the DSH session commits it |
+| B5 *(found here)* | 0.2.3 records every system section's order in `system/message`: her role section carries its `order`, or the record is refused | `index.js` `attachPreset` | suite; staging |
+| W1 *(found here)* | 0.2.3 raised DSH's web search limit from 4 queries to 10; the action brain's `web_search` keeps Asuna's 4 (ADR-026) | `search.js` `WEB_SEARCH_QUERIES` | test |
+| T1 | Her role tools under 0.2.3's step capture (below) | `index.js` `attachRole`, `admit`, `mismatch`, `startStage`; `steer.js`; `role_tools.standing` | tests; staging T1a, T1b |
+| T2 | The ICD tools requirement (TL-7, per-Agent step tools) for T1, so the next upgrade catches a break there | fork `asuna-icd` | big sis wrote it, the DSH session committed it (`66866084ca25`); its TRN-3 idle case served the first T1 design only |
 | S1 | Text shown only while a tool is callable goes in that tool's `guidance` | `fetch.js`, `search.js` | suite |
 | S2 | The meter lookup walks two `parentElement`s; 0.2.3 wraps slot items (`display: contents`) | `client.js` `shippedContextMeter` | staging: both meters |
 | S3 | React 19 is the client runtime: no removed API | `client.js` | read; staging |
@@ -236,34 +240,63 @@ no error in host.log. What in the repository still assumed Node 24 is rows N1 an
 | S6 | `new LlmError` takes DSH's own codes only: `LlmError.fromFailure` for a passed-through one | `compaction.js` | suite |
 | S7 | DeepSeek refusals arrive as `CONTENT_REFUSED`, not `MALFORMED_RESPONSE`: ADR-127's retry and `faults.py`'s words | `index.js` `retryBroken`, `faults.py` | suite |
 
-### T1: her Web messages get their stage before their turn (owner's choice, 11-30)
+### T1: her role tools under 0.2.3's step capture (owner's choices, 11-30)
 
 0.2.3 captures a step's tools (`ToolStep.capture`, synchronous) before `system-prompt/assemble` and `agent/pre-step`,
 and tools have no `when`. Her role tools waited in `when` for the worker's stage (`admit`), which now has no place
 before the capture. Put to the owner: (1) the stage before the turn; (2) a fork hook before the capture, carried by
-every later upgrade; (3) every role tool on every step, refused when called, which changes what she sees. Owner: (1).
+every later upgrade; (3) every role tool on every step, refused when called. Owner: (1).
 
-- Her role tools are registered in one `AgentToolRegistry` included in her role scope; a step shows the names set for
-  her Agent before the step starts.
-- A stage the worker starts (QQ, lines, schedules, results) has its stage before its turn: `startStage` sets the
-  Agent's tools to the stage's before `followup`.
-- A Web message of hers (DSH's chat: `source.kind` `user`, no channel) is taken out of DSH's inbox when DSH inserts it
-  (`agent/inbox/inserted` fires inside the insertion, before the driver wakes) and handed to the worker (`input`,
-  which `controller.submit` writes as an inbound row). It waits in `state.handed`; the worker's stage that answers it
-  starts through `startStage` like any other and carries the handed messages before its notice (ADR-127 S3, as now).
-  A step-aside keeps them for the next stage that answers one. DSH opens and closes the turn the insertion woke with
-  no model call (its documented case).
-- What goes: `when`, `admit`'s claim path, and `holdSteeredInput` for her Web messages (they never wait in DSH's
-  inbox).
-- Staging: T1a a Web message's first step requests with its stage's tools; T1b a QQ stage likewise; T1c the message
-  stays visible from send to her turn (DSH's chat shows the browser's echo and the Host's pending items; if taking it
-  out of the inbox hides it, that is fixed before landing); T1d a step-aside, then the stage that carries it; T1e a
-  Host restart between the hand-over and the stage: her turn still has the owner's words.
+(1) was built (`1df7865c0`, `181459cc4`): a Web message of hers was taken out of DSH's inbox inside its insertion and
+handed to the worker, whose stage then started like any other. Staged on the real page, it failed T1c: DSH's chat
+retires the echo of a cancelled insertion, so the owner's message vanished when sent and came back when her stage's
+turn began. On her 0.2.2 records of the 14 days before (structure only), 956 Web turns waited from DSH's claim to
+her stage's first request a median 2.4 s, p90 3.5 s, p99 60.5 s, at most 234.8 s (40 over 10 s, 10 over 60 s):
+every message of his hidden that long. The turn the insertion woke also ran with no stage and resolved DSH's default
+route (`MISSING_CREDENTIAL` on the staging profile). Put to the owner again with this; owner: standing tools.
+
+Standing tools, as built (`180a1aebd`, `794d1f98b`):
+
+- Her Web messages are claimed by DSH and admitted with their stage in the step's assembly, as in 0.2.2 (`admit`;
+  ADR-127 S3's step-aside; `steer.js`).
+- Each role Agent's tools are one `AgentToolRegistry` of its own. Its set stands: a stage the worker starts sets its
+  own before its turn (`startStage`), and the set stays when the stage ends. A conversation opens on the tools it
+  lists now (worker `role_tools_standing`, `role_tools.standing`: its `toolbox`, the list each of its turns is given
+  until a setting changes).
+- At home that set does not move: all 1,814 home turns of those 14 days had one 26-tool list (audit `turn.started`).
+  A stage admitted with a list other than the one its first step offered gets its own from the next step, and
+  `asuna/tools-differ` records what was offered beyond its list (`extra`) and what its list had that was not offered
+  (`missing`); a call in that step to a tool outside its list meets the guard as any unlisted call does.
+- A role Agent selects her character route when it is created or reopened, so no first step resolves DSH's default.
+- No fork patch; no turn without her stage.
+
+Staging (stub model, the demo profile, the real Web page):
+
+- A first run tested the old installed package: the demo was started `--no-sync`, and the worktree has no `.venv`,
+  so its launcher would not have installed anyway. The packages are installed with the main checkout's interpreter
+  (`pack_plugins.py`, `setup_native_profile.py`) and the stub routes patched again (`stage_profile.mjs`).
+- T1a, 16:09: the first Web message after a Host start showed at once and one turn answered it, her stage at step 1
+  and the message once; but step 1 offered every registered role tool (37) against her stage's 25 and wrote
+  `asuna/tools-differ` (12 extra: group, action and developer tools), step 2 offering the 25. Live that is a request
+  on her long home conversation that misses the cache whenever the owner restarts her and writes first, and tools she
+  should not see for a step: hence the opening on the conversation's own list (`794d1f98b`).
+- T1a again, 16:14: shown at once, one turn, step 1 offered the stage's 25, no `tools-differ`, no tool change
+  between its two steps.
+- T1b, 16:17: a QQ line (`post.py`) opened a new group conversation; its first request offered the group's 19 tools
+  with her stage at step 1, one turn.
+- The schedule session lists her two automation tasks; no console error.
+- Not staged: the action meter and a click on it (B4, S2's second meter) and the inline action view (S4). The demo's
+  home conversation lists no action tools (no workspace grant in its config), so no action session can start there.
+- Seen, not T1's: the restart block's `loaded.edited` (a package installed from uncommitted edits) has no words in
+  the intake table (`asuna/intake-unknown`).
 
 ### Rehearsal, landing, rollback
 
-- Staging profile (stub model, its own database), the real Web page: the action brain inline, both meters, the
-  settings card, the schedule session, T1a-T1e. 0.2.3's session-log and schedule-store formats against 0.2.2's: what
-  0.2.3 rewrites on its first write is backed up before the switch.
+- Held (owner, 11-30 16:06): no landing before 18:00, and none until he says go; he is low on usage and will not have
+  the install run into trouble without big sis there. The branch is otherwise ready to land from `794d1f98b`.
+- Before the landing, on the staging profile with a workspace grant at home: the action brain inline (S4), both
+  meters and a click on the action meter (S2, B4), the settings card; then an independent review of the branch.
+  Her sessions are `session.v4.jsonl.zstd` already, so 0.2.3 changes no session format; the schedule store is backed
+  up before the switch with the rest.
 - Her persona package's `package.json` pins change her package: she is told before the landing. land.py's `--between`
   reinstalls the main checkout's `node_modules` while she is stopped.

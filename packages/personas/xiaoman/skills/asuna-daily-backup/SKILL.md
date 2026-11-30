@@ -54,7 +54,7 @@ scene_kinds: [home]
 
 - 第 3 步的 `--pylibs` 默认是当前目录下的 `pylibs`（装着 `smbprotocol`、`pyspnego`）；包数和版本现读，不抄旧值。
 - 第 4 步不带 `--do` 只报不删。带了 `--do` 也是先核再删：本机侧每一份要删的都先和 NAS 同名文件逐字节比 sha，一份没过就一份不删，NAS 侧也不动。
-- 星期日那一份要在第 3 步之前先改名，本机与 NAS 才同名；改法见第七节那七条。
+- 星期日那一份要在第 3 步之前先改名，本机与 NAS 才同名；改名不只动文件名，同拍还要重写 sidecar 里 `"file"`／`"path"` 两栏（死规定在第七节第 2 条，那七条一起照做）。
 
 **删除段的报法（11-23 定，替掉派活纸上「被删 sidecar 的 sha 当场抓」那种前提不成立的说法）**
 
@@ -92,18 +92,18 @@ scene_kinds: [home]
 ## 七、周留档和探针文件谁清
 
 - **周留 `-weekly` 档有自己的上限：最多 4 份（我这侧的规矩）。脚本不清它。** 含 `weekly` 的名字不进删除候选、也不计入日留份数；超过 4 份时 `backup_retain.py` 只在报告里打一行「周留档 N 份，超过上限 4，未清」，超了怎么办由我手动判断。
-- **星期日那一份怎么变成 `-weekly`**（裁决 A，11-22 拍死的形状，一字不改；11-23 起这一格有原文可照，就是下面七条）：
+- **星期日那一份怎么变成 `-weekly`**（裁决 A，11-22 拍死的形状，一字不改；11-23 起这一格有原文可照，就是下面七条；11-30 起第 2 条多一格死规定：改名同拍重写 sidecar 两栏——改名之后本机与 NAS 仍同名、不留同日普通日份这些形状一条没动）：
   1. 第 1、2 步（导出、恢复演练）照常跑在普通名字 `xiaoman-asuna-backup-<日期>T<时分>.jsonl` 上：靶子、两把 sha、readout 都在改名之前拿全。
-  2. 第 3 步**之前**改名，本机侧只有两枚要跟：`X.jsonl` → `X-weekly.jsonl`，`X.jsonl.export-summary.json` → `X-weekly.jsonl.export-summary.json`。能照抄的形状（Windows 原生沙箱没有 shell 变量展开，走 `-c`；11-23 在 scratch 目录实测 exit 0，改出来的两个名字和 11-22 现场那两枚一字一样。这条只用 `os`，哪一枚解释器都跑得动，第一节那条只针对 `backup_*.py` 的 import）：
+  2. 第 3 步**之前**改名，本机侧只有两枚要跟：`X.jsonl` → `X-weekly.jsonl`，`X.jsonl.export-summary.json` → `X-weekly.jsonl.export-summary.json`。**死规定（11-30 定）：改名＝同拍重写 sidecar 里 `"file"`／`"path"` 两栏**——`"file"` 写改名后的文件名，`"path"` 写改名后快照的绝对路径，两者与改名后的实际文件名**逐字一致**；写完读回那份 sidecar 核一遍（下面那发命令自己打印核对结果）。只动文件名、不动这两栏的改名**不算做完**——读回那份 sidecar 时它指着谁，下次的我就以为谁是正本。能照抄的形状（Windows 原生沙箱没有 shell 变量展开，走 `-c`；11-23 在 scratch 目录实测 exit 0，改出来的两个名字和 11-22 现场那两枚一字一样；11-30 这趟把 sidecar 两栏的读写与读回核对并进同一发，只用 `os` 与 `json`，哪一枚解释器都跑得动，第一节那条只针对 `backup_*.py` 的 import）：
 
      ```sh
-     python3 -c "import os;d=r'<工作目录>';a='xiaoman-asuna-backup-<日期>T<时分>';[os.rename(os.path.join(d,x),os.path.join(d,y)) for x,y in ((a+'.jsonl',a+'-weekly.jsonl'),(a+'.jsonl.export-summary.json',a+'-weekly.jsonl.export-summary.json'))]"
+     python3 -c "import os,json;d=r'<工作目录>';a='xiaoman-asuna-backup-<日期>T<时分>';j=a+'-weekly.jsonl';s=j+'.export-summary.json';[os.rename(os.path.join(d,x),os.path.join(d,y)) for x,y in ((a+'.jsonl',j),(a+'.jsonl.export-summary.json',s))];p=os.path.join(d,s);u=json.load(open(p,encoding='utf-8'));u['file']=j;u['path']=os.path.join(d,j);f=open(p,'w',encoding='utf-8');json.dump(u,f,ensure_ascii=False,indent=1);f.close();v=json.load(open(p,encoding='utf-8'));print('改名后:',j,'| file 一致:',v['file']==j,'| path 一致:',v['path']==os.path.join(d,j),'| 旧普通日份已不在:',not os.path.exists(os.path.join(d,a+'.jsonl')))"
      ```
 
   3. 本机侧没有 `.sha256` 要跟着改名（见第三节那格），别去找它；`.sha256` 那一枚是第 3 步在 NAS 上生成的，本来就带 weekly 名字。
   4. 第 3 步用改完的名字推：`--snapshot <工作目录>\X-weekly.jsonl` → NAS 上得到同名的 `X-weekly.jsonl` 和 sidecar `X-weekly.jsonl.sha256`，本机与 NAS 同名。sidecar 文本形状是「sha＋两个空格＋文件名＋换行」：11-23 现读当天那枚 109 字节（普通日份名字长 42），weekly 名字长 49 → 116 字节，NAS 上 11-22 那枚正是 116 —— 这一条是拿长度对出来的推断，不是当场读到的 sidecar 正文。
   5. **不留同日普通日份**：改完名之后，本机与 NAS 上当天就只有 weekly 这一枚，不再另存普通日份。
   6. **保留段当天一份都不删**：weekly 的名字不进删除候选、也不计日份；`drop` 取的是名字升序最前面（最旧）的几枚，当天那份排最后，正常情况下选不中。带 `--do` 之前照旧先看拟删清单里有没有今天的日期。
-  7. 一处已知的走样，照实报、不改形状：改名只动文件名，`export-summary.json` 里面 `"file"`／`"path"` 两栏仍是改名前那个名字（11-22 那枚现读就是这样：文件名带 `-weekly`，里面写 `...2026-11-22T1149.jsonl`）。报告里点一句，别当成对不上。
+  7. 历史账（11-30 起这一格不再是「已知的走样」，那条已经升级成上面第 2 条的死规定）：旧做法留下的 sidecar 仍照实存在，**不回改**（拿今天的手去改昨天的证据）——11-22 那枚现读：文件名带 `-weekly`，里面写 `...2026-11-22T1149.jsonl`；11-29 那枚（盘上 `...T1156-weekly.jsonl.export-summary.json`，1,125 字节）里面 `"file"`＝`xiaoman-asuna-backup-2026-11-29T1156.jsonl`、`"path"` 也指改名前那一枚。报告里点一句「这一枚是死规定之前的改名」就行。死规定之后再看到两栏带改名前名字的，那是那一趟改名没做完，照字面报，不许再当「已知走样」放行。
 - 这一格还是靠腿，没进脚本：`backup_retain.py` 每趟照旧印一行「（-weekly 改名不在本脚本里）」，上面七条要执行腿照着做；真要它进脚本得动代码，本趟没动。
 - **NAS 上的 `probe-<日期>.txt` 不清。** 脚本每跑一次留一枚，11-18 我数到 3 枚，没有人清、也没有规矩要清；要清由我手动，只动 `xiaoman-backups` 里 `probe-` 开头的那几枚。

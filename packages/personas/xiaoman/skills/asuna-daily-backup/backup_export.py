@@ -12,6 +12,8 @@ doc 用 bson.json_util.dumps(json_options=CANONICAL_JSON_OPTIONS, ensure_ascii=F
   库地址与库名从环境变量名 ASUNA_MONGO_URI／ASUNA_DATABASE 读（值不落文件）。
   文件名里的时刻用游标开起来前一刻的本机钟面，不是计划时刻；目标已存在就不覆盖。
   写出 <快照名>.export-summary.json 与快照同目录，第 2 步读它里面的写侧 sha。
+  「导出后」那一行并排印两件事，两者不同源：逐表条数（count_documents 前后差，判据不变）与同期
+  serverStatus 全局写计数器 Δ（那是全局计数，不是这一张表的）。
 """
 import argparse
 import hashlib
@@ -82,6 +84,15 @@ def opcounters(tag):
     except Exception as e:  # noqa: BLE001
         print("  %s opcounters 读不到: %s %s" % (tag, type(e).__name__, str(e)[:160]))
         return None
+
+
+def counters_delta():
+    """导出前后 serverStatus 写计数器的差。全局计数，不是逐表的；读不到照实说读不到。"""
+    keys = ("insert", "update", "delete")
+    if not oc_before or not oc_after or any(oc_before.get(k) is None or oc_after.get(k) is None for k in keys):
+        return "全局写计数器 Δ：读不到（serverStatus 不可用）"
+    return "全局写计数器 Δinsert=%+d Δupdate=%+d Δdelete=%+d（serverStatus 全局计数，不是这一张表的）" % tuple(
+        oc_after[k] - oc_before[k] for k in keys)
 
 
 print("\n=== 导出前 ===")
@@ -161,10 +172,13 @@ print("写侧 sha256    :", sha_written)
 
 print("\n=== 导出后 ===")
 oc_after = opcounters("导出后")
+cnt_delta = counters_delta()
 counts_after = {}
 for c in COLLS:
     counts_after[c] = db[c].count_documents({})
-    print("count_documents %-18s = %6d  （导出中写入 %d）" % (c, counts_after[c], counts_after[c] - ndocs[c]))
+    docs_delta = counts_after[c] - ndocs[c]
+    phrase = "条数不变" if docs_delta == 0 else "条数 %+d：导出中有新增" % docs_delta
+    print("count_documents %-18s = %6d  （%s｜同期%s）" % (c, counts_after[c], phrase, cnt_delta))
 
 print("\n=== 扩展类型普查（对整份快照每行的 $ 键计数）===")
 for k, v in sorted(ext_types.items(), key=lambda kv: -kv[1]):

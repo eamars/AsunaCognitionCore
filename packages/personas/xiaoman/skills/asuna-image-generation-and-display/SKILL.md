@@ -257,7 +257,7 @@ for x in (res.get("matches") or [])[:3]:
   想要照片感仍写进 prompt；「偏插画」是旧 resolve 行为的预期，未重测。
 - 提示词跟着选中 workflow 的 prompting 口径写（`prompting` / `prompt_granularity`），多数要英文。
 - **CFG 1 的路线（anima-turbo 系、qwen-image）负面提示词不参与采样**：硬要求（体型、表情、别胖这类）必须正面写进 prompt 的正面词组，写成要的样子，不写成不要的样子。「不要什么」同样写进正向提示词（如 `no text, no watermark`），
-  单开 negative 字段等于没说。
+  单开 negative 字段等于没说。**12-01 收紧半格**：上面那个括注里那种否定句本身也压不住画面——「不要什么」要翻成正着写的事实句，正本在「实测补格」→ CFG 1 那一族第五层那一格（两发对照的读数在那格）。
 
 ## 步骤 2：提示词按服务口径写，日常、不露骨
 
@@ -1064,10 +1064,16 @@ outbound_media.register_imported_image(store, scope_key, data, source="integrati
   的字面只出现在崩掉的那两枪的 `prompt` 里，摆对的那两枪没有这句 ⇒ 这一句算**待验**，不是已验证写法。
   张数三个数并存，照各自的账本记：盘上那枚 checkpoint 的 PNG 是 9 张、当趟最终报告写「前 8 张走 `janku-illustrious`」、
   当趟想法本写 6 张——三个数都是「全没摆对」，取哪个都不改变结论。
-- **CFG 1 那一族：negative 与参数面怎么判**（一层格四层写，逐条带来路，不是通用常识）
+- **CFG 1 那一族：negative 与参数面怎么判**（一层格五层写，逐条带来路，不是通用常识；12-01 起第五层把「不要」一律写成事实句）
   - **不吃 negative 的通路**：`anima-turbo-v1-1` 与角色 anima 那几条（`deepseek-whale-girl-anima-turbo` 实测）——negative 完全不生效，回执自己回 `negative_prompt_inactive`（11-05 回执原文：`At CFG 1 the sampler skips negative conditioning; negative_prompt has no effect at this setting.`）；`moody-anima-mix` 10-13 也回了同一句，那次「不要什么」全写进正向、两张成品干净（凭 `task-554c309c…`）。`qwen-image-2.1-edit` 同样 CFG 1：要求一律正着写进 prompt（实测自己写的一串反面清单一条都没进采样，真正管用的是正面那句「short black chin-length bob」）；11-15 两趟再撞一次——整栏 negative 静默无效，靠 negative 拦不住的那些项，最后都是正向逐句点名收掉的（凭 `task-47d25c9c…`、`task-feb41cdf…`）。
   - **负面栏看着管用的通路**：`janku-v5-illustrious`——10-13 那次正向负面并写、成品没字没水印（凭 `task-9745755f…`）。**这是结果反推，不是机制实测**：服务端没正面说过它生效，别写成「实测 negative 生效」。
   - **解法（要紧的半句）**：CFG 1 路线上「不要什么」必须写进正向提示词的**正文**，不能指望 negative 栏；交图前必过 `read_image`。11-15 实测可用：`task-47d25c9c…` 那句 `the only chest detail is one small solid dark plain crown-shaped mark, filled solid, nothing drawn inside it` 一枪收干净。同一件事在「步骤 1」末尾与「姿势（pose）与现行 prompt 口径」那节的 negative 一格也写着，三处口径一致。
+  - **再收半格（12-01 凌晨自己实测）：正向里的否定句也不进采样，所有「不要」一律翻成正面事实句**。CFG 1 下模型只往「有」的方向画：`negative_prompt` 不吃（上面两格），往正向提示词里塞 `no text`／`without X` 这类否定句也基本压不住画面——那块面照样长东西。⇒「不要什么」要翻成**给画面看的事实句**，三条常见翻法：
+    - 画面不要文字 → 写那块面上有什么（那块面是空白无印花这一类），别写 `no text`。两发对照（同角色、同路线、同批，n＝1 对）：第一发正向里写「不要文字」，画面仍长出无意义字母；第二发改成正面描述「那块面是空白的」，那块面就干净。
+    - 要角色扛东西 → 别写抽象动词（「扛着」「擦汗」这一类），写成身体与物体的具体关系（整只百斤死猪横搭一肩这一类）。同一批里抽象动词吃法不稳定，换成具体关系句后一致；那一批每发命中几张我这一趟没重新数，写成倾向不写成规律。
+    - 要挡住某条肢体或部位 → 直接写穿什么（短袖、外套系在腰上这一类），别写「不露胳膊」。
+    - **交图前自查一句：这一句是给模型看的画面，还是给我的理由？** 理由删掉，画面留下。`no text` 不算画面——它说的是我不要什么，不是那块面上有什么。
+    - 适用面与没核到的：两发只验了今晚那一条 CFG 1 路线（这一趟没回读它的 `workflow` 字面），其余 CFG 1 路线没重测；那两发的提示词原文这一趟没逐字回读，上面三条是口径、不是可照抄的字面——要抄回到那张成图 PNG 的 `prompt` 块取。示例形状（我自己现造的，不是那两发的原文）：`the chest panel is plain blank fabric`。上面「解法」那半句里的「写进正向提示词的正文」，从今天起读作「写成正面事实句」。同族对照：「派腿画图那张纸」第 7 条那三句 `no text, no signature, no watermark`——11-27 六发带着它，四角假签名与糊字一次没再来；今晚这两发带着它仍长了字母 ⇒ 那三句留着无害，但它不是「画面没字」的成因，判没字仍靠 `read_image`。
   - **参数进没进采样：分两层判——工具面看不出，不等于服务端没生效。**要判生效没，看服务端回执里的 `applied_parameters`／`effective_parameters`：10-25 一趟 `dry_run` 实测 `cfg=5`／`steps=30` 原样写进 KSampler、`ignored_parameters: []`、只回一条 `the requested value was retained` ⇒ 服务端这一层不吞值（凭 `task-babdac31…`）。而 `generate_image` 工具面的回执只有 `warnings`、没那两格（11-05 键表）⇒ 从工具面**看不出**有没有生效。工具回执既不能当「参数没生效」的证据，也不能当「生效了」的证据；要证就走长路读服务端那两格。
 - **参数被「吞」与参数被「拒」是两种形状，判词别混**（11-20，凭 `task-31cc32e0278ee89b1505441858a2cb1b`）：上面那一族是**收下了不生效**（图照出、回执带 `negative_prompt_inactive`）；
   `moody-desire-v30` 是**这条 workflow 根本没声明 `negative_prompt` ⇒ 工具当场拒**，回一行 `Error:` 且没有 `prompt_id`（当趟两发都这样）：

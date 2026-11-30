@@ -119,6 +119,9 @@ scope_key 那一格在不在（scope 字面值从 `scenes` 读、`source` 前缀
 软不软要按解码像素量、源件真实格式看解码不看文件名、投递面不许先答应发私聊、交回契约指向「只画一次」⑨。
 一枚钉只钉得住那半句字面，同一格其余字面被删不红。
 
+2026-12-01 起再加三组钉（正文新写一格：CFG 1 那一族第五层——正向里的否定句也不进采样，所有「不要」一律翻成正面事实句；
+外加「步骤 1」末尾那行指向它的指针）：正文那一格 9 枚、节标题那句 1 枚、指针那行 1 枚，三组各钉各的，押散文不押切片（同 11-28 那批口径）。
+
 不联网、不调生图服务、不生成图、不写 Mongo、不发 QQ。
 
 用法：
@@ -1058,6 +1061,29 @@ MOLE_EXECUTABLE = [
 ]
 
 
+# 12-01 这一格（CFG 1 那一族新写的第五层「所有『不要』一律翻成正面事实句」＋「步骤 1」末尾那行指针）自带的钉。
+# 判红口径照 11-28 那批：押散文（prose，剥掉反引号里的引用）不押某一节切片——这几句散在「实测补格」与「步骤 1」两处，
+# 切片会把它们拆散；代价写在这里：同样的句子搬到别的节里不红，拆掉整格才红。
+# 三组各钉各的：拆正文那一格只红 BODY 那九枚，改回节标题那句只红 HEADING 那一枚，删指针那行只红 POINTER 那一枚。
+CFG1_FIFTH_LAYER_BODY = [
+    ("pin_cfg1_positive_negation_not_sampled", "正向里的否定句也不进采样"),
+    ("pin_cfg1_every_negative_to_fact", "一律翻成正面事实句"),
+    ("pin_cfg1_letters_evidence", "画面仍长出无意义字母"),
+    ("pin_cfg1_no_abstract_verb", "别写抽象动词"),
+    ("pin_cfg1_cover_by_clothing", "直接写穿什么"),
+    ("pin_cfg1_screen_or_reason_selfcheck", "是给模型看的画面，还是给我的理由"),
+    ("pin_cfg1_counts_not_recounted", "我这一趟没重新数"),
+    ("pin_cfg1_prompt_literal_not_reread", "没逐字回读"),
+    ("pin_cfg1_three_lines_not_the_cause", "不是「画面没字」的成因"),
+]
+CFG1_FIFTH_LAYER_HEADING = [
+    ("pin_cfg1_block_says_five_layers", "一层格五层写"),
+]
+CFG1_STEP1_POINTER = [
+    ("pin_cfg1_step1_pointer_to_fifth_layer", "12-01 收紧半格"),
+]
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "SKILL.md")
     results, notes = [], []
@@ -1168,6 +1194,14 @@ def main():
     check("no_stale_small_tag_wording", not stale_small_tags, ",".join(stale_small_tags))
     stale_disk_read = [item for item in DISK_READ_RETRACTED_STALE if item in prose]
     check("no_stale_disk_read_not_refused_claim", not stale_disk_read, ",".join(stale_disk_read))
+
+    # 12-01：CFG 1 那一族第五层（所有「不要」翻成正面事实句）三组钉，各钉各的。
+    for name, token in CFG1_FIFTH_LAYER_BODY:
+        check(name, token in prose, token)
+    for name, token in CFG1_FIFTH_LAYER_HEADING:
+        check(name, token in prose, token)
+    for name, token in CFG1_STEP1_POINTER:
+        check(name, token in prose, token)
 
     # 群聊生图上限（2026-10-16 v8）：节标题在 SECTIONS 里查（section_18），这里查节内硬指标与措辞版本。
     # 标题被删 → 切片为空 → 下面几条一起红：切片为空不等于查过，不会绿着放过。

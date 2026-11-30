@@ -323,6 +323,16 @@ Staging (stub model, the demo profile, the real Web page):
   - R5: the worker's `role_tools_standing` has no Python test; if it raises, that conversation cannot open.
 - Rollback: stop, `git revert -m 1` the landing merge, restore the backup's files (the inline manifest and tarballs
   to `.runtime/adr008/packages/`), `npm ci`, start.
+- Landed 2026-11-30: main `63d59dc73`; she started 18:39:44 on rung 0 (DSH 0.2.3-alpha.3, inline 0.2.3-alpha.3
+  asuna.1, every shipped file equal to the commit). She was down from 18:27:23, by two faults of the landing, not
+  of the branch: land.py's prepared start borrowed main's 0.2.2 `node_modules` (stopped safely; land.py now takes
+  `--node-modules`), then `--between` failed twice (Git Bash rewrote its `C:/` paths; from PowerShell, land.py's bare
+  `bash` was WSL's and installed Linux `node_modules`). Rung 0 refused to pack without the matching inline build, and
+  rung 1 ran the installed 0.2.2 plugins, which DSH 0.2.3 disabled. Fixed by hand: stop, Windows `npm ci`,
+  `build_dsh_inline.mjs`, start. land.py now calls Git's bash by its path. Next upgrade: rehearse the `--between` on
+  the demo profile first.
+- Her first turn on it, 18:44, at home: three steps, 151k input of which 79% cached (the first request after the
+  switch misses part of the cache), no fault.
 - T2's TRN-3 idle case is now unused: the DSH session reverts it in the fork's ICD at its next run (not woken for
   it); the code at the pin does not depend on it.
   Her sessions are `session.v4.jsonl.zstd` already, so 0.2.3 changes no session format; the schedule store is backed

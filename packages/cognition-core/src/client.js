@@ -562,14 +562,19 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
   `;
   /** DSH's own ContextMeter, read from the meter it already renders next to this dock, with the locale seat and the
    * document portal DSH renders it with. DSH does not export it; when the lookup fails (another DSH revision) the
-   * action meter is simply absent. */
+   * action meter is simply absent. The meter is a child of the dock (`[data-composer-dock]`); this anchor sits a few
+   * layout-neutral wrappers below it (DSH's slot outlets, `display: contents`), so the lookup climbs to the dock. */
   function shippedContextMeter(anchor) {
-    for (const element of anchor?.parentElement?.parentElement?.children ?? []) {
-      const key = Object.keys(element).find(name => name.startsWith('__reactFiber$'));
-      for (let fiber = key && element[key], depth = 0; fiber && depth < 4; fiber = fiber.return, depth++)
-        if (typeof fiber.type === 'function' && fiber.type.name === 'ContextMeter' && fiber.memoizedProps?.t
-          && fiber.memoizedProps.Portal)
-          return { Meter: fiber.type, t: fiber.memoizedProps.t, Portal: fiber.memoizedProps.Portal };
+    for (let parent = anchor?.parentElement, up = 0; parent && up < 6; parent = parent.parentElement, up++) {
+      for (const element of parent.children) {
+        if (element.contains(anchor)) continue;
+        const key = Object.keys(element).find(name => name.startsWith('__reactFiber$'));
+        for (let fiber = key && element[key], depth = 0; fiber && depth < 4; fiber = fiber.return, depth++)
+          if (typeof fiber.type === 'function' && fiber.type.name === 'ContextMeter' && fiber.memoizedProps?.t
+            && fiber.memoizedProps.Portal)
+            return { Meter: fiber.type, t: fiber.memoizedProps.t, Portal: fiber.memoizedProps.Portal };
+      }
+      if (parent.hasAttribute?.('data-composer-dock')) break;
     }
     return null;
   }
@@ -1346,7 +1351,9 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
       React.useEffect(() => {
         const controller = new AbortController();
         const target = { parentSessionId: parent, childSessionId: entry.child_session_id, mode: 'unknown' };
-        const ref = ctx.sessions.retain(target, { source: 'asunaCollab', signal: controller.signal });
+        // Its conversation's records, which the fragment renders (DSH retains them only when asked).
+        const ref = ctx.sessions.retain(target, { source: 'asunaCollab', facets: { conversation: true },
+          signal: controller.signal });
         ref.ready.then(() => { if (!controller.signal.aborted) setReference(ref); })
           .catch(error => { if (!controller.signal.aborted) setError(error.message); });
         return () => { controller.abort(); ref.release(); };

@@ -11,7 +11,7 @@ from __future__ import annotations
 from . import visibility
 from .role_tools import Refused
 
-NOT_DONE = '这一步没有做。'
+NOT_DONE = '这一步没有做：这一拍不要换个说法再做这件事。'
 HARMFUL = '这一步没有做：它可能对你或主人有安全或隐私风险。不要换个说法、换个时间或换个地方再做这件事。'
 LIMIT = 3                                     # sentences in one turn, after which nothing more is evaluated
 UNTOUCHED = ('speak', 'end_turn')             # speaking and ending the turn are never stopped by the limit

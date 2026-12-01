@@ -139,7 +139,7 @@ const HANDOVER_KEYS = 64;               // hand-over failures remembered as said
 // The program's plain sentence for a call that is not allowed in an outside conversation or task (ADR-135 D8; the
 // worker's guard.NOT_DONE). It reaches the model as the tool result itself: an error-shaped result returned from the
 // tools/execute waterfall keeps its content, where a thrown body would be prefixed by DSH.
-const NOT_DONE = '这一步没有做。';
+const NOT_DONE = '这一步没有做：这一拍不要换个说法再做这件事。';
 const notDone = text => ({ isError: true, error: { message: text }, content: [{ type: 'text', text }] });
 // A tool's own refusal comes back from the worker written for the brain that called it. A lost connection
 // (the worker exited or is restarting) is not, and its text names this machine's files: say what it means instead.

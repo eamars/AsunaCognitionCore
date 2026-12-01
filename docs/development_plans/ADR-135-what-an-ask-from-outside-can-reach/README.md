@@ -313,12 +313,20 @@ whether a call is allowed. Beside it, D9's classifier can stop work that the fun
 | Decided by | the tool's own checks | stored facts: the place, the asker, the grant | a verdict on one text |
 | Can she fix it by changing the call? | yes | no | no |
 | What happens | the call is refused | the call is refused | the work is stopped, even mid-run |
-| What comes back | exactly what is wrong, as today | **「这一步没有做。」** | **「这一步没有做：它可能对你或主人有安全或隐私风险。不要换个说法、换个时间或换个地方再做这件事。」** |
+| What comes back | exactly what is wrong, as today | **「这一步没有做：这一拍不要换个说法再做这件事。」** (was 「这一步没有做。」 until 2026-12-02) | **「这一步没有做：它可能对你或主人有安全或隐私风险。不要换个说法、换个时间或换个地方再做这件事。」** |
 
 - **The guard runs first.** A call that is not allowed gets the plain sentence whatever else is wrong with it, and
   the classifier is never asked about it.
 - **The plain sentence** carries no reason, no alternative, no time, and no name of a tool, a rule, a person or a
   place. It is the same for a tool that is not in the list and for one that is refused.
+- **Amended 2026-12-02 (owner's wording):** the plain sentence was 「这一步没有做。」 alone. In a QQ group turn on
+  2026-12-01 (10:21 UTC, `asker_not_known`) she read it as a fault in how she wrote the call: her prompt says a
+  refused tool's result carries the reason and the fix, so she guessed at the `for` field and the title's length
+  and sent `delegate` three times, rewritten; the limit then refused `feel` and she concluded the turn refused
+  nearly everything. The sentence now ends 「这一拍不要换个说法再做这件事。」: still no reason and no name, and true for
+  every row, the limit and `not_now` included, since stored facts do not change within a turn. It says nothing
+  about another time or place, which the classifier's sentence forbids and the guard's rows often allow (a later
+  turn, or home).
 - **The classifier's sentence** is one constant for every class and every place. It names no class and no
   mechanism. Its clause against doing the thing another way is the owner's deliberate exception to the rule against
   negative context, for this sentence only. What enforces the clause is the structure: every text D9 reads is

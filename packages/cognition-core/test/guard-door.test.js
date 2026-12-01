@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LAN_REFUSED } from '../src/fetch.js';
 
-const SENTENCE = '这一步没有做。';
+const SENTENCE = '这一步没有做：这一拍不要换个说法再做这件事。';
 
 async function door(state, lane, exec, run, replies = {}) {
   const { CognitionCore } = await import('../src/index.js');

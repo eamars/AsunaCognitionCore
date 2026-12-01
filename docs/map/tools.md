@@ -28,6 +28,7 @@ A coding agent's line to her (ADR-033): post a message, poll her answers.
 Stable entry: native Web and repair tools boot without importing Python code.
 
 - def `packageManagerEnv`
+- def `HOST_HEAP`
 - def `prepareFresh` — Prepare one start (rung 0: sync the checkout and apply selections; rung 1: return selections to the previous running version) in a fresh process of this script, so a change to it or to the tools it runs takes effect at her next restart with
 - def `PACKAGES_MANIFEST`
 - def `prepareLog`
@@ -69,6 +70,7 @@ The Host supervisor (ADR-034): the launcher stays as DSH's parent, restarts it w
 - def `loaded` — What actually runs after a start: each package's digest and the commit it was installed from.
 - def `takeRequest`
 - def `writeRecord`
+- def `renameOver` — Windows refuses to rename over a file another process has open (a reader of last.json: a landing, her tools): the rename is tried again for a few seconds before it fails.
 - def `HISTORY_KEPT` — history.jsonl keeps the newest HISTORY_KEPT finished restarts, one line each.
 
 ## `build_dsh_inline.mjs`

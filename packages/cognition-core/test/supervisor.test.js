@@ -253,3 +253,35 @@ test('the record lists only installed packages: a persona selection by its id, a
     await fs.rm(base, { recursive: true, force: true });
   }
 });
+
+test('a record that cannot be written once she is back is said, and supervision goes on', async () => {
+  // 2026-12-02: the write after a fallback that came back threw (a reader held last.json) and ended the supervisor.
+  const w = world({ events: [{ request: { asked: 'self', why: 'again' } }, { stop: true }] });
+  const write = w.d.writeRecord;
+  w.d.writeRecord = async record => {
+    if (record.back_at && record.asked === 'launcher') throw Object.assign(new Error('EPERM: rename'), { code: 'EPERM' });
+    return write(record);
+  };
+  await supervise(w.d);
+  assert.ok(w.notes.some(note => note.includes('record not written: EPERM')), 'said');
+  assert.deepEqual(w.records.map(record => record.asked), ['self'], 'her restart after it still ran and was recorded');
+});
+
+test('last.json is written while another process holds it open for reading', { skip: process.platform !== 'win32'
+    && 'Windows only: elsewhere a rename over an open file succeeds' }, async t => {
+  const { spawn } = await import('node:child_process');
+  const python = path.resolve(import.meta.dirname, '../../../.venv/Scripts/python.exe');
+  try { await fs.access(python); } catch { t.skip('no checkout Python to hold the file open'); return; }
+  const env = { ASUNA_DATA_ROOT: await fs.mkdtemp(path.join(os.tmpdir(), 'asuna-record-')) };
+  try {
+    await writeRecord(env, { why: 'first', result: 'not_back', attempts: [] });
+    const last = path.join(env.ASUNA_DATA_ROOT, 'restart', 'last.json');
+    // A reader as land.py is one: Python opens without sharing delete, so a rename over the file fails meanwhile.
+    const reader = spawn(python, ['-c', 'import sys,time\nf=open(sys.argv[1])\nprint("open",flush=True)\ntime.sleep(0.6)', last]);
+    const exited = new Promise(resolve => reader.once('exit', resolve));
+    await new Promise(resolve => reader.stdout.once('data', resolve));
+    await writeRecord(env, { why: 'second', result: 'running', back_at: 't', attempts: [{ ok: true }] });
+    assert.equal(JSON.parse(await fs.readFile(last, 'utf8')).why, 'second');
+    await exited;
+  } finally { await fs.rm(env.ASUNA_DATA_ROOT, { recursive: true, force: true }); }
+});

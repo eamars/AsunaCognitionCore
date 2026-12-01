@@ -160,7 +160,9 @@ export async function supervise(d) {
       record.rung = RUNGS[rung];
       if (reverted.length) record.reverted = [...reverted];
       record.loaded = { result: record.result, ...await d.loaded() };
-      await d.writeRecord(record);
+      // A record that cannot be written is said, never the end of supervision: the Host that came back runs on
+      // (2026-12-02: an unwritten record here ended the supervisor, and the Host with it, after a fallback had worked).
+      try { await d.writeRecord(record); } catch (error) { d.note('Asuna supervisor: record not written: ' + error.message); }
       record = null;
     }
     rung = 0; failures = 0; reverted = [];
@@ -237,9 +239,20 @@ export async function writeRecord(env, record) {
   const folder = restartFolder(env);
   await fs.mkdir(folder, { recursive: true });
   await fs.writeFile(path.join(folder, 'last.json.tmp'), JSON.stringify(record, null, 2));
-  await fs.rename(path.join(folder, 'last.json.tmp'), path.join(folder, 'last.json'));
+  await renameOver(path.join(folder, 'last.json.tmp'), path.join(folder, 'last.json'));
   // Each restart once it is back, kept beside last.json so a later one does not wipe an earlier one's failures.
   if (record.back_at) await keepHistory(path.join(folder, 'history.jsonl'), record);
+}
+
+/** Windows refuses to rename over a file another process has open (a reader of last.json: a landing, her tools):
+ * the rename is tried again for a few seconds before it fails. */
+export async function renameOver(from, to, { tries = 30, waitMs = 100 } = {}) {
+  for (let n = 1; ; n++) {
+    try { return await fs.rename(from, to); } catch (error) {
+      if (n >= tries || !['EPERM', 'EBUSY', 'EACCES'].includes(error?.code)) throw error;
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
 }
 
 /** history.jsonl keeps the newest HISTORY_KEPT finished restarts, one line each. */

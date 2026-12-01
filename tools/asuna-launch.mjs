@@ -43,6 +43,9 @@ export async function packageManagerEnv(env, { nodeDir = path.dirname(process.ex
 // the selection notes that the supervisor records, and a line before it what became of the checkout at her restart.
 const NOTES_MARK = 'ASUNA_PREPARE_NOTES ';
 const CHECKOUT_MARK = 'ASUNA_PREPARE_CHECKOUT ';
+// Her Host's heap limit. Node's default (about 4 GB) is where her Host already sits once it has started (3.7-3.9 GB on
+// 2026-12-02, when a start died of it); this is headroom while what fills it is measured.
+export const HOST_HEAP = '--max-old-space-size=8192';
 const spawnPrepare = argv => spawn(process.execPath, argv, { cwd: root, env: process.env, windowsHide: true,
   stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -369,7 +372,7 @@ async function main() {
     },
     spawnHost: () => {
       // Its output goes to the console as before and into restart/host.log, so a start that dies leaves its words.
-      const child = spawn(process.execPath, [dsh, ...host], { cwd: root, env: { ...env, ASUNA_SUPERVISED: '1' },
+      const child = spawn(process.execPath, [HOST_HEAP, dsh, ...host], { cwd: root, env: { ...env, ASUNA_SUPERVISED: '1' },
         windowsHide: true, stdio: ['inherit', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
       child.stdout.on('data', chunk => { process.stdout.write(chunk); keep(chunk); });
       child.stderr.on('data', chunk => { process.stderr.write(chunk); keep(chunk); });

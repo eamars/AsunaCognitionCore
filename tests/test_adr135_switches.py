@@ -112,3 +112,16 @@ def test_L6_the_program_refuses_no_open_ended_switch_and_no_long_one(her):
     her.tools.problems, her.tools.collecting, her.tools.checked = [], False, False      # a handler's call state
     blocked = her.tools._block(group_turn(her), None)               # watch's block, with no hours given
     assert blocked['lasts'] == switches.OPEN and 'until' not in switches.blocked(her.store, 'B')
+
+
+def test_standing_is_the_list_her_conversation_shows_and_follows_her_switch(her):
+    """ADR-037 R5: what a role session offers before a stage sets its own (role_tools.standing, the worker's
+    `role_tools_standing`) is the list each of its turns is given: in a group, with her switch, and at home."""
+    assert role_tools.standing(her.store, 'g1', 'B', PERSONA) == shown(her)
+    her_switch(her, ['delegate'], clock.now())
+    group = role_tools.standing(her.store, 'g1', 'B', PERSONA)
+    assert group == shown(her) and 'delegate' not in group
+    home = role_tools.standing(her.store, 'dm-a', 'A', PERSONA)
+    assert home == role_tools.toolbox(her.store, {'scene_id': 'dm-a', 'persona': PERSONA,
+                                                  'manifest': {'session_class': visibility.OWNER_PRIVATE}})
+    assert 'delegate' in home and home != group

@@ -321,6 +321,22 @@ Staging (stub model, the demo profile, the real Web page):
     `model/selection` and `asuna/route` (a group session twice: base effort, then its stage's). Select only when
     `agent.model.current()` is unset, if every stage selects its own.
   - R5: the worker's `role_tools_standing` has no Python test; if it raises, that conversation cannot open.
+- R1 to R5 settled 2026-12-02 (one landing; tests in `packages/cognition-core/test/stage-order.test.js`, each failing
+  on the code before it, and `tests/test_adr135_switches.py`):
+  - R1 fixed: a conversation that goes idle drops the stage its last step admitted (`state.admitted`), which only
+    that step's pre-step may use.
+  - R2 fixed, wider than found: DSH lists an Agent before its creation listeners run, one at a time, so a stage could
+    meet her Agent while a listener before role.js's was still running. Its tools were then never set, and role.js
+    put the standing set over them afterwards, with nothing recorded (staged: a listener taking 50 ms ahead of
+    role.js's). `attachRole` is now once per Agent and returns the same wait to every caller; a character stage's
+    `openAgent` and every step's assembly on her lane wait for it.
+  - R3 fixed: a stage `resume()` took and finds the conversation busy again goes back to the front of the queue, its
+    wait recorded once (`holdBack(..., again)`).
+  - R4 not changed, for this reason: selecting her route when a conversation opens is what lets the first step of
+    her next Web turn take a route changed in the settings (a Web turn has no stage before that step). Selecting
+    only when none is set would put that step on the old route, to save one or two events per open.
+  - R5: a test that `role_tools.standing` is the list her conversation's turns are given (a group, with her switch,
+    and home). No code change.
 - Rollback: stop, `git revert -m 1` the landing merge, restore the backup's files (the inline manifest and tarballs
   to `.runtime/adr008/packages/`), `npm ci`, start.
 - Landed 2026-11-30: main `63d59dc73`; she started 18:39:44 on rung 0 (DSH 0.2.3-alpha.3, inline 0.2.3-alpha.3

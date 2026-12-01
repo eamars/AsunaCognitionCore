@@ -20,8 +20,9 @@ import { AgentPresetRegistry } from '@deepseek-ai/dsh-agent-preset-registry';
 import { CognitionCore, another, failureText } from '../src/index.js';
 
 /** Each request takes the next answer: 'ok', a failure code, `{ call, args }` (one tool call), or a promise the answer
- * waits for first. `specs`: her tools in this conversation, as the worker gives them. */
-async function harness(t, answers, onInput, onResult, specs = [], standing = undefined) {
+ * waits for first. `specs`: her tools in this conversation, as the worker gives them. `early`: run while the Agent is
+ * being created, after DSH lists it and before its creation listeners finish. */
+async function harness(t, answers, onInput, onResult, specs = [], standing = undefined, early = undefined) {
   const ctx = new Context();
   new LlmRuntime(ctx); new SessionStore(ctx); new SessionProjectionRegistry(ctx);
   await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
@@ -58,7 +59,7 @@ async function harness(t, answers, onInput, onResult, specs = [], standing = und
   const results = [];
   core.worker = { async call(method, args) {
     if (method === 'role_tool_specs') return specs;
-    if (method === 'role_tools_standing') return standing;
+    if (method === 'role_tools_standing') return await standing;
     if (method === 'role_tool') return { value: 'done' };
     if (method === 'input') await onInput?.(core, args);
     if (method === 'result') {
@@ -71,8 +72,11 @@ async function harness(t, answers, onInput, onResult, specs = [], standing = und
   const handles = [];
   t.after(async () => { for (const handle of handles) await handle.dispose(); await ctx.fiber.dispose(); });
   await ctx.agentPresets.register({ id: 'asuna', plugins: [{ name: new URL('../src/role.js', import.meta.url).href }] });
-  const handle = await ctx.agents.create({ sessionId: 'role', agentOptions: { provider: 'fixture', model: 'one-model' },
+  const creating = ctx.agents.create({ sessionId: 'role', agentOptions: { provider: 'fixture', model: 'one-model' },
     setup: async scope => { await ctx.agentPresets.mount(scope, 'asuna'); } });
+  const during = early?.(ctx, core);
+  const handle = await creating;
+  await during;
   handles.push(handle);
   return { core, requests, tools, results, role: handle.agent };
 }
@@ -370,4 +374,58 @@ test('another and failureText', () => {
   const session = { snapshotEvents: () => [] };
   assert.equal(failureText(session, Object.assign(new Error('multi\nline'), { code: 'TIMEOUT' })), 'TIMEOUT: Error: multi line');
   assert.equal(failureText(session, new Error('plain')), 'Error: plain');
+});
+
+
+test('ADR-037 R1: a stage admitted by a step that never reached its pre-step is gone when its turn ends', async t => {
+  let release;
+  const gate = new Promise(resolve => { release = () => resolve('ok'); });
+  const h = await harness(t, [gate, 'ok'], null, null, SPECS);
+  h.role.followup(createUserMessage({ content: [{ type: 'text', text: 'stale copy' }],
+    source: { kind: 'asuna', form: 'notice', summary: 'asuna:character:TURN', operation: 'old', lane: 'character', phase: 'TURN' } }));
+  while (h.requests.length === 0) await new Promise(resolve => setTimeout(resolve, 2));
+  h.core.state('role').admitted = stage('stale', { tools: ['speak'] });       // as a step's assembly leaves it
+  h.role.cancel({ kind: 'user' });                                           // stopped before that step's pre-step
+  release();
+  await settled(h.role);
+  assert.equal(h.core.state('role').admitted, null);
+  await h.core.onEvent(stage('line', { tools: ['stay_silent'] }));
+  await settled(h.role);
+  assert.ok(!h.requests.at(-1).includes('stage text stale'), 'the stale notice is not carried');
+  assert.deepEqual(h.tools.at(-1), ['stay_silent']);
+  assert.equal(of(h.role, 'asuna/tools-differ').length, 0, 'no false difference');
+});
+
+test('ADR-037 R2: a stage that finds her Agent before its tools are attached waits for them and offers its own', async t => {
+  let late, seen = null;
+  const standing = new Promise(resolve => { late = () => resolve(['speak', 'stay_silent']); });
+  const h = await harness(t, [], null, null, SPECS, standing, async (ctx, core) => {
+    let arrived;
+    // DSH lists the Agent, then runs its creation listeners one by one: one before role.js's that takes a while (any
+    // plugin's), and a stage that arrives meanwhile.
+    ctx.on('agent/created', async ({ agent }) => {
+      seen = core.roleTools.has(agent);
+      arrived = core.onEvent(stage('line', { tools: ['stay_silent'] }));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      setTimeout(late, 30);                      // her standing list comes back after that
+    }, { prepend: true });
+    while (!arrived) await new Promise(resolve => setTimeout(resolve, 1));
+    await arrived;
+  });
+  await settled(h.role);
+  assert.equal(seen, false, 'the stage arrived before role.js attached her tools');
+  assert.deepEqual(h.tools, [['stay_silent']]);
+});
+
+test('ADR-037 R3: a stage resume() took and finds the conversation busy again goes back to the front, its wait recorded once', async t => {
+  const h = await harness(t, [], null, null, SPECS);
+  const appended = [];
+  const busy = { status: 'running', session: { append: (type, data) => appended.push([type, data]) } };
+  const state = { current: null, waiter: null, queue: [stage('second')], handed: new Map() };
+  await h.core.startStage(busy, state, stage('first'), true);
+  assert.deepEqual(state.queue.map(event => event.token), ['first', 'second']);
+  assert.deepEqual(appended, []);
+  await h.core.startStage(busy, state, stage('third'));
+  assert.deepEqual(state.queue.map(event => event.token), ['first', 'second', 'third']);
+  assert.deepEqual(appended.map(([type, data]) => [type, data.operation]), [['asuna/stage-waited', 'third']]);
 });

@@ -899,6 +899,24 @@ class ToolBroker:
         protected=[Path(workspace)/p for p in grant.get('read_only_paths',[])]
         self.bindings[session]=(task,Sandbox(workspace,protected,allowed_root=Path(grant['workspace']),config=self.store.config))
 
+    @contextmanager
+    def finished_on_raise(self,artifact,task):
+        """A tool that raises after its INTENT record was written has a known outcome (ADR-136): the record is saved
+        FAILED with the words the call returns, then the error goes on as before. A record already finished (a definite
+        failure the result named) is left as it is; only a process that dies leaves INTENT."""
+        try:
+            yield
+        except Exception as exc:
+            try:
+                if (artifact_records.get(self.store,artifact['_id'],fields=['state']) or {}).get('state')=='INTENT':
+                    from .native_worker import error_text
+                    words=error_text('tool',exc,redact_text(str(exc),self.store.config))
+                    artifact_records.save(self.store,{**artifact,'state':'FAILED','error':words},
+                                          expected=artifact['revision'],stream=task['_id'])
+            except Exception as unsaved:       # the call's own error is what the caller must see
+                if self.evidence:self.evidence.record('tool.unfinished',{'artifact':artifact['_id'],'error':type(unsaved).__name__})
+            raise
+
     def call(self,session,call_id,tool,args,body=None):
         """One call of an action tool for the task bound to `session`. `body`: what the plugin hands over beside the
         arguments, never in the call's record (web_fetch's saved bytes)."""
@@ -960,7 +978,7 @@ class ToolBroker:
         # process. Never hold the effects lock across such a wait: every outbox claim (her words to QQ, the agent
         # lines) and every cancellation needs it. A later cancellation still fences new calls; recording this accepted
         # call cannot revive the task.
-        with (nullcontext() if integration_gated(tool) or tool in DEVELOPMENT_NAMES or tool=='ask_character'
+        with self.finished_on_raise(artifact,task),(nullcontext() if integration_gated(tool) or tool in DEVELOPMENT_NAMES or tool=='ask_character'
                   or tool in ('persona_job_run','generate_image','render_svg','private_words','sandbox_run','offer_file','web_fetch') or tool==HISTORY_TOOL_NAME or tool==DIGEST_TOOL_NAME or tool==READ_IMAGE_TOOL_NAME or tool==RECEIVED_FILE_TOOL_NAME else self.service.lock):
             if not integration_gated(tool):self.service.valid(task)
             if tool=='persona_job_run':

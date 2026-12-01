@@ -303,3 +303,24 @@ def test_a_spinning_job_is_killed_at_its_deadline_and_never_slows_the_worker(wor
     assert in_process > 10 * alone, 'the measurement sees a spinning thread of this process (the control)'
     assert in_child < 5 * alone and in_child < in_process / 10, 'a spinning child does not slow this process'
     assert took < 20
+
+
+@pytest.mark.parametrize('raised', [ValueError('HISTORY_WINDOW_EXPIRED: 那段已经过期了'), RuntimeError('boom')])
+def test_a_call_that_raises_leaves_its_record_failed_with_the_words_it_returned(world, tmp_path, monkeypatch, raised):
+    """ADR-136: a raised error is a known outcome. The record says FAILED with the words the call returns (a coded
+    refusal as it is, anything else as TOOL_FAULT), and the same call again answers those words, not 'unknown'."""
+    from asuna.native_worker import error_text
+    from asuna.tasks import ToolFailed
+
+    def run(*args):
+        raise raised
+    monkeypatch.setattr(data_children, 'run', run)
+    broker, task = broker_on(world, tmp_path)
+    with pytest.raises(type(raised)) as first:
+        broker.call('session', 'call-r', HISTORY_TOOL_NAME, dict(WINDOW))
+    words = error_text('tool', first.value)
+    receipt = next(row for row in world.collection('artifacts').find() if row.get('task_id') == task['_id'])
+    assert (receipt['state'], receipt['error']) == ('FAILED', words)
+    with pytest.raises(ToolFailed) as again:
+        broker.call('session', 'call-r', HISTORY_TOOL_NAME, dict(WINDOW))
+    assert error_text('tool', again.value) == words

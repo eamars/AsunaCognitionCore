@@ -60,6 +60,7 @@ The action brain's tasks: `TaskService` claims, leases, cancels and hands each r
   - `specs`
   - `catalogue` — Every tool the action brain can be given.
   - `bind`
+  - `finished_on_raise` — A tool that raises after its INTENT record was written has a known outcome (ADR-136): the record is saved FAILED with the words the call returns, then the error goes on as before.
   - `call` — One call of an action tool for the task bound to `session`.
   - `close`
 - def `files_left` — The files in a task's folder changed since it started, newest first, as she reads them: path under /task, size, the first 16 hex digits of the sha256.

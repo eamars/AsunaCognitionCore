@@ -1,6 +1,6 @@
 # ADR-136: A tool call that raises leaves its record unfinished
 
-Status: **Proposed** 2026-11-26 by big sis (Claude Code), at the owner's word ("Do this task here", 2026-11-26 19:0x,
+Status: **Built** 2026-12-02 (installed that day; closes on the live read in §3). Proposed 2026-11-26 by big sis (Claude Code), at the owner's word ("Do this task here", 2026-11-26 19:0x,
 on big sis's suggestion from her finding). Everything in §1 was read 2026-11-26 19:00-19:15 from the code on `main`
 (`a1f536ea927d`) and from her live database, read-only: tool records by state, tool and their task's state only (no
 arguments, no results). Times on this page are local time. Not built tonight (the owner, 2026-11-26: "Don't build for
@@ -51,3 +51,16 @@ read); a new state (the existing `FAILED` already means this).
 
 Built, installed, and one real raised refusal on her live system leaves a `FAILED` record with its words (any tool;
 her action brain meets refusals daily), read from the store the day it is installed.
+
+## 4. Built (2026-12-02)
+
+As §2, with one wording made exact: the words kept are what the action brain was given for the raised error, as the
+worker words it (`native_worker.error_text`): a coded refusal as it is, any other error as its `TOOL_FAULT` sentence,
+both redacted. `ToolBroker.finished_on_raise` (`src/asuna/tasks.py`) wraps the run once the `INTENT` record is
+written; it re-reads the record and writes only one still at `INTENT`, so a definite failure the result named
+(`ToolFailed`, already `FAILED`) is not written twice. If that write itself fails, the call's own error still goes to
+the caller and `tool.unfinished` is recorded in the worker's evidence.
+
+Test: `tests/test_data_child.py::test_a_call_that_raises_leaves_its_record_failed_with_the_words_it_returned`, a coded
+refusal and an uncoded error; it fails on the code before this change (the record stays `INTENT`, the replay answers
+`TOOL_DELIVERY_UNKNOWN`).

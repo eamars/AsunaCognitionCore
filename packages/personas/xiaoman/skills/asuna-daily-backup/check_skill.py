@@ -57,6 +57,13 @@ BODY_PINS = [
     ("pin_sidecar_fields_verbatim_after_rename", "与改名后的实际文件名**逐字一致**"),
     ("pin_sidecar_history_not_rewritten", "仍照实存在，**不回改**"),
     ("pin_weekly_rename_command_rewrites_fields", "u['file']=j"),
+    # 12-01 加：第七节「周日那一格」四格新口径各一枚钉（拆掉对应那段，红要落在这些钉上）
+    ("pin_sunday_ruler_local_calendar", "判周日一律按本地日历日（`datetime.now().weekday()==6` 那一类），不按 UTC"),
+    ("pin_drill_never_after_rename", "drill 一律不许在改名之后跑"),
+    ("pin_sidecar_readback_prove_and_log", "必须当场把那份 sidecar 的字节读回来"),
+    ("pin_rename_stdout_to_log", "改名那一发的 stdout 必须落成一枚日志"),
+    ("pin_rename_log_filename", "`_bkMMDD_rename_log.txt`"),
+    ("pin_readout_name_follows_body_frozen", "readout 的名字跟着改、正文一个字不改"),
     ("pin_interpreter_from_sys_executable", "解释器只认 `sys.executable`"),
     ("pin_delete_report_shape_named", "删除段的报法"),
     ("pin_nas_sidecar_goes_with_snapshot", "不留孤儿 sidecar"),

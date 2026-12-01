@@ -57,7 +57,6 @@ test('applied settings reach a conversation already open: it is reopened between
     const agent = { id, options, session: { header: {}, snapshotEvents: () => [], surface: { nodes: [] } } };
     const handle = { agent, dispose: async () => { live.delete(id); core.disposed(agent); } };   // as DSH emits it
     live.set(id, agent);
-    core?.roleTools.set(agent, { ready: Promise.resolve() });   // DSH's opening runs role.js, which attaches her tools
     return handle;
   };
   const ctx = { get: () => undefined,
@@ -99,7 +98,6 @@ test('a conversation that handed work to the action brain is reopened too once t
     const agent = { id, options, session: { id, header: parent ? { parentSession: parent } : {}, snapshotEvents: () => [], surface: { nodes: [] } } };
     const handle = { agent, dispose: async () => { live.delete(id); core.disposed(agent); } };
     live.set(id, agent);
-    core?.roleTools.set(agent, { ready: Promise.resolve() });   // DSH's opening runs role.js, which attaches her tools
     return handle;
   };
   const ctx = { get: () => undefined,
@@ -136,7 +134,6 @@ test('a task handed to the action brain keeps its conversation from reopening, n
   const open = (id, parent) => {
     const agent = { id, session: { id, header: parent ? { parentSession: parent } : {}, snapshotEvents: () => [], surface: { nodes: [] } } };
     live.set(id, agent);
-    core?.roleTools.set(agent, { ready: Promise.resolve() });   // DSH's opening runs role.js, which attaches her tools
     return { agent, dispose: async () => live.delete(id) };
   };
   const ctx = { get: () => undefined,

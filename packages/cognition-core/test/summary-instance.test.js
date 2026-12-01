@@ -162,7 +162,6 @@ test('an Apply reopen waits while the conversation\'s turn-end compaction runs, 
   core.channelOf = () => undefined;
   const role = { id: 'role', session: { id: 'role', header: {}, snapshotEvents: () => [] } };
   live.set('role', role);
-  core.roleTools.set(role, { ready: Promise.resolve() });       // DSH's opening ran role.js, which attached her tools
   core.handles.set('role', { agent: role, dispose: async () => assert.fail('closed in the middle of its compaction') });
   core.reopen.add('role');
   core.turnEnds.running.set('role', { done: new Promise(() => {}) });

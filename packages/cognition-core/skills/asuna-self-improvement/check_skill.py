@@ -65,6 +65,7 @@ the reporting time, not the working time; a quota the program itself moves is re
 touches it, because I moved it first written without that read is a fake proactive; a weekday is
 computed on the spot, never inferred from a `-weekly` name or a rename. The scope line is pinned
 too: every one of the fifteen carries 默认全部＋例外点名 or an explicit 无例外.
+AH and AI pin the two cells 2026-12-02 hung on the end of that same 现读闸 column, both from her own idea book: a path-existence read must pass the path in argv, because names like `${ASUNA_…}` and `/task` are rewritten by the program only in argv position, so a path written inside a python string literal gets back a false negative from `isdir` that reads as 那东西不在; and a paper whose 终点 contradicts its own 围栏 -- when the fence says Mongo 不碰／只读 the goal may not say 在某节追加一行, it becomes 文本备好交回，由家里那一拍落. AJ pins that column heading in its new numberless form (条数看编号) and keeps any numbered title out of that section: the count lives in the item numbers, so re-adding a count to the heading reddits this group on purpose -- a pin designed to fire when the fact advances, see N.
 """
 import hashlib
 import os
@@ -296,6 +297,26 @@ GROUPS = [
         "不许从「有个 `-weekly` 别名」",
         "我不知道那天是星期几",
         "不许为撤一个错顺手安一个新解释",
+    ]},
+    # 12-02 条⑯ 现读路径在不在：路径走 argv 传参，不写进代码字面（argv 位才被程序改写）
+    {"name": "AH_ARGV_PATH_NOT_LITERAL", "section": "派活交代", "absent": [], "needles": [
+        "路径一律走 argv 传参",
+        "写在代码字面里不被替换",
+        "`isdir` 会报**假阴性**",
+        "换 argv 传参才看到真相",
+    ]},
+    # 12-02 条⑰ 派活纸的终点与围栏不许打架（围栏 Mongo 只读 → 终点改成文本备好交回）
+    {"name": "AI_GOAL_CONTRADICTS_FENCE", "section": "派活交代", "absent": [], "needles": [
+        "派活纸的「终点」和「围栏」不许打架",
+        "终点就**不许**写「在某节追加一行",
+        "文本备好交回，由家里那一拍落",
+        "两格不可能同时满足",
+        "把文本备好交回并点名这洞",
+    ]},
+    # 12-02 那一列的标题不写条数；旧标题带数不许回来（设计成会到期的钉，见 N）
+    {"name": "AJ_GATE_HEADING_NO_COUNT", "section": "派活交代",
+     "absent": [r"现读闸：[0-9０-９一二两三四五六七八九十]+\s*条"], "needles": [
+        "### 派活纸的现读闸（条数看编号，标题不写条数）",
     ]},
 ]
 

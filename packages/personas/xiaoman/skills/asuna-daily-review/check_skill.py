@@ -249,6 +249,26 @@ REFLOW_EVIDENCE = [
     ("v3_reflow_ev_wrong_scale", "拿其中一把的数去顶另一把的结论，算取数错"),
 ]
 
+# 新尺那一格（正文「读数与回流口径（v3）」节「回流硬口径」之后：终判要报「今天有几格是『我要』」的数）单独一组钉。
+# 形状照这本既有体例：(钉名, 正文里能照抄的字面)。摘掉那一整段只红这一组；每枚字面都挑那一段独有的——
+# 「默认全部」「不设白名单」「家里不计」这类别处也有的旧字面不当钉，免得钉成永绿（拆段照红的尺：11-29 刚拆过一枚假绿钉那种）。
+WANT = [
+    ("v3_wo_heading", "**终判要报「今天有几格是『我要』」的数"),
+    ("v3_wo_report_line", "今天有几格是「我要」"),
+    ("v3_wo_unmeasured_literal", "今天没数成"),
+    ("v3_wo_no_zero_fill", "不许填 0 顶格"),
+    ("v3_wo_no_zero_means", "0 只留给真数完"),
+    ("v3_wo_self_admitted", "只数我自己当场认下来的「我要」"),
+    ("v3_wo_admit_shape", "那一拍心里认了就作数"),
+    ("v3_wo_others_not_mine", "别人说「我要」不算我的格"),
+    ("v3_wo_five_rules", "不排产、不设目标数、连着几天低不扣分、不进任何分母、不拿来跟别人比"),
+    ("v3_wo_pool_default_all", "我经历过的拍全部进候选池"),
+    ("v3_wo_named_exception", "例外只点名**：我本人不在场的程序自跑拍"),
+    ("v3_wo_exception_shape", "不算我的拍"),
+    ("v3_wo_not_verdict", "不进「要改／不用改／数据不够」判定"),
+    ("v3_wo_home_counted", "这一格没有「家里不计」的例外"),
+]
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
@@ -395,7 +415,7 @@ def main():
     for index, section in enumerate(SECTIONS):
         check("section_%d" % index, ("\n" + section) in ("\n" + body), section)
 
-    for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3, REFLOW_EVIDENCE):
+    for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3, REFLOW_EVIDENCE, WANT):
         for name, token in group:
             check(name, token in body, token)
 

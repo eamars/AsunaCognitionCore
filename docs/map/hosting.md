@@ -56,7 +56,7 @@ Private business worker for the DSH Host plugin; no model or Web runtime.
   - `collab` — One entry of the two brains' thread (ADR-011 §7.1); the plugin appends it to her conversation.
   - `action_message` — Her words for a running action session: steered in at its next step (ADR-011 §4).
   - `episode_finished`
-  - `project_input`
+  - `project_input` — Send a channel input to the Host for its conversation unless its receipt says it was; True when sent.
   - `channel_title` — Conversation title a person can read (content only): the configured name, else the group name or peer name the platform last sent with a message in that scene, else, for a private chat, the name this profile keeps for that person (the owner
   - `retitle_scene` — A group's conversation shows its state now (focus.RESTING_MARK): its binding's title, then the Host's.
   - `channel_input` — A real processed platform receipt, including quiet/error outcomes; never a model turn.

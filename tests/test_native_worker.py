@@ -475,3 +475,34 @@ def test_a_started_worker_gives_her_task_the_publication_no_worker_recorded(stor
     assert receipt_records.sink_get(store, 'install')['kind'] == 'native_recovery_publish'
     assert receipt_records.sink_get(store, 'elsewhere')['kind'] == 'native_recovery_publish', 'not in its scope'
     assert offered == [('self-development:publish:hers', 'task-p', 'ACTIVE')]
+
+
+def test_navigation_ready_walks_only_since_the_last_walk(store):
+    """Each start projects the channel inputs the last one did not; the next walk starts at the oldest it had to send
+    again, else at the walk's own start, never at the first start ever (12-02: 267,385 rows, 5 minutes per restart)."""
+    from asuna.records import artifacts as artifact_records, receipts as receipt_records
+    times = ['2026-12-01T10:00:00+00:00', '2026-12-01T11:00:00+00:00', '2026-12-01T12:00:00+00:00']
+    store.collection('messages').insert([{'_id': 'in-%d' % i, 'host_managed': True, 'received_at': at,
+                                          'event': {'channel': {'id': 'qq'}}} for i, at in enumerate(times)])
+
+    def receipt(i):
+        receipt_records.save_sink(store, {'_id': 'native-input:in-%d' % i, 'kind': 'native_input_projection',
+                                          'input_id': 'in-%d' % i, 'scope_key': 'operator'})
+    receipt(0)
+    worker = BusinessWorker(); sent = []; walks = []
+    worker.emit = lambda value: sent.append(value['input'])
+    worker.channel_input = lambda row: {'input': row['_id']}
+    worker.navigation = {'entries': []}
+    worker.app = SimpleNamespace(store=store, evidence=SimpleNamespace(
+        record=lambda kind, payload: walks.append(payload) if kind == 'projection.walked' else None))
+    worker.projection_start = artifact_records.save(store, {'_id': 'native-channel-projection',
+        'kind': 'native-channel-projection', 'since': '2026-10-03T00:00:00+00:00', 'scope_key': 'operator'})
+
+    worker.dispatch('navigation.ready', {})
+    assert sent == ['in-1', 'in-2'] and walks[-1]['rows'] == 3 and walks[-1]['next_since'] == times[1]
+    receipt(1); receipt(2)                       # the Host wrote both (channel_input.ack)
+    worker.dispatch('navigation.ready', {})
+    assert sent == ['in-1', 'in-2'] and walks[-1]['rows'] == 2 and walks[-1]['next_since'] > times[2]
+    worker.dispatch('navigation.ready', {})
+    assert walks[-1]['rows'] == 0
+    assert artifact_records.get(store, 'native-channel-projection')['since'] == walks[-1]['next_since']

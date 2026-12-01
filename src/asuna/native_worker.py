@@ -1117,21 +1117,24 @@ class BusinessWorker:
                        'task_id': (result or {}).get('task_id')})
 
     def project_input(self, row):
+        """Send a channel input to the Host for its conversation unless its receipt says it was; True when sent."""
         if not row.get('event', {}).get('channel'):
-            return
+            return False
         if not self.navigation_ready.is_set():
             # Called inside Chat.receive's ingress lock. Waiting here for navigation, which the plugin confirms
             # only after initialize returns, deadlocks a start whose activations queue input while the adapter
             # delivers its spool. The row is durable; navigation.ready projects it.
-            return
-        if not receipt_records.sink_get(self.app.store, 'native-input:' + row['_id']):
-            from .chat import INGRESS_TIMING as timing
-            mark = time.monotonic()
-            value = {'kind': 'channel_input', **self.channel_input(row)}
-            timing.channel_input = time.monotonic() - mark
-            self.emit_timing.__dict__.clear()
-            self.emit(value)
-            timing.__dict__.update(vars(self.emit_timing))
+            return False
+        if receipt_records.sink_get(self.app.store, 'native-input:' + row['_id']):
+            return False
+        from .chat import INGRESS_TIMING as timing
+        mark = time.monotonic()
+        value = {'kind': 'channel_input', **self.channel_input(row)}
+        timing.channel_input = time.monotonic() - mark
+        self.emit_timing.__dict__.clear()
+        self.emit(value)
+        timing.__dict__.update(vars(self.emit_timing))
+        return True
 
     def channel_title(self, route):
         """Conversation title a person can read (content only): the configured name, else the group name or
@@ -1289,14 +1292,25 @@ class BusinessWorker:
                 if record.get('navigation_version') != 1:
                     session_records.save(self.app.store, {**record, 'navigation_version': 1},
                         expected=record['revision'], stream='native-binding:' + record['_id'])
+            # From here every input is projected as it comes; the walk below takes those that came since the last
+            # walk and were not, and the next walk starts at the oldest it had to send again, else here.
+            taken = now()
             self.navigation_ready.set()
             # Recover only native projection work, never model/tool execution.
             # Historical business rows predating this feature remain in Memory.
+            walked, sent = 0, []
             for row in message_records.channel_inbound(self.app.store, self.projection_start['since']).each():
+                walked += 1
                 try:
-                    self.project_input(row)
+                    if self.project_input(row):
+                        sent.append(row['received_at'])
                 except Denied:
                     pass  # Revoked scenes must not project into a new epoch.
+            start = self.projection_start
+            self.projection_start = artifact_records.save(self.app.store, {**start, 'since': min(sent or [taken])},
+                                                          expected=start['revision'], stream='native-channel-projection')
+            self.app.evidence.record('projection.walked', {'since': start['since'], 'rows': walked, 'sent': len(sent),
+                                                           'next_since': self.projection_start['since']})
             return {'ready': True}
         if method == 'channel_input.ack':
             row = message_records.get(self.app.store, args['input_id'], from_channel=True)

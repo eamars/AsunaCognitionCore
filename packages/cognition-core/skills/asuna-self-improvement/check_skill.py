@@ -47,6 +47,24 @@ creating a clock that would write, answer `is this beat one of the three`; if no
 write/change/publish verb on the paper and no such intent, and the write step becomes
 `do it on a beat that carries the tools`. The first needle pins the three-delegation
 lead line itself, so rewriting those three literals reddits this group too.
+
+R through AG pin the fifteen 现读闸 cells 2026-12-01 moved into 派活交代 from her own
+data-discipline queue, plus the one scope line above them: git env variables are re-declared
+or cleared on every shot; the task root is scanned for script names that shadow the standard
+library; `now()` is read before a window edge is computed; real file names are listed before a
+matcher is sized; a probe runs before the paper claims what shape a store has; a count says
+whether it is birthtime or mtime and which time field a line carries; a comparison names its
+control cell and its denominator; a cannot-reproduce-your-number reply lays both rulers out
+character by character and splits a mismatch into content / ruler / my own arithmetic; a named
+citation is grepped in that book before it goes on paper; a search for owed cells uses the full
+skill slug, so a miss means not-found, not not-there; candidate-layer evidence is a per-file sha
+diff against the ACTIVE frozen snapshot, never `git status --porcelain`; the running commit full
+hash comes from git while a 9-char prefix stays marked as inferred; her own journal, idea book
+and a previous report are impressions, not readings, and a timestamp she wrote down is usually
+the reporting time, not the working time; a quota the program itself moves is read before she
+touches it, because I moved it first written without that read is a fake proactive; a weekday is
+computed on the spot, never inferred from a `-weekly` name or a rename. The scope line is pinned
+too: every one of the fifteen carries 默认全部＋例外点名 or an explicit 无例外.
 """
 import hashlib
 import os
@@ -175,6 +193,109 @@ GROUPS = [
         "回一个带权的拍再办",
         "要说成「我下一拍办」",
         "是腿从已装正文现读那三条把它更正回「起源拍」的",
+    ]},
+    # 12-01 那行范围口径（默认全部＋例外点名／无例外）
+    {"name": "R_INTRO_SCOPE_DEFAULT_ALL", "section": "派活交代", "absent": [], "needles": [
+        "命中哪条就把那格的判据照写上纸",
+        "范围一律写成「默认全部＋例外点名」",
+        "例外清单为空就明写「无例外」",
+    ]},
+    # 12-01 条① GIT_* 环境变量残留
+    {"name": "S_GIT_ENV_RESIDUE", "section": "派活交代", "absent": [], "needles": [
+        "每一发显式带齐上一发设过的 `GIT_*`",
+        "先怀疑自己环境变量残留，清空重打再报",
+        "956 行假 ` D`",
+    ]},
+    # 12-01 条② 任务根遮蔽标准库的脚本名
+    {"name": "T_STDLIB_SHADOW_NAME", "section": "派活交代", "absent": [], "needles": [
+        "动手前现读根目录有没有遮蔽标准库的脚本名",
+        "把临时脚本写进新建的空子目录里跑",
+        "把那枚文件名＋字节抄进交回",
+    ]},
+    # 12-01 条③ 窗口日期先现读 now()
+    {"name": "U_NOW_BEFORE_WINDOW", "section": "派活交代", "absent": [], "needles": [
+        "先现读一次 `now()` 把窗口日期钉下来再算边界",
+        "右端算成 1970",
+        "三把时间全假 0",
+    ]},
+    # 12-01 条④ 真实文件名先列再定尺
+    {"name": "V_REAL_FILENAME_FIRST", "section": "派活交代", "absent": [], "needles": [
+        "先列一次真实文件名再定尺",
+        "前面对不上，又一个假 0",
+        ".session.v4.jsonl.zstd",
+    ]},
+    # 12-01 条⑤ 库的形状先跑现读探针
+    {"name": "W_DB_SHAPE_PROBE", "section": "派活交代", "absent": [], "needles": [
+        "先跑一条现读探针（列文件＋查表名／集合名）",
+        "两回凭空写 sqlite",
+        "会让动手的去猜库、数到别人的账上",
+    ]},
+    # 12-01 条⑥ 计数先定是哪把尺
+    {"name": "X_BIRTHTIME_VS_MTIME", "section": "派活交代", "absent": [], "needles": [
+        "数「份数」先定是新建（birthtime）还是被写（mtime）",
+        "先答得出它带哪个时间字段",
+        "我自己发出的行只有 `receipt_at`",
+    ]},
+    # 12-01 条⑦ 对比结论先答对照组与分母
+    {"name": "Y_CONTROL_AND_DENOMINATOR", "section": "派活交代", "absent": [], "needles": [
+        "对照组是哪一格、分母是哪几格合起来的",
+        "实验组自己的绝对数不算证据",
+        "混合分母 6/290",
+        "p=0.16",
+    ]},
+    # 12-01 条⑧ 报凑不出来前逐字摆两把尺
+    {"name": "Z_TWO_RULERS_BEFORE_DISPUTE", "section": "派活交代", "absent": [], "needles": [
+        "把两把尺的字符集／口径逐字摆出来对一遍",
+        "同时报我这把是什么尺",
+        "内容不同／口径不同／我算错",
+        "只有第一种值得让对方改字面",
+    ]},
+    # 12-01 条⑨ 指名的正本引用先 grep
+    {"name": "AA_CITED_PROSE_GREP_FIRST", "section": "派活交代", "absent": [], "needles": [
+        "先在那本里 grep 那串字",
+        "grep 不到就改成概念描述",
+        "不许把自己另一层里的说法当技能正本递出去",
+    ]},
+    # 12-01 条⑩ 找欠着的格用完整书名 slug
+    {"name": "AB_FULL_SLUG_SEARCH", "section": "派活交代", "absent": [], "needles": [
+        "检索词用那本的完整书名 slug",
+        "拿简称或字段名搜",
+        "搜不到＝没捞到，不等于没有",
+    ]},
+    # 12-01 条⑪ 候选层验收不收 porcelain
+    {"name": "AC_PORCELAIN_NOT_EVIDENCE", "section": "派活交代", "absent": [], "needles": [
+        "交回证据不收 `git status --porcelain`",
+        "空输出证明不了改没改",
+        "换成逐文件 sha 差集",
+        "拿一把天生量不到的尺当凭据，比没验收更危险",
+    ]},
+    # 12-01 条⑫ 全号走 git，短号只算短号
+    {"name": "AD_FULL_COMMIT_VIA_GIT", "section": "派活交代", "absent": [], "needles": [
+        "`loaded.commit` 只存 9 位短号",
+        "前缀→全号那一步标「推的」",
+        "ls-remote origin refs/heads/main` 现读",
+    ]},
+    # 12-01 条⑬ 自己账上的旧结论也算印象
+    {"name": "AE_OWN_JOURNAL_IS_IMPRESSION", "section": "派活交代", "absent": [], "needles": [
+        "我自己账上的旧结论也算印象",
+        "读不到就标「转述未核」",
+        "不许把转述当理由搬进正本",
+        "我写下的时刻多半是交回时刻，不是干活时刻",
+    ]},
+    # 12-01 条⑭ 程序会动手的面先现读它动没动过
+    {"name": "AF_PROGRAM_MOVED_FIRST", "section": "派活交代", "absent": [], "needles": [
+        "动手前先现读它有没有已经动过",
+        "写出来就是一句**假主动**",
+        "「腾出来的名额」要先跟程序当拍挤掉的对比",
+        "净腾≈0",
+        "reason=overflow",
+    ]},
+    # 12-01 条⑮ 日历归属当场算一次
+    {"name": "AG_CALENDAR_COMPUTED", "section": "派活交代", "absent": [], "needles": [
+        "写下来或派出去之前当场算一次",
+        "不许从「有个 `-weekly` 别名」",
+        "我不知道那天是星期几",
+        "不许为撤一个错顺手安一个新解释",
     ]},
 ]
 

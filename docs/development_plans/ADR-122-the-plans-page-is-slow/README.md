@@ -1,99 +1,133 @@
 # ADR-122: A session that never ends: her busiest conversations fill the Host's heap, the scheduler slows its page
 
 Status: **Proposed** 2026-11-09 for the slow plans page (laid down, not measured, not built); **widened 2026-12-02** at
-the owner's word to fold in the Host's heap, the same cause with another symptom. Not built. Everything in §2 was read
-2026-12-02 10:50-11:40 (local time) from her live data folder, read-only: file sizes, record counts by type, and the
-heap a file takes when parsed in a separate Node process; no content.
+the owner's word to fold in the Host's heap, the same cause with another symptom; **reviewed 2026-12-02** by an
+independent session (its own root-cause analysis first, then a review of this page's draft `c2bfc6b38`), folded in
+below. Not built. All measurements were read 2026-12-02 (local time) from her live data folder, read-only, or on copies
+in separate processes: sizes, record counts by type, heap of a parsed file, timings; no content. The review's own
+reports and scripts: `.runtime/private/evidence/adr122/` (`independent-rca.md`, `review-of-proposal.md`, `scripts/`).
 
 ## 1. What happened
 
-- **The plans page (2026-11-05):** the Web UI's reminder and Automation page was very slow to load. `schedule.json` was
-  271 KB (28 plans, `deliveryHistory` up to about 50 KB each); the scheduler session, a single session since
-  2026-10-02, was 14.7 MB compressed with every firing a turn in it. Never measured.
+- **The plans page (2026-11-05, DSH 0.2.2):** the Web UI's reminder and Automation page was very slow to load. The
+  scheduler session, a single session since 2026-10-02, was 14.7 MB compressed with every firing a turn in it.
 - **The heap (2026-12-02):** at 10:46 a start of her Host (the ADR-037 R1-R5 landing, `b99001fc2801`) died 22 s in of a
-  JavaScript heap out-of-memory abort (exit 134, Mark-Compact at 4083 MB). The supervisor's fallback came back, then the
-  supervisor itself exited (an unwritten `last.json`, fixed in `42e47946dd19`) and she was down 6 minutes. Once started
-  on the known-good code her Host held 3.7-3.9 GB, against Node 26's default limit of about 4.1 GB: any start could tip
-  it. The Host now starts with `--max-old-space-size=8192` (owner, 2026-12-02), as headroom while this page is decided.
-  R1-R5 were reverted (`6975c8912005`); whether they added to the heap is not known.
+  JavaScript heap out-of-memory abort (exit 134; two Mark-Compacts at 4083 MB reclaimed nothing; the native stack ends
+  turning a Buffer into a string, which DSH's session decoder does per record). The supervisor's fallback came back,
+  then the supervisor itself exited on an unwritten `last.json` (fixed in `42e47946dd19`); she was down 6 minutes.
+  Once started on the known-good code her Host held 3.7-3.9 GB against Node 26's default limit of about 4.1 GB. The
+  Host now starts with `--max-old-space-size=8192` (owner, 2026-12-02) as headroom. R1-R5 were reverted
+  (`6975c8912005`); their diff adds no data reads (read, not measured), so the start most likely died because the heap
+  was already at the limit.
 
 ## 2. What was measured (2026-12-02)
 
-Her DSH home holds 2,568 session files, 1.45 GB compressed. By preset:
+**Her sessions.** 2,569 session files, 1.45 GB compressed. By preset:
 
 | Preset | Files | Compressed | Largest |
 |---|---|---|---|
 | `asuna-xiaoman` (her conversations) | 65 | 834.5 MB | 259.8 MB |
 | `asuna-action` (action-brain tasks) | 2,258 | 581.1 MB | 2.4 MB |
 | `asuna-scheduler` | 1 | 28.7 MB | 28.7 MB |
-| `asuna-summary`, `asuna-attend`, `asuna-classify` | 243 | 1.7 MB | under 0.1 MB |
+| `asuna-summary`, `asuna-attend`, `asuna-classify` | about 250 | 1.8 MB | under 0.1 MB |
 
-The two largest files, both her conversations, both written that day:
+(MB here are MiB; the review's census, taken minutes later, differs by a few files.)
 
-| | Since | Compressed | Raw | Records | Heap when parsed | Growth |
-|---|---|---|---|---|---|---|
-| #1 | 2026-10-05 | 259.8 MB | 668.9 MB | 200,859 | 1,115 MB | 4.5 MB/day compressed |
-| #2 | 2026-10-10 | 187.8 MB | 486.5 MB | 112,991 | 840 MB | 3.5 MB/day compressed |
+**Heap per session**, decoded by DSH's own backend (`JsonlSessionPersistence.readStoredLog`) in a separate process:
 
-- By bytes, most of each is her own replies (`assistant/message` 292.0 and 230.6 MB raw), then `user/message`,
-  `agent/inbox/spliced` and `request/header`. `compaction/summary` is 22.5 and 16.9 MB: compaction adds a summary and
-  removes nothing.
-- Parsed, a file takes about 1.7 times its raw size (both files). The two together are about 1.95 GB of the 3.7-3.9 GB
-  her Host held. The rest is not measured; most likely her other open conversations and DSH itself.
-- The scheduler session: 28.7 MB compressed, 42.9 MB raw, 148,881 records: 23,685 turns (one per firing), 52,452
-  `asuna/schedule` records, 48,600 `agent/inbox/spliced`. Parsed, 66 MB of heap. `schedule.json`: 280 KB.
+| Rank | Kind | Raw | Records | Heap held | Written since the 11:17 start |
+|---|---|---|---|---|---|
+| 1 | conversation, since 10-05 | 669 MB | 200,885 | 1,116 MB | yes |
+| 2 | conversation, since 10-10 | 487 MB | 112,992 | 840 MB | yes |
+| 3 | conversation | 370 MB | 101,021 | 627 MB | no (last 11-11) |
+| 5 | conversation | 110 MB | 63,895 | 201 MB | yes |
+| 7 | scheduler, since 10-02 | 43 MB | 148,887 | 60 MB | yes |
 
-**How DSH keeps a session:** a loaded session holds its whole event log in memory (`dsh-session`, `this.log`), and
-`snapshotEvents()` copies all of it. DSH marks `snapshotEvents()` deprecated ("new calls are prohibited"). This plugin
-calls `snapshotEvents()` 35 times across 9 files; `schedule.js` reads the scheduler session's whole log to find its
-`asuna/schedule` rows.
+- A session costs about 1.7 times its raw JSON in heap (1.67, 1.73, 1.70 for ranks 1-3).
+- The five sessions written since her 11:17 start (so open in it) hold 2,247 MB; her Host was 2.86-2.92 GB at
+  11:49-12:13. Their history is about 80 % of her Host's memory. Which sessions were open at 3.7-3.9 GB is not measured
+  (no snapshot of a live Host); one or two more big ones (rank 3 alone is 627 MB) fit.
+- **Compaction removes nothing.** After rank 1's last compaction summary come 1.41 MB raw of its 702 MB (0.2 %); rank 2,
+  0.57 of 510 MB. The model reads megabytes; the Host holds hundreds.
+- Growth: ranks 1 and 2 averaged 4.5 and 3.5 MB a day compressed since October; lately rank 1 about 10 MB raw a day
+  (about 17 MB of heap), rank 2 1-11 MB raw. The scheduler: 0.9 MB raw and about 2,440 records a day.
+
+**The plans page and the scheduler** (review, `independent-rca.md` §1.6-1.9):
+
+- On a copy (plain DSH 0.2.3, her sessions and plans, every plan paused, no model): the plans list opens in 14 ms, a
+  plan's details at once, its delivery records in 31 ms. DSH 0.2.3's `catalog()` and `history()` open no session. The
+  slow view is a plan's "open linked session": the scheduler session's 23,798 turn rows, first content 8.4 s after the
+  click (hidden browser pane, so directional). The 0.2.2 page of 11-05 is not on this machine.
+- **Per reminder** (388 a day): the Host's `schedule.js` `refresh()` re-reads the whole scheduler session several times
+  (69-97 ms of blocking work, measured on a copy), and hands the worker every `asuna/schedule` row ever written: 26.7 MB
+  of JSON, 52,482 rows, of which 26,629 are `update`s that only record DSH advancing `scheduledAt`. The worker's parse
+  and grouping (`schedule.py` `_native_events`, `_grouped`) take 322-340 ms on its thread. Together about 2.5-3 minutes
+  of blocking work a day, growing with the session's age. Her live Host stalled 76-209 ms three times in ten minutes,
+  in the same minutes as reminder turns (directional).
+- `deliveryHistory` is already bounded by DSH (30 days or 200 records per plan); `schedule.json` is 280 KB.
+
+**How DSH keeps a session:** a loaded session holds its whole event log in memory (`dsh-session`, `this.log`);
+`snapshotEvents()` copies all of it and is deprecated by DSH ("new calls are prohibited"). This plugin calls it 35 times
+across 9 files.
 
 ## 3. The broken invariant
 
-Every persistent state has a full lifecycle (create, use, discard). Her conversation sessions and the scheduler session
-have no end: each keeps every event since it began, on disk and, once loaded, in the Host's memory. Compaction shortens
-what the model reads (ADR-094), not the log. The symptoms differ by what the session is:
+Every persistent state has a full lifecycle (create, use, discard, survive restart and compaction). Her conversation
+sessions and the scheduler session have no end: each keeps every event since it began, on disk and, while open, in the
+Host's memory, and every whole-log read walks all of it. So memory, start-up decode and every full scan grow with her
+age, not her current work. Two symptoms:
 
-- **Her busiest conversations:** heap. Two of them hold about half the Host's heap and grow about 35 MB of heap a day
-  together: at that pace the 4.3 GB of headroom under 8 GB lasts about four months for these two alone (an estimate,
-  if her pace holds; her other conversations grow too).
-- **The scheduler:** time, not heap. Every read of its rows scans about 150,000 records, about 2,400 more each day. It
-  is the first suspect for the slow page; the page's open time is still not measured.
+- **Heap:** her busiest conversations. 99.8 % of what rank 1 costs is history from before its last compaction.
+- **Time:** the scheduler. Its history is small in memory, but the per-reminder path re-reads and re-sends all of it,
+  in the Host and in the worker: O(history) work where O(new) suffices.
 
-Action-brain sessions do not share the fault: each task has its own session, which ends; they are many but small and
-loaded only while in use.
+Action-brain sessions do not share the fault: each task has its own session, which ends.
 
 ## 4. Options
 
-1. **A session ends at a size and its place continues in a new one (recommended).**
-   - Her conversation: at a turn end, right after the compaction ADR-094 runs there, a session whose log is past the
-     line continues through the existing carry path: `carry_session` (`native_worker.py`) binds a successor that
-     carries the old session's last summary, marks the old one retired with `successor_id`, and the Host archives it.
-     It runs today for overflow (ADR-028) and for the thoughts setting (ADR-099); this adds one `why`: `size`.
-   - The scheduler: a successor scheduler session carrying the reminders as they stand (the `asuna/schedule` rows
-     folded to their current state), the old one archived.
-   - Cost: in the Web UI, a busy conversation and the plans page continue in a new session after each rotation; the old
-     session stays on disk as history and is no longer loaded. Her memory loses nothing: her history and recall live
-     in the database, not in these files.
-2. **DSH loads only recent events.** The cleaner fix for the heap, and in line with DSH's deprecation of synchronous
-   whole-log reads. It is a DSH change: the owner's, raised upstream; this plugin's 35 whole-log reads would move to
-   DSH's replacement either way. It does not change the scheduler's scan unless the reads move too.
-3. **Keep the 8 GB and watch the Host's size.** Postpones the failure; ends nothing.
+1. **A session ends at a line and continues in a successor (recommended for her conversations).** Built so that:
+   - it frees the heap at once: the old agent is disposed when the conversation is idle and its action sessions are
+     closed (as `openAgent` disposes a stale handle). Today's carry path (`carry.js`) only archives the old session,
+     which hides it and frees nothing until a restart;
+   - her context does not change: the successor starts from exactly what the turn-end compaction kept (its summary and
+     its kept tail, ADR-094), so her next request is the same as without the rotation. Today's carry path carries only
+     the summary, as a program block she reads (ADR-028, ADR-099): right for a rare overflow, not for a routine every
+     week or two. Anything she would notice is designed as a change and shown to her;
+   - it happens only at a turn end right after a compaction, never mid-turn, and a start resumes only the successor.
+2. **DSH loads only recent events.** Cleaner for the heap, and in line with DSH's deprecation of whole-log reads. A DSH
+   change: the owner's, raised upstream. Asuna's 35 whole-log reads move to DSH's replacement either way.
+3. **Keep the 8 GB and watch.** Postpones the failure; ends nothing.
 
-## 5. To settle before building (option 1)
+**The scheduler, in this order:**
+1. **The per-reminder path reads only what is new.** The Host keeps a cursor (a sequence number) per scheduler session
+   and sends the worker only new rows, or the worker reads DSH's catalog, already the authority for what a plan is now,
+   instead of re-folding 26,000 `update` rows. This removes the 400 ms per reminder by itself.
+2. **Then the scheduler session rotates**, by turn count or age (a size line does not fit it: 0.9 MB a day), so the
+   linked-session view stays small. Its plans move with DSH's own `edit` (`patch.target`): the rows keep their ids,
+   history and timing. Order, from DSH's code: create the successor and log the current rows into it; retarget every
+   row; only then archive the old session (DSH refuses an archived target). The worker accepts reminders from both
+   sessions while it runs.
+3. **Guard the silent failure.** The worker drops a reminder whose sequence number is not above the plan's stored
+   `last_dispatch_seq` (`schedule.py`), and those numbers are the scheduler session's own. A successor starts again
+   from 0, so every reminder in it would be dropped for about two months. `last_dispatch_seq`, the Host's cursor and
+   the scheduler session's id (today a constant derived from the database name, `native_worker.py`) are kept per
+   session. One test: a reminder after a rotation is delivered.
 
-- The line: a size of the session's log. Measured: heap is about 1.7 times raw log bytes. A line of 100 MB raw
-  (about 170 MB of heap) would have rotated #1 about six times by now. To be set with the owner.
-- Whether the two large sessions rotate at the install (their first turn end past the line) or only as they grow.
-- The scheduler's rotation: DSH's schedule rows name the scheduler session as their actor (`actorSessionId`,
-  `schedule.js`). Whether a successor can take them over, or they must be made again under it, is read in DSH's
-  scheduler before any design of this part.
-- `deliveryHistory` (up to about 50 KB per plan on 11-05): whether it needs a bound (open since 11-05).
+## 5. To settle
+
+- The line for her conversations: the review recommends 100 MB raw (about 170 MB of heap per open conversation), changed
+  only on data. Owner's call.
+- When: at their first turn end past the line, which is the install for ranks 1 and 2; a dormant one (rank 3) on its
+  next use.
+- The scheduler's rotation line: turn count or age, after step 1 has proved the per-reminder cost.
+- DSH's cold-log memo keeps up to two parsed logs after a read: whether it ever holds a retired big session alive, one
+  look once the rotation is proved.
 
 ## 6. Closes when
 
-1. Built for her conversations; after the install her Host's heap after a start is measured against the 3.7-3.9 GB of
-   2026-12-02, and the two large sessions have continued in successors.
-2. Built for the scheduler; the plans page's open time is measured on copies in an isolated review profile (never her
-   live one) before and after, as this page asked since 2026-11-09.
-3. The 8 GB heap flag is reviewed with the owner: kept, or removed with its reason.
+1. Her conversations rotate as in §4 option 1: after the install her Host's memory after a start and after a day of use
+   is measured against 2.9 GB (11:49) and 3.7-3.9 GB (10:52), and the large sessions have continued in successors.
+2. The scheduler's per-reminder cost (the Host's scans and the worker's parse) is measured before and after step 1, and
+   after its rotation a real reminder is delivered and the linked-session view's open time is measured on a copy before
+   and after.
+3. The 8 GB heap flag is reviewed with the owner: kept as headroom, or removed with its reason.

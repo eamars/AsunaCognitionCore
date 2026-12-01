@@ -152,3 +152,27 @@ test('the schedule session is read-only: it only delivers her plans and alarms',
   assert.deepEqual(policies, { 'asuna-scheduler-1': { key: 'schedules' }, chat: { key: 'internal' } });
   assert.deepEqual(sent[0].sessions, [{ id: 'asuna-scheduler-1', cwd: '/data' }, { id: 'chat', cwd: '/data' }]);
 });
+
+test('ADR-122: the log is read whole once and then only what is new; the worker gets the rows after the last it has', async () => {
+  const h = harness();
+  const reads = [];
+  const all = h.agent.session.snapshotEvents;
+  // DSH's slice: the events from a position on (sequence numbers here start at 1, so the filter keeps it exact).
+  h.agent.session.snapshotEvents = (from = 0) => { reads.push(from); return all().filter(e => e.seq >= from); };
+  const firing = id => ({ type: 'agent/inbox/spliced', seq: h.events.length + 1, data: { target: 'next-turn', start: 0,
+    inserted: [{ id, source: { kind: 'schedule' }, content: [{ type: 'text',
+      text: '[SCHEDULE REMINDER]\nschedule_id_json: "n1"\noccurrence_at: 2026-01-02T09:00:00Z' }] }] } });
+  h.events.push(firing('m1'));
+  const whole = await h.schedules.request({ session_id: 's', path: '/schedule/events', payload: {} });
+  const last = whole.at(-1).seq;
+  assert.deepEqual(whole.map(e => e.data.operation), ['create', 'dispatch']);
+  assert.equal(reads[0], 0, 'read whole once');
+  h.events.push(firing('m2'));
+  reads.length = 0;
+  const after = await h.schedules.request({ session_id: 's', path: '/schedule/events', payload: { after: last } });
+  assert.deepEqual(after.map(e => [e.data.operation, e.data.message_id]), [['dispatch', 'm2']]);
+  assert.ok(reads.every(from => from > last), 'only what came after: ' + reads);
+  const again = await h.schedules.request({ session_id: 's', path: '/schedule/events', payload: {} });
+  assert.deepEqual(again.filter(e => e.data.operation === 'dispatch').map(e => e.data.message_id), ['m1', 'm2'],
+    'each firing logged once');
+});

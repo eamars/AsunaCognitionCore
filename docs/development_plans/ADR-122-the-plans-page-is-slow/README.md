@@ -3,7 +3,9 @@
 Status: **Proposed** 2026-11-09 for the slow plans page (laid down, not measured, not built); **widened 2026-12-02** at
 the owner's word to fold in the Host's heap, the same cause with another symptom; **reviewed 2026-12-02** by an
 independent session (its own root-cause analysis first, then a review of this page's draft `c2bfc6b38`), folded in
-below. Not built. All measurements were read 2026-12-02 (local time) from her live data folder, read-only, or on copies
+below. The owner settled §5's first two points and the build order on 2026-12-02 (a 100 MB raw line; the large
+conversations rotate at their first turn end past it; the scheduler's read-only-what-is-new step first). **Step 1 of
+the scheduler built 2026-12-02 (§7)**; the rest not built. All measurements were read 2026-12-02 (local time) from her live data folder, read-only, or on copies
 in separate processes: sizes, record counts by type, heap of a parsed file, timings; no content. The review's own
 reports and scripts: `.runtime/private/evidence/adr122/` (`independent-rca.md`, `review-of-proposal.md`, `scripts/`).
 
@@ -131,3 +133,24 @@ Action-brain sessions do not share the fault: each task has its own session, whi
    after its rotation a real reminder is delivered and the linked-session view's open time is measured on a copy before
    and after.
 3. The 8 GB heap flag is reviewed with the owner: kept as headroom, or removed with its reason.
+
+## 7. Built
+
+**Step 1 of the scheduler (2026-12-02): the per-reminder path reads only what is new.**
+
+- The Host (`schedule.js`): `index()` reads the scheduler session's log whole once per process and session, then only
+  the events after the last it read (DSH's `snapshotEvents(from)` is a slice; an event's sequence number is its
+  position), keeping the records created and their latest form, the dispatches, the deletes and the firings not yet
+  logged. `refresh()` decides from that. `/schedule/events` answers rows after `after` when the worker names it, every
+  row otherwise, and the reminder hand-off reads only rows after its cursor (`through`).
+- The worker (`schedule.py`): `_native_events()` reads whole once, then asks for rows after the last sequence number it
+  has, and keeps what they say (`_take`); `_grouped()` answers from that. A Host that sends every row (an older plugin)
+  is read the same way, each row taken once; rows without sequence numbers are read whole every time; a new scheduler
+  session is read whole.
+- Measured on a copy of her scheduler session (149,007 events, 16 plans) with the real class, old and new source, one
+  reminder at a time (`.runtime/private/evidence/adr122/scripts/reminder_cost.mjs`): the Host's work per reminder
+  380-530 ms before, 0-1 ms after; handed to the worker 24.6 MB of JSON before, 206 bytes after (so the worker's
+  322-340 ms parse goes with it); the first reading after a start 417 ms before, 102 ms after.
+- Tests: `packages/cognition-core/test/schedule.test.js` (the log read whole once, then only what is new; each firing
+  logged once) and `tests/test_schedule_log_reads.py` (the worker's reading, an older Host's, a new session's); the
+  first of each fails on the code before this change.

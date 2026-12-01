@@ -118,8 +118,33 @@ def _matches(native, timing):
     return True
 
 
+def _take(log, e):
+    """One more row of the scheduler session's log, and what it changes of what the log says (_grouped's rules)."""
+    log['events'].append(e)
+    log['seq'] = e['seq']
+    data = e['data']
+    if data.get('operation') == 'create':
+        log['creates'][data['schedule']['id']] = data['schedule']
+    elif data.get('operation') == 'update' and data.get('schedule', {}).get('id') in log['creates']:
+        log['creates'][data['schedule']['id']] = data['schedule']
+    elif data.get('operation') == 'dispatch':
+        log['dispatched'].add(data.get('id'))
+    elif data.get('operation') == 'delete':
+        log['deleted'].add(data.get('id'))
+
+
+class _Log(list):
+    """The rows read so far, as a list, with what they say as of this reading."""
+
+    def __init__(self, log):
+        super().__init__(log['events'])
+        self.creates, self.dispatched, self.deleted = dict(log['creates']), set(log['dispatched']), set(log['deleted'])
+
+
 class ScheduleService:
     handoff_refused = None            # (when, cause) of the last refused callback in this process
+    native_log = None                 # the scheduler session's rows read so far, and what they say (_native_events)
+    log_lock = threading.Lock()       # one service per worker
 
     def __init__(self, app, controller, *, lane=None):
         self.app, self.controller, self.store = app, controller, app.store
@@ -143,13 +168,31 @@ class ScheduleService:
             self.lane.close()
 
     def _native_events(self):
-        events = self.lane.schedule('/schedule/events')
-        if not isinstance(events, list):
-            raise ValueError('INVALID_NATIVE_SCHEDULE_LOG')
-        return events
+        """The scheduler session's `asuna/schedule` rows, in log order (ADR-122): read whole once, then only the rows
+        after the last one read (`after`), kept with what they say (_grouped). A Host that sends them all is read the
+        same way (each row is taken once, by its sequence number); rows without one are read whole every time."""
+        session = self.lane.scheduler_session
+        with self.log_lock:
+            log = self.native_log if self.native_log and self.native_log['session'] == session else None
+            events = self.lane.schedule('/schedule/events', {'after': log['seq']} if log else None)
+            if not isinstance(events, list):
+                raise ValueError('INVALID_NATIVE_SCHEDULE_LOG')
+            if not all(isinstance(e, dict) and type(e.get('seq')) is int for e in events):
+                self.native_log = None
+                return events
+            if log is None:
+                log = {'session': session, 'seq': -1, 'events': [], 'creates': {}, 'dispatched': set(), 'deleted': set()}
+            for e in events:
+                if e['seq'] > log['seq']:
+                    _take(log, e)
+            self.native_log = log
+            # Copies: a later reading adds to the log while a caller still reads these.
+            return _Log(log)
 
     def _grouped(self, events):
         """原生事件日志分三份：建过哪些、派发过哪些、删过哪些——认领与版本护栏只看这三样。"""
+        if isinstance(events, _Log):
+            return events.creates, events.dispatched, events.deleted
         creates = {e['data']['schedule']['id']: e['data']['schedule'] for e in events
                    if e['data'].get('operation') == 'create'}
         for e in events:

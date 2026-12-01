@@ -57,7 +57,12 @@ export class NativeSchedules {
     return result;
   }
 
-  rows(agent) { return agent.session.snapshotEvents().filter(e => e.type === 'asuna/schedule'); }
+  /** The scheduler session's `asuna/schedule` rows after `after` (a sequence number), in log order; all of them when
+   * `after` is not a number. */
+  rows(agent, after) {
+    const from = Number.isInteger(after) ? after + 1 : 0;
+    return agent.session.snapshotEvents(from).filter(e => e.seq >= from && e.type === 'asuna/schedule');
+  }
 
   // The fields that say what a record is and when it runs next. When DSH changes one (it advances the next
   // target after each delivery, or the owner edits the task in DSH's task page), the change is logged as an
@@ -67,67 +72,94 @@ export class NativeSchedules {
     return JSON.stringify({ kind, title, prompt, scheduledAt, everySeconds, afterSeconds, at, time, timeZone, weekdays, expression, status });
   }
 
-  async refresh(agent) {
-    const catalog = (await this.ctx.schedule.catalog()).filter(row => targets(row, agent.session.id)
-      && row.prompt.startsWith('ASUNA_PLAN:'));
-    let rows = this.rows(agent);
-    for (const record of catalog) {
-      if (!rows.some(e => e.data.operation === 'create' && e.data.schedule.id === record.id))
-        agent.session.append('asuna/schedule', { operation: 'create', schedule: record });
-    }
-    rows = this.rows(agent);
-    const latest = new Map();
-    for (const e of rows) if (['create', 'update'].includes(e.data.operation)) latest.set(e.data.schedule.id, e.data.schedule);
-    for (const record of catalog) {
-      const logged = latest.get(record.id);
-      if (logged && NativeSchedules.fields(logged) !== NativeSchedules.fields(record))
-        agent.session.append('asuna/schedule', { operation: 'update', schedule: record });
-    }
-    rows = this.rows(agent);
-    const known = new Set(rows.filter(e => e.data.operation === 'dispatch').map(e => e.data.id + ':' + e.data.message_id));
-    const created = new Set(rows.filter(e => e.data.operation === 'create').map(e => e.data.schedule.id));
-    // Native inbox persistence is the delivery boundary. Read the actual source
-    // messages so a crash between delivery and business acknowledgment is safe.
-    for (const event of agent.session.snapshotEvents()) {
+  /** What the scheduler session's log says so far, read once whole and then only what is new (ADR-122): the records
+   * created and their latest form, the dispatches and the deletes, and the firings read from its inbox and not yet
+   * logged as dispatches. Kept per session; a session read for the first time in this process is read whole. */
+  index(agent) {
+    const id = agent.session.id;
+    if (this.known?.session !== id)
+      this.known = { session: id, next: 0, created: new Set(), latest: new Map(), dispatches: new Set(),
+        dispatched: new Set(), deleted: new Set(), firings: [] };
+    const known = this.known;
+    for (const event of agent.session.snapshotEvents(known.next)) {
+      if (event.seq < known.next) continue;
+      known.next = event.seq + 1;
+      if (event.type === 'asuna/schedule') {
+        const { operation } = event.data;
+        if (operation === 'create') { known.created.add(event.data.schedule.id); known.latest.set(event.data.schedule.id, event.data.schedule); }
+        if (operation === 'update') known.latest.set(event.data.schedule.id, event.data.schedule);
+        if (operation === 'dispatch') { known.dispatches.add(event.data.id + ':' + event.data.message_id); known.dispatched.add(event.data.id); }
+        if (operation === 'delete') known.deleted.add(event.data.id);
+        continue;
+      }
+      // Native inbox persistence is the delivery boundary. Read the actual source
+      // messages so a crash between delivery and business acknowledgment is safe.
       const messages = event.type === 'agent/inbox/spliced' ? event.data.inserted
         : event.type === 'user/message' ? [event.data] : [];
       for (const message of messages.filter(m => m.source?.kind === 'schedule')) {
-      const text = (message.content ?? []).filter(x => x.type === 'text').map(x => x.text).join('\n');
-      if (!text.startsWith(FIRING)) continue;
-      const fields = Object.fromEntries(text.split('\n').flatMap(line => {
-        const at = line.indexOf(': '); return at < 0 ? [] : [[line.slice(0, at), line.slice(at + 2)]];
-      }));
-      const deliveries = fields.reminders_json ? JSON.parse(fields.reminders_json)
-        : fields.schedule_id_json ? [{ schedule_id: JSON.parse(fields.schedule_id_json),
-          occurrence_at: fields.occurrence_at }] : [];
-      for (const delivery of deliveries) {
-        const key = delivery.schedule_id + ':' + message.id;
-        if (!created.has(delivery.schedule_id) || known.has(key)) continue;
-        agent.session.append('asuna/schedule', { operation: 'dispatch', id: delivery.schedule_id,
-          message_id: message.id, source_seq: event.seq, acceptedAt: delivery.occurrence_at });
-        known.add(key);
-      }
+        const text = (message.content ?? []).filter(x => x.type === 'text').map(x => x.text).join('\n');
+        if (!text.startsWith(FIRING)) continue;
+        const fields = Object.fromEntries(text.split('\n').flatMap(line => {
+          const at = line.indexOf(': '); return at < 0 ? [] : [[line.slice(0, at), line.slice(at + 2)]];
+        }));
+        const deliveries = fields.reminders_json ? JSON.parse(fields.reminders_json)
+          : fields.schedule_id_json ? [{ schedule_id: JSON.parse(fields.schedule_id_json),
+            occurrence_at: fields.occurrence_at }] : [];
+        for (const delivery of deliveries) known.firings.push({ delivery, message_id: message.id, seq: event.seq });
       }
     }
-    rows = this.rows(agent);
+    return known;
+  }
+
+  /** Bring the log up to the catalog and the inbox: records DSH has that the log lacks or has in another form, firings
+   * not yet logged as dispatches, and records that ended or left the catalog. Reads only what is new since the last
+   * time (index). */
+  async refresh(agent) {
+    const catalog = (await this.ctx.schedule.catalog()).filter(row => targets(row, agent.session.id)
+      && row.prompt.startsWith('ASUNA_PLAN:'));
+    let known = this.index(agent);
     for (const record of catalog) {
-      if (!ended(record.status) || rows.some(e => e.data.operation === 'delete' && e.data.id === record.id)) continue;
-      const delivered = rows.some(e => e.data.operation === 'dispatch' && e.data.id === record.id);
-      if (!delivered || !['after', 'at'].includes(record.kind))
-        agent.session.append('asuna/schedule', { operation: 'delete', id: record.id });
+      if (!known.created.has(record.id)) agent.session.append('asuna/schedule', { operation: 'create', schedule: record });
     }
-    for (const id of created) {
-      if (!catalog.some(row => row.id === id) && !rows.some(e => e.data.operation === 'delete' && e.data.id === id))
+    known = this.index(agent);
+    for (const record of catalog) {
+      const logged = known.latest.get(record.id);
+      if (logged && NativeSchedules.fields(logged) !== NativeSchedules.fields(record))
+        agent.session.append('asuna/schedule', { operation: 'update', schedule: record });
+    }
+    known = this.index(agent);
+    const firings = known.firings.splice(0);
+    for (const firing of firings) {
+      const { delivery, message_id, seq } = firing;
+      const key = delivery.schedule_id + ':' + message_id;
+      if (known.dispatches.has(key)) continue;
+      // A firing for a record not logged yet waits for the reading that logs it, as a whole re-reading did.
+      if (!known.created.has(delivery.schedule_id)) { known.firings.push(firing); continue; }
+      agent.session.append('asuna/schedule', { operation: 'dispatch', id: delivery.schedule_id,
+        message_id, source_seq: seq, acceptedAt: delivery.occurrence_at });
+      known = this.index(agent);
+    }
+    for (const record of catalog) {
+      if (!ended(record.status) || known.deleted.has(record.id)) continue;
+      if (!known.dispatched.has(record.id) || !['after', 'at'].includes(record.kind)) {
+        agent.session.append('asuna/schedule', { operation: 'delete', id: record.id });
+        known = this.index(agent);
+      }
+    }
+    for (const id of [...known.created]) {
+      if (!catalog.some(row => row.id === id) && !known.deleted.has(id)) {
         agent.session.append('asuna/schedule', { operation: 'delete', id });
+        known = this.index(agent);
+      }
     }
     await this.ctx.sessions.flush(agent.session);
-    return this.rows(agent);
   }
 
   request({ session_id: sessionId, path, payload }) {
     return this.exclusive(async () => {
       const agent = await this.agent(sessionId);
-      if (path === '/schedule/events') return this.refresh(agent);
+      // The worker reads the log whole once, then asks for the rows after the last it has (`after`, ADR-122).
+      if (path === '/schedule/events') { await this.refresh(agent); return this.rows(agent, payload?.after); }
       if (path === '/schedule/create') {
         // The worker names each task as she and the owner read it (her plan's words, or her rhythm).
         const { plan_id: planId, title, ...timing } = payload;
@@ -172,9 +204,9 @@ export class NativeSchedules {
     const queued = agent.inbox.nextTurn.filter(message => message.source?.kind === 'schedule').map(message => message.id);
     // The worker has every dispatch up to `through`: only newer ones go, in one call, so a reminder costs the same
     // however long the log grows. The first reading after a start sends them all once; the worker drops the old.
-    const rows = await this.exclusive(() => this.refresh(agent));
+    const rows = await this.exclusive(async () => { await this.refresh(agent); return this.rows(agent, this.through); });
     await this.core.ready();
-    const fresh = rows.filter(e => e.data.operation === 'dispatch' && e.seq > (this.through ?? -1));
+    const fresh = rows.filter(e => e.data.operation === 'dispatch');
     if (fresh.length) {
       await this.core.worker.call('schedule.deliver', { session: agent.session.id,
         dispatches: fresh.map(e => ({ seq: e.seq, id: e.data.id })) });

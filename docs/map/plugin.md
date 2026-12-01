@@ -574,9 +574,10 @@ Business receipt adapter over the single native Host scheduler. These are Asuna 
   - `agent`
   - `retitle` — The scheduler session's title in the language of the names the program gives (ui-language.js).
   - `exclusive`
-  - `rows`
+  - `rows` — The scheduler session's `asuna/schedule` rows after `after` (a sequence number), in log order; all of them when `after` is not a number.
   - `fields`
-  - `refresh`
+  - `index` — What the scheduler session's log says so far, read once whole and then only what is new (ADR-122): the records created and their latest form, the dispatches and the deletes, and the firings read from its inbox and not yet logged as dispatch
+  - `refresh` — Bring the log up to the catalog and the inbox: records DSH has that the log lacks or has in another form, firings not yet logged as dispatches, and records that ended or left the catalog.
   - `request`
   - `delivered`
 

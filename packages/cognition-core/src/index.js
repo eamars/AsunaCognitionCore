@@ -49,6 +49,7 @@ import { credentialKey, credentialRef } from '@deepseek-ai/dsh-credentials';
 import { ensurePythonEnvironment } from './python-env.js';
 import z from '@deepseek-ai/schemastery';
 import path from 'node:path';
+import { watchGcPauses } from './gc-pauses.js';
 import { fileURLToPath } from 'node:url';
 
 /** Room an errand's notice and turn take on top of the conversation it copies (ADR-066), in DSH's token measure. */
@@ -1978,6 +1979,8 @@ export class CognitionCore {
 export function apply(ctx, config = {}) {
   const core = new CognitionCore(ctx, config);
   ctx.provide('asuna', core);
+  // ADR-122: every long garbage-collection pause of her Host is a line in its log, until the plugin unloads.
+  ctx.effect(() => watchGcPauses(ctx.logger));
   const activateRecovery = async value => {
     const status = core.lifecycle.state === 'ready' ? await core.worker.call('status') : null;
     if (status?.active_role || status?.active_task || status?.calls_in_flight || status?.queued_inputs || status?.queued_tasks)

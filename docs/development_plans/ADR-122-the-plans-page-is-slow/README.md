@@ -154,3 +154,10 @@ Action-brain sessions do not share the fault: each task has its own session, whi
 - Tests: `packages/cognition-core/test/schedule.test.js` (the log read whole once, then only what is new; each firing
   logged once) and `tests/test_schedule_log_reads.py` (the worker's reading, an older Host's, a new session's); the
   first of each fails on the code before this change.
+
+**Her Host's long collections in its log (2026-12-02).** After step 1 a ten-minute probe of her Web port (12:58-13:09)
+found six stalls over 50 ms, the longest 1.9 s, against three and 209 ms that morning; none fell near a reminder or a
+turn of hers (her last turn began 12:42), and her Host had grown to 3.9 GB without turns. Not explained. The plugin now
+writes each major garbage collection longer than 100 ms to the Host log (`gc-pauses.js`: its length and the heap after
+it), so the next stall is matched to a collection or ruled one out. Whether the 8 GB limit lengthens the collections
+(§6.3) is read from those lines.

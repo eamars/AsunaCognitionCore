@@ -244,6 +244,16 @@ Minimal publication floor, deliberately independent of the business worker. Immu
   - `prepare` — Check and pack a frozen candidate: its package.json, exports and composition against the running ones, and a boot probe that imports it.
 - def `apply`
 
+## `gc-pauses.js`
+
+[packages/cognition-core/src/gc-pauses.js](../../packages/cognition-core/src/gc-pauses.js)
+
+Her Host's long garbage-collection pauses, in the Host log (ADR-122): each major collection that blocked the Host longer than PAUSE_MS, with its length and the heap as it stands after it, so a stall of hers can be told from a collection by its time. Node's own GC entries (perf_hooks); nothing is sampled or kept.
+
+- def `PAUSE_MS`
+- def `pauseLine` — The line for one pause, or null when it is not one to tell (not major, or short).
+- def `watchGcPauses` — Watch from now on; returns the function that stops watching.
+
 ## `image-refusal.js`
 
 [packages/cognition-core/src/image-refusal.js](../../packages/cognition-core/src/image-refusal.js)

@@ -195,3 +195,44 @@ The owner asked whether DSH keeps a sliding window, where its head is, and wheth
   window. Not yet shown: that a DSH Agent created on such a seed makes the same request (the request also takes the
   tools and system sections the plugin sets per step, and DSH's request-header fold), which a staged turn on the demo
   profile with a stub model that logs its request shows.
+
+## 9. What her session logs are for, who reads them, and the design (proposed 2026-12-02)
+
+**Requirements (the owner, 2026-12-02).** Her internal data comes first; the Web view is last.
+1. Generation and context: the window the model reads. Short.
+2. Diagnosis and her self-review: about a week, read from the files.
+3. A copy she works in on her behalf (an errand, a subagent) is under the same budget.
+4. The Web view: up to about 7 days, or capped by a number of records; no strong requirement.
+
+**Who reads them** (read from the code 2026-12-02):
+
+| Reader | What | Where | How far back |
+|---|---|---|---|
+| DSH's request and compaction | the window (surface) | memory | the window |
+| This plugin's 35 whole-log reads | last title, route, compaction, the current stage's result, pending lines; two "already seen" sets (`collab.js` her action-thread entries, `pairing.js` her recorded lines) | memory | recent turns |
+| Errand copies (`index.js` `errandSession`) | a fork of her conversation up to its last completed turn (`buildForkSeed`) | memory | **the whole history today** (up to 670 MB): breaks requirement 3 |
+| Action-brain sessions | their own short logs, nothing inherited | memory | their task |
+| The Web page | the conversation as one scrolls back | memory / disk | requirement 4 |
+| Her `asuna-usage-readout` (weekly), `.agents/skills/asuna-cache-readout`, big sis's diagnosis tools | requests, cache and token use, compactions | disk | about a week |
+| Erasure (`privacy.py`) | a person's session folders, by the session records | disk | every file, successors included |
+
+Not readers: her failure scan (it reads the model-request logs), her database (it keeps its own copies of her lines,
+turns and thoughts).
+
+**Design.**
+- **In memory, the window only.** A conversation whose log passes the line (100 MB raw, §5) continues, at a turn end
+  when it is idle and none of its action sessions runs, in a successor session seeded with DSH's window (§8: the
+  opening's settings and the window's nodes in DSH's order, each appended): her next request is the same as without
+  the rotation, and no summary block is sent. The worker binds the successor through the carry path with its own
+  `why` (`size`), without a carried summary. The old agent is disposed at once; the old session is archived.
+- **On disk, the old files stay**, cold and closed, for the week the readers need; nothing in this ADR deletes them
+  (1.5 GB in all). A retention for files past a few weeks is a later page if disk ever matters.
+- **Errand copies take the window**, not the whole history: the same seed instead of `buildForkSeed` over everything.
+- **The Web view** shows the live session: since its last rotation, about ten days at her busiest pace today; older
+  history is in the archived session. That meets requirement 4 loosely, as the owner allows.
+- **The two "already seen" sets** are checked in the build: a rotation happens only when no action session of hers
+  runs and her lines are acknowledged by receipts in the database, so nothing is taken twice; a test shows it.
+
+**Proof before building** (the demo profile, a stub model that logs each request): a staged conversation rotated by
+this seed makes the same request on its next turn as without the rotation; an errand copy seeded by the window makes
+the same request as one forked from the whole log.

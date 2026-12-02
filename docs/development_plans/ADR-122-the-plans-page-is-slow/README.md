@@ -254,3 +254,26 @@ settings: 0 of 15,663 bytes), then the window's nodes in DSH's order, each appen
 plain header (`isSeeded: false`, no parent). An errand copy seeded the same way at the conversation's last completed
 turn is the same construction. What stays to be seen on her live system is her first turn after a rotation: its
 request the same size, and its cache read (the closing read, §6.1). Script: `.runtime/private/claude-tools/window_seed.mjs`.
+
+**Corrected 2026-12-02: the seed is a valid DSH log, not only the same window.** Building the rotation, the first seed
+(the window's nodes, each appended) was written through DSH's persistence and failed to read back: DSH's reader checks
+a stored log's structure (a request header, an assistant message, a tool call and its result each inside its turn and
+step; tool calls matching the message that announced them; turns numbered from 1; a system prompt replacing the
+session's first head; a compaction's records naming a range it holds). The fold comparison above could not see that.
+The seed is now:
+
+1. the opening (the events before the first turn), without a marker inherited from another session;
+2. a tail of whole turns, from the turn of the window's first node, or earlier, from the turn where a compaction's
+   hidden region begins when that region reaches into the tail (so the region is held whole); its turns renumbered
+   from 1, every sequence number inside mapped;
+3. placed first inside the tail's first step, with that turn's and step's numbers: the system prompt in force when the
+   tail begins (the session's first head, which a later reset replaces), then any summary whose hidden region lies
+   wholly before the tail (as an append; its compaction's records go);
+4. a replacement whose range begins before the tail and ends in it keeps what of the range the seed holds; any other
+   replacement of something the seed does not hold becomes an append.
+
+Proved the strict way on eight of her sessions (`.runtime/private/claude-tools/window_seed2.mjs`): each seed written as
+a session file in DSH's layout and read back by DSH's own reader (`readStoredLog`), then folded with the projections
+her Host loads (image offload) and compared with the whole log. All eight read back and give identical messages and an
+identical request header: ranks 1-6, 8 and 9, seeds of 0.33-2.89 MB raw (379 to 2,081 events) for logs of 26,340 to
+201,634 events.

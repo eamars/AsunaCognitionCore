@@ -1,6 +1,6 @@
 # ADR-136: A tool call that raises leaves its record unfinished
 
-Status: **Built** 2026-12-02 (installed that day; closes on the live read in §3). Proposed 2026-11-26 by big sis (Claude Code), at the owner's word ("Do this task here", 2026-11-26 19:0x,
+Status: **Closed** 2026-12-02 on the live read in §5 (built and installed that day, `a07504194`). Proposed 2026-11-26 by big sis (Claude Code), at the owner's word ("Do this task here", 2026-11-26 19:0x,
 on big sis's suggestion from her finding). Everything in §1 was read 2026-11-26 19:00-19:15 from the code on `main`
 (`a1f536ea927d`) and from her live database, read-only: tool records by state, tool and their task's state only (no
 arguments, no results). Times on this page are local time. Not built tonight (the owner, 2026-11-26: "Don't build for
@@ -64,3 +64,12 @@ the caller and `tool.unfinished` is recorded in the worker's evidence.
 Test: `tests/test_data_child.py::test_a_call_that_raises_leaves_its_record_failed_with_the_words_it_returned`, a coded
 refusal and an uncoded error; it fails on the code before this change (the record stays `INTENT`, the replay answers
 `TOOL_DELIVERY_UNKNOWN`).
+
+## 5. Closed (2026-12-02)
+
+Read from her live store the day it was installed (`.runtime/private/claude-tools/adr136_close.py`, tool records
+written since the install at 10:26 by the commits that wrote them): 149 `DONE`, 3 `FAILED`, none left at `INTENT`
+(12-01, the day before: 8 at `INTENT`). Of the three `FAILED`, two were named by their result (`TASK_OPERATION_FAILED`,
+as before) and one raised: her action brain's `development_database_read` at 14:24 refused with
+`DEVELOPMENT_QUERY_INVALID`, and its record says `FAILED` with those words, no result stored. The closing condition of
+§3 holds.

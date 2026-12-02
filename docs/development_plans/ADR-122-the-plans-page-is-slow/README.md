@@ -167,3 +167,31 @@ at a collection and each within 2-7 s after a reminder (13:37:15, 13:38:01). So 
 8 GB limit is not lengthening them. With step 1's 0-1 ms per reminder, what is left is most likely DSH's own work for a
 turn in a scheduler session of 149,000 events (inferred from timing, not measured inside DSH); step 2 shrinks it. The
 1.9 s stalls of 12:58-13:09 did not recur and stay unexplained.
+
+## 8. DSH's window, measured (2026-12-02), and a seed that reproduces it
+
+The owner asked whether DSH keeps a sliding window, where its head is, and whether the history before it is kept twice.
+
+- **What else keeps her history.** Her database (13.6 GB in 47 collections) keeps every line she received and sent
+  (`messages`, 2.0 GB), each turn's tool calls with a hash of their arguments and their results (`episodes`), and her
+  thoughts (by reference). Only DSH's log keeps the exact requests the model was sent, its raw output and reasoning,
+  tool-call arguments and token use; two tools read those from the files on disk, not from the Host's memory
+  (`.agents/skills/asuna-cache-readout`, her `asuna-usage-readout`). So the history before the window is needed on
+  disk for those readers and nowhere in memory.
+- **The window, by DSH's own fold** (`foldSurface` over a copy decoded by DSH's backend;
+  `.runtime/private/claude-tools/window_head.mjs`): the model reads 55, 61 and 557 surface nodes in ranks 1, 2 and 5,
+  beginning at positions 201,263 of 201,424, 112,870 of 113,063 and 63,186 of 63,919. The events before that head are
+  670, 486 and 109 MB raw: over 99.8 % of each log is never read by the model again. After a compaction the window is
+  a fresh system prompt (a `system/message` marked as a reset), the summary (a `user/message` tagged with the
+  compaction's id) and the turns since.
+- **A seed that reproduces it** (`.runtime/private/claude-tools/window_seed.mjs`): the opening's settings (its events
+  before the first turn that carry no message), then the window's nodes in DSH's order, each appended (a replacement
+  of a range the seed does not hold cannot stand), renumbered from 0 with every sequence number inside mapped. DSH's
+  fold of that seed gives the same messages, field for field, as the fold of the whole log: rank 1 61 events / 0.60 MB
+  for 55 of 55 messages; rank 2 68 / 0.72 MB, 61 of 61; rank 3 123 / 1.13 MB, 117 of 117; rank 5 564 / 0.62 MB, 557
+  of 557. Seeds that kept positions in log order failed: a replacement whose range is gone is invalid, and an append in
+  log order puts the reset system prompt last instead of first.
+- So option 1 of §4 needs no carried summary block and loses nothing she reads: the successor starts from DSH's
+  window. Not yet shown: that a DSH Agent created on such a seed makes the same request (the request also takes the
+  tools and system sections the plugin sets per step, and DSH's request-header fold), which a staged turn on the demo
+  profile with a stub model that logs its request shows.

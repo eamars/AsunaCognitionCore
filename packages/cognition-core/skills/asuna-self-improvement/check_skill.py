@@ -66,6 +66,20 @@ touches it, because I moved it first written without that read is a fake proacti
 computed on the spot, never inferred from a `-weekly` name or a rename. The scope line is pinned
 too: every one of the fifteen carries 默认全部＋例外点名 or an explicit 无例外.
 AH and AI pin the two cells 2026-12-02 hung on the end of that same 现读闸 column, both from her own idea book: a path-existence read must pass the path in argv, because names like `${ASUNA_…}` and `/task` are rewritten by the program only in argv position, so a path written inside a python string literal gets back a false negative from `isdir` that reads as 那东西不在; and a paper whose 终点 contradicts its own 围栏 -- when the fence says Mongo 不碰／只读 the goal may not say 在某节追加一行, it becomes 文本备好交回，由家里那一拍落. AJ pins that column heading in its new numberless form (条数看编号) and keeps any numbered title out of that section: the count lives in the item numbers, so re-adding a count to the heading reddits this group on purpose -- a pin designed to fire when the fact advances, see N.
+
+AK and AL pin the two cells 2026-12-02 hung on the end of the same 现读闸 column, both
+from the tool-record store that only became readable the day ADR-136 landed (a raising
+tool call now writes its record FAILED with the words it raised, where it used to sit in
+INTENT): AK keeps a path with the `/task/` prefix off the paper -- the program only takes a
+relative path inside the task folder for write_file/read_file, and wants `overwrite=true`
+next time it replaces one, so the paper writes `notes.txt` / `out/result.json` and never
+`/task/xxx.py` (its own forbidden example stays quoted, and a bare unquoted `/task/...`
+anywhere in 派活交代 reddits the group on purpose); AL splits presence evidence by what the
+ledger is -- files and local sqlite still report `abspath`, size, `mtime_ns` and sha256 in
+one paired command, while a database living on another machine reports the database name,
+one discovery event (`list_database_names` or its equivalent) and which database she reads
+and why, because the file four-piece set is not producible there and demanding it buys an
+invented number or a stuck run.
 """
 import hashlib
 import os
@@ -317,6 +331,25 @@ GROUPS = [
     {"name": "AJ_GATE_HEADING_NO_COUNT", "section": "派活交代",
      "absent": [r"现读闸：[0-9０-９一二两三四五六七八九十]+\s*条"], "needles": [
         "### 派活纸的现读闸（条数看编号，标题不写条数）",
+    ]},
+    # v24 条⑱ 给腿的路径不带 /task/ 前缀（相对路径＋同时写 overwrite=true；裸的绝对写纸上就红，被禁示例与安全引用带反引号除外）
+    {"name": "AK_PATH_NO_TASK_PREFIX", "section": "派活交代",
+     "absent": [r"(?<![`'])/task/"], "needles": [
+        "给腿的路径不许带 `/task/` 前缀",
+        "一律写不带这一串前缀的相对路径",
+        "要替换一份已存在的文件就同时写 `overwrite=true`",
+        "禁止出现 `/task/xxx.py` 这种绝对写法",
+        "默认全部写到路径的派活纸",
+        "这些行以前全停在 INTENT",
+    ]},
+    # v24 条⑲ 存在性凭据按账的种类分两型（文件／本机 sqlite 给四件套；外部数据库给库名＋一发现场＋依据）
+    {"name": "AL_PRESENCE_EVIDENCE_BY_STORE", "section": "派活交代", "absent": [], "needles": [
+        "存在性凭据按账的种类分两型",
+        "才要 `abspath`＋size＋`mtime_ns`＋sha256",
+        "四样同一条命令成对报",
+        "一发现场事件（`list_database_names` 或等价那发）",
+        "你只读哪一本、依据是什么",
+        "这一型上四件套在事实层面给不出",
     ]},
 ]
 

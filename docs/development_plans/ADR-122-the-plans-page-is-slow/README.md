@@ -161,3 +161,9 @@ turn of hers (her last turn began 12:42), and her Host had grown to 3.9 GB witho
 writes each major garbage collection longer than 100 ms to the Host log (`gc-pauses.js`: its length and the heap after
 it), so the next stall is matched to a collection or ruled one out. Whether the 8 GB limit lengthens the collections
 (§6.3) is read from those lines.
+Read after its install (2026-12-02 13:28-13:39, the same ten-minute probe): two collections logged, 210 ms at the
+start and 107 ms at 13:34, both on a 2.2 GB heap; three stalls (280, 338 and 61 ms) at 13:37:22 and 13:38:03-04, none
+at a collection and each within 2-7 s after a reminder (13:37:15, 13:38:01). So the stalls are not collections, and the
+8 GB limit is not lengthening them. With step 1's 0-1 ms per reminder, what is left is most likely DSH's own work for a
+turn in a scheduler session of 149,000 events (inferred from timing, not measured inside DSH); step 2 shrinks it. The
+1.9 s stalls of 12:58-13:09 did not recur and stay unexplained.

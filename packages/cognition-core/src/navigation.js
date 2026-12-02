@@ -1,6 +1,7 @@
 /** Her conversations as DSH sessions: `organizeNativeWorkspaces` creates and titles the workspaces and sessions the
  * worker plans, and `recordChannelInput` writes a received platform line into its conversation without starting a turn. */
 import { Session } from '@deepseek-ai/dsh-session';
+import { readsBack } from './window-seed.js';
 import { projectionCacheDomainSpec } from '@deepseek-ai/dsh-session-projection-cache';
 import { localWorkspace } from './paths.js';
 import { hold, isHeld, mustHold } from './pairing.js';
@@ -204,9 +205,16 @@ export async function organizeNativeWorkspaces(core, plan) {
     if (session || persisted) {
       await titleExisting(ctx, id, binding);
     } else {
-      let seed;
+      let seed, windowed = false, projections;
       const source = binding.source_session_id;
-      if (source && await ctx.sessionPersistence.stat(source)) {
+      if (entry.seed === 'window') {
+        // ADR-122: a conversation continued at a size starts from the window the rotation built and checked
+        // (window-seed.js), never from the old session's history.
+        const window = core.windowSeeds?.get(entry.from);
+        if (!window) throw new Error('ASUNA_WINDOW_SEED_MISSING: no checked window of ' + entry.from + ' to start from');
+        ({ seed, projections } = window);
+        windowed = true;
+      } else if (source && await ctx.sessionPersistence.stat(source)) {
         const handle = await ctx.sessionPersistence.open(source, 'read');
         try {
           const result = await handle.read();
@@ -220,9 +228,9 @@ export async function organizeNativeWorkspaces(core, plan) {
       // until the store announces it (DSH 0.2.2), so the conversation is written through a detached copy of it.
       const prepared = ctx.sessions.prepare(id, { meta: { cwd: binding.cwd,
         agentPreset: core.personas.get(core.config.persona).preset,
-        ...(seed ? { parentSession: source, isSeeded: true } : {}) },
+        ...(seed ? { isSeeded: true, ...(windowed ? {} : { parentSession: source }) } : {}) },
         ...(seed ? { seed, inheritedEventCount: seed.length } : {}) });
-      session = Session.create(id, prepared.snapshotEvents(), prepared.header, prepared.inheritedEventCount);
+      session = Session.create(id, prepared.snapshotEvents(), prepared.header, prepared.inheritedEventCount, projections);
       session.append('session/title', titleData(binding.native_title));
       const handle = await ctx.sessionPersistence.create(session.header,
         { inheritedEventCount: session.inheritedEventCount });
@@ -231,6 +239,8 @@ export async function organizeNativeWorkspaces(core, plan) {
         await checkpointCold(ctx, handle.header, handle.inheritedEventCount, session.snapshotEvents());
       }
       finally { await handle.close(); }
+      // A window seed is used only once DSH reads it back: a stored log it would not read never takes her place.
+      if (windowed) await readsBack(ctx, id);
     }
     await workspaces.get(entry.workspace).attachSession(id);
     if (!persisted || plan.first) await ctx.workspaceRegistry.unarchiveSession(id);

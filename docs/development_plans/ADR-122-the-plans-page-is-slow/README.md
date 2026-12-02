@@ -277,3 +277,32 @@ a session file in DSH's layout and read back by DSH's own reader (`readStoredLog
 her Host loads (image offload) and compared with the whole log. All eight read back and give identical messages and an
 identical request header: ranks 1-6, 8 and 9, seeds of 0.33-2.89 MB raw (379 to 2,081 events) for logs of 26,340 to
 201,634 events.
+
+## 10. Built: her conversations continue from their window (2026-12-02)
+
+- **Where.** `packages/cognition-core/src/window-seed.js` builds the corrected seed (§8) from the live session and
+  checks it before use: the same messages and the same request header as the session gives now. `index.js`
+  `rotateIfLong`, at each turn end of her conversations after the turn-end compaction: when nothing of the conversation
+  runs or waits (`idle`) and its file on disk is at `ROTATE_BYTES`, 40 MB (about 100 MB raw at her 2.5-2.6
+  compression; the owner's 100 MB line), it builds and checks the seed, then asks the worker (`session.rotate`).
+  The worker (`native_worker.carry_session`, `why` `size`) binds the successor, its carry marked delivered at once (no
+  block, no notice: the seed holds what she reads), and asks the Host for it with the window seed (`seed: 'window'`).
+  `navigation.js` makes the session from that seed and reads it back through DSH before it is used; `carry.js`
+  archives the old session and now also closes its agent (for every carry), which frees what it held.
+- **When it does not happen.** A window that does not check out, a worker or Host that refuses, or a seed that does
+  not read back: the conversation stays where it was (the worker restores the old binding and the scene's context,
+  `native.context.carry_undone`), the Host log says why once, and it is tried again at the next start.
+- **Errand copies** take the same seed at the conversation's last completed turn instead of DSH's fork of its whole
+  history, read back the same way; a copy that does not read back is retired and the errand starts empty, as when no
+  copy is made.
+- **Checked.** The shipped `windowSeed` on copies of eight of her sessions
+  (`.runtime/private/claude-tools/window_seed_shipped.mjs`): its own check agrees, the seed reads back through DSH's
+  reader, the messages and the request header are identical, in 17-59 ms. The build's first run found a field left
+  undefined where a position was not kept (DSH's constructor refuses an event that is not lossless JSON; the file
+  write had dropped it, so read-back passed while the check failed): such a field is now dropped. Tests:
+  `packages/cognition-core/test/rotate.test.js` (below the line nothing happens; past it the new session is on disk,
+  gives the same messages, holds none of the old history, and the old one is archived and closed),
+  `test/errand.test.js`, `tests/test_rotate_session.py` (the worker's binding; a Host that makes no session leaves the
+  conversation where it was).
+- **At the install** her conversations past the line continue at their first idle turn end: five files are over 40 MB
+  today (ranks 1-5); a dormant one (rank 3, last written 11-11) on its next use.

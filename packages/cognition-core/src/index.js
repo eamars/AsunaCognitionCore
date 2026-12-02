@@ -4,7 +4,6 @@
  * `apply` provides it as the `asuna` service that the preset plugins (role.js, action.js, ...) and channel packages
  * use, and adds the `asunaApi` service, web search and fetch, and the /heartbeat command. */
 import { createUserMessage } from '@deepseek-ai/dsh-llm';
-import { buildForkSeed } from '@deepseek-ai/dsh-session/fork';
 import { PERSONA_PREFIX_SECTION } from '@deepseek-ai/dsh-system-prompt';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { AgentToolRegistry } from '@deepseek-ai/dsh-tools/pipeline';
@@ -50,6 +49,7 @@ import { ensurePythonEnvironment } from './python-env.js';
 import z from '@deepseek-ai/schemastery';
 import path from 'node:path';
 import { watchGcPauses } from './gc-pauses.js';
+import { readsBack, windowSeed } from './window-seed.js';
 import { fileURLToPath } from 'node:url';
 
 /** Room an errand's notice and turn take on top of the conversation it copies (ADR-066), in DSH's token measure. */
@@ -153,6 +153,9 @@ async function toolReply(call) {
 // dsh-client-ui-deliverables, dsh-web-app.
 export const DSH_DEVELOPER_SECTIONS = [['harness:source', 'HARNESS_SOURCE'],
   ['ui:deliverable-file-references', 'DELIVERABLE_FILE_REFERENCES'], ['app:web-surface', 'WEB_SURFACE']];
+/** ADR-122: a conversation whose log on disk reaches this continues in a session seeded with its window (about 100 MB
+ * raw at her compression, 2.5-2.6). */
+export const ROTATE_BYTES = 40 * 1024 * 1024;
 const PRESETS = { executor: 'asuna-action', summary: 'asuna-summary', appraiser: 'asuna-appraiser', attend: 'asuna-attend',
   classify: 'asuna-classify' };
 /** The recovery preset's id (cordis.patch.yml); its sessions route by the publication floor's own route. */
@@ -295,6 +298,10 @@ export class CognitionCore {
     this.retired = new WeakSet();
     // Each role Agent's tools (attachRole): the registry its steps read, once its definitions are registered.
     this.roleTools = new WeakMap();
+    // ADR-122: the checked window of a conversation being continued in a new session, until navigation has made it.
+    this.windowSeeds = new Map();
+    this.rotateBytes = ROTATE_BYTES;
+    this.notRotated = new Set();        // conversations that could not be continued this start: tried and said once
     this.channelWrites = new Map();
     // One opener per conversation at a time: a line written into an unloaded conversation opens its file for writing,
     // and DSH refuses to load the same conversation while that handle is open (SessionAlreadyOwnedError), so each
@@ -1157,6 +1164,37 @@ export class CognitionCore {
     state.queue.splice(0, state.queue.length, ...kept);
   }
 
+  /** ADR-122: a conversation whose log has reached `rotateBytes` on disk continues, at a turn end when nothing of it
+   * runs or waits, in a session seeded with its window: the seed is built and checked here (window-seed.js) before the
+   * worker binds the new session; navigation makes it from that seed and the old one is archived and closed (carry.js).
+   * One that cannot be continued (its window does not check out, the worker or the Host refuses) stays as it is and is
+   * tried again at the next start, said once. Never throws. */
+  async rotateIfLong(agent) {
+    const id = agent.session.id, state = this.states.get(id);
+    try {
+      // As a settings reopen waits (idle): no stage of it or of an action session it handed work to runs or waits.
+      if (this.retired.has(agent) || agent.status !== 'idle' || state?.waiter || !this.idle(id) || this.notRotated.has(id))
+        return;
+      const size = (await this.ctx.sessionPersistence.stat(id))?.sizeBytes ?? 0;
+      if (size < this.rotateBytes) return;
+      const window = windowSeed(agent.session);
+      if (!window.same) {
+        this.notRotated.add(id);
+        this.ctx.logger.warn('Asuna: the window of ' + id + ' (' + window.nodes + ' messages) does not give the same'
+          + ' request as a seed; it is not continued in a new session until the next start');
+        return;
+      }
+      this.windowSeeds.set(id, window);
+      const result = await this.worker.call('session.rotate', { session_id: id, size_bytes: size });
+      if (result?.successor) this.ctx.logger.info('Asuna: ' + id + ' (' + Math.round(size / (1024 * 1024))
+        + ' MB on disk) continues in ' + result.successor + ' from its window (' + window.nodes + ' messages)');
+    } catch (error) {
+      this.notRotated.add(id);
+      this.ctx.logger.warn('Asuna: ' + id + ' was not continued in a new session (tried again at the next start): '
+        + String(error));
+    } finally { this.windowSeeds.delete(id); }
+  }
+
   /** A turn of this conversation has ended with no stage current: the next stage waiting starts (ADR-127 S2). */
   async resume(agent) {
     const id = agent.session.id, state = this.states.get(id);
@@ -1268,12 +1306,13 @@ export class CognitionCore {
     const options = nativeRoute(route && !high
       ? { ...route, reasoningEffort: this.effortFor(stage.lane, stage) ?? route.reasoningEffort } : route);
     const persisted = await this.ctx.sessionPersistence.stat(stage.session_id);
-    // An errand's copy (errandSession): the conversation's events up to its last completed turn, as DSH's fork seeds.
+    // An errand's copy (errandSession): the conversation's window at its last completed turn (ADR-122), so the copy
+    // makes the conversation's own request without holding its history.
     const copy = !persisted && stage.copy;
     const handle = persisted
       ? await this.ctx.agents.resume({ resumeSessionId: stage.session_id, agentOptions: options, setup })
       : await this.ctx.agents.create({ sessionId: stage.session_id,
-        ...(copy ? { seed: buildForkSeed(copy.events, copy.boundary), inheritedEventCount: copy.boundary + 1 } : {}),
+        ...(copy ? { seed: copy.seed, inheritedEventCount: copy.seed.length } : {}),
         meta: { cwd: stage.binding.cwd, agentPreset: preset,
           ...(copy ? { parentSession: copy.from, isSeeded: true } : {}),
           ...(parentAgent ? { parentSession: parentAgent.id, origin: 'subagent',
@@ -1289,7 +1328,7 @@ export class CognitionCore {
     }
     if (copy) {
       // Named apart from the conversation it copies, in the language of the Web UI.
-      const title = copy.events.findLast(event => event.type === 'session/title')?.data?.title;
+      const title = copy.title;
       const errand = this.uiTitles?.errand ?? 'Errand';
       handle.agent.session.append('session/title', { title: title ? title + ' · ' + errand : errand,
         source: { kind: 'user' }, messageSeqs: [] });
@@ -1363,13 +1402,20 @@ export class CognitionCore {
     const events = source.session.snapshotEvents();
     const boundary = completedPrefix(events);
     if (boundary === undefined) return { forked: false, reason: 'no_completed_turn' };
+    const window = windowSeed(source.session, boundary);
+    if (!window.same) return { forked: false, reason: 'window_differs' };
     const meter = this.ctx.get('tokenMeter');
     const engine = this.ctx.get('agentPresets')?.serviceFor(source, 'compaction');
     const spec = typeof engine?.pressure === 'function' ? await engine.pressure(source) : undefined;
     if (meter && spec && meter.measure(source.session).totalTokens + ERRAND_ROOM > spec.threshold)
       return { forked: false, reason: 'near_compaction' };
     await this.ensureAgent({ lane: 'character', session_id: id, binding: { scene_id: scene, cwd },
-      copy: { from, events, boundary } });
+      copy: { from, seed: window.seed, title: events.findLast(event => event.type === 'session/title')?.data?.title } });
+    // A copy DSH would not read back is not used: it is retired, and the errand starts empty as when none is made.
+    try { await readsBack(this.ctx, id); } catch {
+      this.retireErrand(id);
+      return { forked: false, reason: 'copy_unreadable' };
+    }
     return { forked: true };
   }
 
@@ -1777,7 +1823,7 @@ export class CognitionCore {
       const ended = lane === 'character'
         ? this.turnEnd(agent).catch(error => this.ctx.logger.warn('Asuna compaction: turn end of ' + agent.session.id + ': ' + String(error)))
         : Promise.resolve();
-      ended.then(() => this.resume(agent))
+      ended.then(() => lane === 'character' ? this.rotateIfLong(agent) : undefined).then(() => this.resume(agent))
         .catch(error => this.ctx.logger.warn('Asuna: a waiting stage of ' + agent.session.id + ' did not start: ' + String(error)));
     });
     scope.on('agent/disposed', ({ agent }) => this.disposed(agent));

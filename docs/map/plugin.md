@@ -70,7 +70,7 @@ A conversation that no longer fits the model's window continues in a new session
 
 - def `overflowed` — Whether a failure, or anything in its cause chain, is DSH's canonical context-window rejection.
 - def `lastSummary` — The text of the session's last compaction summary (DSH writes each one over the checkpoint of the one before).
-- def `carrySession` — The Host's part of a carry: the new session as navigation makes one (title, workspace, no seed), shown in the sidebar; the old one archived once its agent is idle (archiving refuses an active session).
+- def `carrySession` — The Host's part of a carry: the new session as navigation makes one (title, workspace; seeded with the old one's window when it continues at a size, ADR-122), shown in the sidebar; the old one archived once its agent is idle (archiving refu
 
 ## `channel.js`
 
@@ -280,6 +280,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
 - def `START_RETRY_SECONDS`
 - def `HANDOVER_SECONDS`
 - def `DSH_DEVELOPER_SECTIONS`
+- def `ROTATE_BYTES` — ADR-122: a conversation whose log on disk reaches this continues in a session seeded with its window (about 100 MB raw at her compression, 2.5-2.6).
 - def `imagesOf` — Pictures attached to the owner's local messages (DSH keeps them in her conversation, so she sees them), read back for the program's own record: history, her action brain's read_image, an image she may send on.
 - def `pictureParts` — The pictures that come with a turn, saved as DSH attachments, each under the head of the line it came from (its `head`, the first line her conversation shows for that line), pictures of one line under one head: one that cannot be saved is l
 - def `picturesMessage` — A group turn's pictures as a message of their own, which goes after the lines and before her notice (ADR-137 D2).
@@ -336,6 +337,7 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `startStage` — The stage's message goes to DSH for the next turn: it is current from here.
   - `holdBack` — ADR-127 S2: a stage waits behind a current stage or a running turn, and starts when that turn ends (resume).
   - `replaceCopies` — ADR-127 S1: one copy of a stage's message.
+  - `rotateIfLong` — ADR-122: a conversation whose log has reached `rotateBytes` on disk continues, at a turn end when nothing of it runs or waits, in a session seeded with its window: the seed is built and checked here (window-seed.js) before the worker binds 
   - `resume` — A turn of this conversation has ended with no stage current: the next stage waiting starts (ADR-127 S2).
   - `retryBroken` — ADR-127 R1: a step whose model answer came back broken (BROKEN) is requested again, once, when it holds no tool call or result of its own (what cannot be read counts as one); `decision` stands otherwise.
   - `disposed` — A conversation's agent is gone: its stage state goes with it, unless it was closed to reopen the conversation.
@@ -731,6 +733,15 @@ The language of the names the program gives what DSH shows as plain text: her rh
 - def `languageWords` — The words for a language id such as `zh-CN`: its base language when the package has it, else English.
 - def `savedLanguage` — The language last reported, or English.
 - def `applyLanguage` — A browser reported its language: keep it, give the worker the words (it renames her rhythm tasks) and rename the scheduler session.
+
+## `window-seed.js`
+
+[packages/cognition-core/src/window-seed.js](../../packages/cognition-core/src/window-seed.js)
+
+A session's window as the seed of another session (ADR-122 §8, §9): what its model reads, without its history.
+
+- def `windowSeed` — The seed of `session`'s log through `boundary` (its last event by default): `seed`, the events of a new session; `same`, whether it gives the same messages and request header as the session does now; `nodes`, how many messages its window ho
+- def `readsBack` — Whether DSH reads back the session `id` it has stored (its reader checks the log's structure).
 
 ## `worker.js`
 

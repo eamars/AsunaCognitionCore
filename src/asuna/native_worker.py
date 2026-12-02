@@ -777,8 +777,10 @@ class BusinessWorker:
     def carry_session(self, session_id, carry):
         """Her conversation no longer fits the model's window (ADR-028), or was opened with the other source of her
         thoughts (`carry['why']` 'thoughts', ADR-099): the scene continues in a new session that carries the old
-        one's last summary, and the old binding names it as successor. The Host prepares the new
-        session and archives the old one. Returns the new session id, or None when this session is not a main
+        one's last summary, and the old binding names it as successor. Or its log has grown past a size (`why`
+        'size', ADR-122): the new session starts from the old one's window, which the Host built and checked, so it
+        carries no summary and no notice. The Host prepares the new session and archives the old one; when it cannot,
+        the conversation stays where it was. Returns the new session id, or None when this session is not a main
         conversation or is itself a carried session whose first notice never got through (no loop)."""
         from .role_tools import thinking_mode
         store = self.app.store
@@ -797,13 +799,15 @@ class BusinessWorker:
             successor = self.role_session_id({'scene_id': scene['_id'], 'persona': old['persona'],
                                               'policy_epoch': scene['policy_epoch'], 'character_context': context})
             summary = str((carry or {}).get('summary') or '').strip()
+            seeded = (carry or {}).get('why') == 'size'
             record = self.bind_session(successor, {
                 **{key: old[key] for key in ('lane', 'scene_id', 'person_id', 'scope_key', 'persona', 'cwd', 'native_title')},
                 'policy_epoch': scene['policy_epoch'], 'character_context': context, 'role_session_id': successor,
                 'main_conversation': True, 'retired': False, 'navigation_version': 1,
                 'previous_native_title': None, 'source_session_id': None,
                 'thoughts': 'thinking' if thinking_mode(store.config) else 'tool',     # ADR-099: opened in this mode
-                'carry': {'from_session_id': session_id, 'summary': summary, 'delivered': None,
+                # A seeded session already holds what she reads: nothing is told (delivered at once).
+                'carry': {'from_session_id': session_id, 'summary': summary, 'delivered': 'seeded' if seeded else None,
                           **({'why': carry['why']} if (carry or {}).get('why') else {})}})
             # The old binding keeps an explicit context: a row without one would match any context at navigation.
             session_records.save(store, {**old, 'character_context': old.get('character_context'), 'main_conversation': False,
@@ -815,9 +819,26 @@ class BusinessWorker:
                 scene['scope_key'])
             platform = channel_kinds.of(scene['_id'])
             workspace = platform.TITLE if platform else 'Local'
-            self.host_call('carry_session', {'session_id': session_id, 'plan': {
-                'first': False, 'archive_ids': [], 'workspaces': {workspace: record['cwd']},
-                'entries': [{'session_id': successor, 'workspace': workspace, 'binding': record}]}})
+            try:
+                self.host_call('carry_session', {'session_id': session_id, 'plan': {
+                    'first': False, 'archive_ids': [], 'workspaces': {workspace: record['cwd']},
+                    'entries': [{'session_id': successor, 'workspace': workspace, 'binding': record,
+                                 **({'seed': 'window', 'from': session_id} if seeded else {})}]}})
+            except Exception:
+                # The Host made no new session: the conversation stays bound where it was (its binding, its scene's
+                # context), and the new binding is retired, so nothing names a session that does not exist.
+                scene_records.set_character_context(store, scene['_id'], old.get('character_context'))
+                current = session_records.get(store, session_id, native=True)
+                restored = {**current, 'main_conversation': old.get('main_conversation'), 'retired': old.get('retired', False)}
+                restored.pop('successor_id', None)
+                session_records.save(store, restored, expected=current['revision'], stream='native-binding:' + session_id)
+                made = session_records.get(store, successor, native=True)
+                if made:
+                    session_records.save(store, {**made, 'main_conversation': False, 'retired': True},
+                                         expected=made['revision'], stream='native-binding:' + successor)
+                store.audit(session_id, 'native.context.carry_undone', {'successor_id': successor,
+                    **({'why': carry['why']} if (carry or {}).get('why') else {})}, scene['scope_key'])
+                raise
             return successor
 
     def action_session_id(self, binding, role_id, ep, task):
@@ -1286,6 +1307,10 @@ class BusinessWorker:
             # ADR-113: the worker restarts that came back, each recorded once; the plugin drops the ones answered.
             from . import host_stops
             return {'recorded': host_stops.restarted(self.app.store, args)}
+        if method == 'session.rotate':
+            # ADR-122: her conversation's log has grown past the line; it continues in a session the Host seeds with
+            # its window (carry_session, `why` 'size'). Waits for the Host's reply, so it runs on its own thread.
+            return {'successor': self.carry_session(args['session_id'], {'why': 'size'})}
         if method == 'navigation.ready':
             for entry in self.navigation['entries']:
                 record = session_records.get(self.app.store, entry['session_id'])
@@ -1784,7 +1809,7 @@ def error_text(method, exc, message=None):
 # call) or run long (persona jobs) get their own thread. So no dispatch-pool thread ever waits on
 # Future.result(), and a pool of any size cannot deadlock (ADR-009 D-8, T7.2).
 REPLIES = frozenset({'result', 'host_result'})
-DETACHED = frozenset({'tool', 'role_tool', 'persona.job_run'})
+DETACHED = frozenset({'tool', 'role_tool', 'persona.job_run', 'session.rotate'})
 
 
 class Dispatcher:

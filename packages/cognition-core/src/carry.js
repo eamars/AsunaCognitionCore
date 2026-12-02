@@ -26,8 +26,9 @@ export function lastSummary(events) {
   return Array.isArray(summary) ? summary.filter(part => part?.type === 'text').map(part => part.text).join('\n') : '';
 }
 
-/** The Host's part of a carry: the new session as navigation makes one (title, workspace, no seed), shown in the
- * sidebar; the old one archived once its agent is idle (archiving refuses an active session). */
+/** The Host's part of a carry: the new session as navigation makes one (title, workspace; seeded with the old one's
+ * window when it continues at a size, ADR-122), shown in the sidebar; the old one archived once its agent is idle
+ * (archiving refuses an active session), and its agent closed: archiving hides it, closing frees what it held. */
 export async function carrySession(core, { session_id: old, plan }) {
   const { ctx } = core;
   await organizeNativeWorkspaces(core, plan);
@@ -39,6 +40,9 @@ export async function carrySession(core, { session_id: old, plan }) {
   const archive = async () => {
     await ctx.agents.get(old)?.whenIdle();
     await ctx.workspaceRegistry.archiveSession(old);
+    // Its last events must not touch the conversation's stage state, which the new session's turns now carry.
+    const handle = core.handles.get(old);
+    if (handle) { core.handles.delete(old); core.retired.add(handle.agent); await handle.dispose(); }
   };
   archive().catch(error => ctx.logger.warn('Asuna: the session ' + old + ' that no longer fit stays unarchived: ' + String(error)));
   return { session_id: plan.entries[0]?.session_id };

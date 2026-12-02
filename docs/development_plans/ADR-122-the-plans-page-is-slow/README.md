@@ -236,3 +236,21 @@ turns and thoughts).
 **Proof before building** (the demo profile, a stub model that logs each request): a staged conversation rotated by
 this seed makes the same request on its next turn as without the rotation; an errand copy seeded by the window makes
 the same request as one forked from the whole log.
+
+**The proof (2026-12-02), on her own data rather than a staged one.** A request takes from the log what DSH folds:
+the surface's messages and the request header (`requestHeader()`, folded from `request/header` events: the tools and
+the model settings); the rest (system sections, the tools offered) the plugin sets on each step, the same with or
+without history. Built with DSH's own `Session.create` on copies of the four sessions, the whole log against a seed:
+
+| Rank | Seed | Messages | Request header |
+|---|---|---|---|
+| 1 (671 MB raw) | 62 events, 0.63 MB | identical, 55 of 55 | identical |
+| 2 (487 MB) | 69 events, 0.74 MB | identical, 61 of 61 | identical |
+| 3 (370 MB) | 124 events, 1.16 MB | identical, 117 of 117 | identical |
+| 5 (110 MB) | 565 events, 0.64 MB | identical, 557 of 557 | identical |
+
+The seed is the opening's settings, the **latest `request/header` event** (without it the seed has no tools or model
+settings: 0 of 15,663 bytes), then the window's nodes in DSH's order, each appended; it starts a new session with a
+plain header (`isSeeded: false`, no parent). An errand copy seeded the same way at the conversation's last completed
+turn is the same construction. What stays to be seen on her live system is her first turn after a rotation: its
+request the same size, and its cache read (the closing read, §6.1). Script: `.runtime/private/claude-tools/window_seed.mjs`.

@@ -87,7 +87,7 @@ Channel contribution: a platform plugin (e.g. @asuna/napcat-qq) registers its ki
 
 Her action brain's children: tasks (catalogued DSH subagents) and the worker's own hidden stages.
 
-- class `NativeChildren` — Her action brain's children: tasks (catalogued DSH subagents) and the worker's own hidden stages.
+- class `NativeChildren`
   - `start`
   - `open`
   - `create`
@@ -116,9 +116,8 @@ The Web page's Asuna parts in DSH's browser client: the memory tab, the settings
 
 The two brains' collaboration thread in her conversation (ADR-011 §7.1).
 
-- class `Collab` — The two brains' collaboration thread in her conversation (ADR-011 §7.1).
-  - `role` — Her live role agent for a session, resumed when a task outlives her loaded conversation.
-  - `write`
+- class `Collab`
+  - `write` — Write to her role session: her live agent, resumed when a task outlives her loaded conversation; or, for a conversation carried away to a new session (its binding names a successor), its stored log, which is never opened again (ADR-122: ope
   - `add` — Append (or hold until she is idle) one entry of a thread.
   - `flush`
   - `place` — The block an entry belongs to, and what starting a new one adds before it (see the module note).
@@ -423,6 +422,7 @@ What Asuna writes at the head of what it puts into her conversation, so a messag
 
 Her conversations as DSH sessions: `organizeNativeWorkspaces` creates and titles the workspaces and sessions the worker plans, and `recordChannelInput` writes a received platform line into its conversation without starting a turn.
 
+- def `appendCold` — ADR-122: write to a conversation without loading it.
 - def `PENDING_LINES` — Lines kept waiting before her first turn in a conversation: the most a catch-up brings (context.py).
 - def `recordChannelInput` — Record a received platform message in her conversation without starting inference.
 - def `lineBeforeTurn` — The line a stage answers is in the conversation, or waiting in this agent's inbox, before that stage's turn begins.

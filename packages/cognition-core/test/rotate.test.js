@@ -111,4 +111,15 @@ test('a conversation past the line continues from its window; the old one is arc
   assert.match(said.find(line => line.startsWith('Asuna heap: ')) ?? '', /^Asuna heap: 0 sessions in memory hold 0 records/,
     'the Host log says what DSH holds after it: nothing, the new session is not opened until its next turn');
   assert.ok(!core.handles.has('old'));
+
+  // A task begun there reports back after the carry: written to the stored log, the conversation never reopened.
+  core.worker = { call: async (method, args) => method === 'session'
+    ? { _id: args.session_id, successor_id: 'next', cwd: local, scene_id: 'local' } : null };
+  await core.collab.add('old', { id: 'report:t1', thread: 't1', task_id: 't1', kind: 'report', at: new Date().toISOString() });
+  const after = await ctx.sessionPersistence.open('old', 'read');
+  const kept = await after.read().finally(() => after.close());
+  assert.ok(kept.events.some(event => event.type === 'asuna/collab' && event.data.id === 'report:t1'), 'the entry is in its log');
+  assert.equal(ctx.agents.get('old'), undefined, 'the old conversation is not opened again');
+  assert.equal(ctx.sessions.get('old'), undefined);
+  assert.ok(ctx.workspaceRegistry.archivedSessionIds.includes('old'), 'and stays archived');
 });

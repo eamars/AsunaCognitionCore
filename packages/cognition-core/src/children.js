@@ -1,4 +1,5 @@
 /** Her action brain's children: tasks (catalogued DSH subagents) and the worker's own hidden stages. */
+import { appendCold } from './navigation.js';
 
 export class NativeChildren {
   constructor(core) {
@@ -44,7 +45,11 @@ export class NativeChildren {
       }
     }
     const binding = await core.worker.call('session', { session_id: stage.binding.parent_session_id });
-    const parent = await core.ensureAgent({ session_id: binding._id, lane: 'character', binding });
+    // ADR-122: a conversation carried away to a new session is never opened again: its stored header stands in for
+    // it (the child takes its id and depth) and the child's catalog entry is written to its stored log.
+    const away = !ctx.agents.get(binding._id) && !!binding.successor_id;
+    const parent = away ? { id: binding._id, session: { header: (await ctx.sessionPersistence.stat(binding._id)).header } }
+      : await core.ensureAgent({ session_id: binding._id, lane: 'character', binding });
     const label = stage.title ?? stage.task?.title ?? stage.binding.task_id ?? stage.binding.scene_id;
     // Only a task is a delegation: a child that carries a subagent descriptor and enters its parent's catalog,
     // which DSH's subagent list and view read. A summary, attention gate or appraisal is the worker's own
@@ -54,15 +59,18 @@ export class NativeChildren {
     const descriptor = stored.find(event => event.type === 'subagent/descriptor')?.data ?? (stage.lane === 'executor'
       ? { version: 3, mode: 'one-shot', provider: 'asuna-worker', label } : undefined);
     const run = await this.create(stage, parent, descriptor);
-    if (stage.lane === 'executor' && !parent.session.snapshotEvents().some(event => event.type === 'subagent/catalog'
-      && event.data.childId === stage.session_id)) {
-      parent.session.append('subagent/catalog', { version: 0, childId: stage.session_id, mode: 'one-shot', label,
-        childCreatedAt: ctx.agents.get(stage.session_id).session.header.createdAt });
+    const listed = events => events.some(event => event.type === 'subagent/catalog' && event.data.childId === stage.session_id);
+    const entry = () => ({ type: 'subagent/catalog', data: { version: 0, childId: stage.session_id, mode: 'one-shot', label,
+      childCreatedAt: ctx.agents.get(stage.session_id).session.header.createdAt } });
+    if (stage.lane === 'executor' && away) await appendCold(ctx, parent.id, events => listed(events) ? [] : [entry()]);
+    else if (stage.lane === 'executor' && !listed(parent.session.snapshotEvents())) {
+      const { type, data } = entry();
+      parent.session.append(type, data);
     }
     this.runs.add(run);
     // The business worker consumes stage results. Complete native teardown
     // before another business operation acquires this same source session.
-    try { await ctx.sessions.flush(parent.session); await run.result; }
+    try { if (!away) await ctx.sessions.flush(parent.session); await run.result; }
     finally { await run.dispose(); this.runs.delete(run); }
   }
 

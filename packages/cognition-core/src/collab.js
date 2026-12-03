@@ -14,6 +14,8 @@
  * stands on its way back to her (`handback`) stays in its run's block: her turn on it comes between. A block
  * started while the action brain is running opens on that run, so its live work shows in the new block.
  */
+import { appendCold } from './navigation.js';
+
 export class Collab {
   constructor(core) {
     this.core = core;
@@ -23,21 +25,30 @@ export class Collab {
     this.children = new Map();   // thread → action session (for her messages to a running task)
   }
 
-  /** Her live role agent for a session, resumed when a task outlives her loaded conversation. */
-  async role(parentId) {
-    const { ctx } = this.core;
-    const live = ctx.agents.get(parentId);
-    if (live) return live;
-    const binding = await this.core.worker.call('session', { session_id: parentId });
-    return this.core.ensureAgent({ session_id: parentId, lane: 'character', binding });
-  }
-
+  /** Write to her role session: her live agent, resumed when a task outlives her loaded conversation; or, for a
+   * conversation carried away to a new session (its binding names a successor), its stored log, which is never
+   * opened again (ADR-122: opening it would bring its whole log back into memory and the conversation back into the
+   * list). `update` sees an idle role either way. */
   async write(parentId, update) {
     const previous = this.writes.get(parentId) ?? Promise.resolve();
     const writing = previous.catch(() => {}).then(async () => {
-      const role = await this.role(parentId);
+      const { ctx } = this.core;
+      let role = ctx.agents.get(parentId);
+      if (!role) {
+        const binding = await this.core.worker.call('session', { session_id: parentId });
+        if (binding?.successor_id) {
+          await appendCold(ctx, parentId, async events => {
+            const added = [];
+            await update({ status: 'idle', session: { snapshotEvents: () => [...events, ...added],
+              append: (type, data) => { added.push({ type, data }); } } });
+            return added;
+          });
+          return;
+        }
+        role = await this.core.ensureAgent({ session_id: parentId, lane: 'character', binding });
+      }
       await update(role);
-      await this.core.ctx.sessions.flush(role.session);
+      await ctx.sessions.flush(role.session);
     });
     this.writes.set(parentId, writing);
     try { await writing; }

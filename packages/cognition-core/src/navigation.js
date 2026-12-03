@@ -13,6 +13,20 @@ const needsTitle = (events, title, previous) => {
 };
 const titleData = title => ({ title, source: { kind: 'user' }, messageSeqs: [] });
 
+/** ADR-122: write to a conversation without loading it. `build(events)` returns what to append ([{ type, data }]);
+ * the stored log is read, appended and checkpointed, as a cold write of a channel line is. For a conversation carried
+ * away (never opened again: collab.js, children.js). */
+export async function appendCold(ctx, id, build) {
+  const handle = await ctx.sessionPersistence.open(id, 'write');
+  try {
+    const { events } = await handle.read();
+    const added = (await build(events)).map((event, index) => ({ ...event, seq: events.length + index, time: Date.now() }));
+    if (!added.length) return;
+    await handle.append(added); events.push(...added);
+    await handle.flush(); await checkpointCold(ctx, handle.header, handle.inheritedEventCount, events);
+  } finally { await handle.close(); }
+}
+
 async function checkpointCold(ctx, header, inheritedEventCount, events) {
   // coldSnapshot owns the fold and write-back. Await its public durability
   // event so the first sidebar listing can already read the checkpoint.

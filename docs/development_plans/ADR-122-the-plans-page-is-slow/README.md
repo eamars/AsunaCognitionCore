@@ -391,3 +391,25 @@ same request (`ASUNA_WINDOW_DIFFERS`); `rotateIfLong` keeps its look before aski
 (`windowSeeds`) is gone. Tests (`tests/test_rotate_session.py`): a line during a carry goes to the new session once it
 is made and to the old one when the carry is undone; a stage waits and then picks the new session; a carry waits for a
 stage being sent. With the scene never closed, the stage and the undone-line tests fail.
+
+## 13. A conversation carried away is never opened again (2026-12-04, owner's choice)
+
+- **Found.** The owner saw two identical conversations of the agent line `claude-code` and archived one. Its old
+  session (188 MB on disk, rotated 12-02 23:01) had been written to after its rotation: `asuna/collab` entries at
+  23:06 and 23:08 from an action-brain task begun before it. A task keeps the parent it began under, and its entries
+  reached that parent through `collab.role`, which resumed the parent's agent when it was not loaded: the rotated
+  conversation came back into the list (`openAgent` unarchives a monitored conversation) and its whole log back into
+  memory, held until the next start. Part of the 2.8 GB of §11. `children.js` did the same for a task's later stage
+  (its parent agent, for the child's id and depth and its catalog entry). The other three rotated sessions had
+  nothing written after their rotation. The conversation was opened once more on 12-04 at 09:54 by something that
+  left only DSH's resume marker; most likely the Web page showing it.
+- **Decided** (owner, of three: write to the old log cold; follow the move; no rotation while a task is open): what
+  a task adds to a conversation carried away to a new session (its binding names a successor) is written to its
+  stored log without loading it or unarchiving it (`navigation.js` `appendCold`, as a cold channel line is written).
+  `collab.js` `write` and `children.js` (the stored header stands in for the parent; the catalog entry written cold).
+  Her results reach her where the conversation continues, as before (the worker routes them). A cold write decodes the
+  stored log once (DSH's reader has no slice that does not read the whole file): about a second at the 40 MB line,
+  transient, and only for a task that outlives its conversation's move.
+- **Checked.** `test/rotate.test.js`: after the rotation, a task's entry for the old session is in its stored log,
+  its agent and session are not loaded again, and it stays archived; with the cold path removed the test fails. The
+  children path is the same mechanism and is not tested on its own.

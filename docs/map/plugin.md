@@ -248,11 +248,14 @@ Minimal publication floor, deliberately independent of the business worker. Immu
 
 [packages/cognition-core/src/gc-pauses.js](../../packages/cognition-core/src/gc-pauses.js)
 
-Her Host's long garbage-collection pauses, in the Host log (ADR-122): each major collection that blocked the Host longer than PAUSE_MS, with its length and the heap as it stands after it, so a stall of hers can be told from a collection by its time. Node's own GC entries (perf_hooks); nothing is sampled or kept.
+Her Host's heap in the Host log (ADR-122). Each major garbage collection that blocked the Host longer than PAUSE_MS, with its length and the heap as it stands after it, so a stall of hers can be told from a collection by its time (Node's own GC entries, perf_hooks). And what holds the heap: the sessions DSH keeps in memory and their records, every HELD_EVERY_MS and after a conversation continues in a new session (carry.js). Nothing is sampled or kept.
 
 - def `PAUSE_MS`
+- def `HELD_EVERY_MS`
 - def `pauseLine` — The line for one pause, or null when it is not one to tell (not major, or short).
 - def `watchGcPauses` — Watch from now on; returns the function that stops watching.
+- def `heldLine` — The line for what DSH holds in memory: its live sessions (`ctx.sessions.list()`), their records, the largest.
+- def `watchHeld` — Say what DSH holds every HELD_EVERY_MS from now on; returns the function that stops.
 
 ## `image-refusal.js`
 
@@ -337,7 +340,8 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `startStage` — The stage's message goes to DSH for the next turn: it is current from here.
   - `holdBack` — ADR-127 S2: a stage waits behind a current stage or a running turn, and starts when that turn ends (resume).
   - `replaceCopies` — ADR-127 S1: one copy of a stage's message.
-  - `rotateIfLong` — ADR-122: a conversation whose log has reached `rotateBytes` on disk continues, at a turn end when nothing of it runs or waits, in a session seeded with its window: the seed is built and checked here (window-seed.js) before the worker binds 
+  - `price` — The meter's price of one message, as a compaction's price counts it (window-seed.js).
+  - `rotateIfLong`
   - `resume` — A turn of this conversation has ended with no stage current: the next stage waiting starts (ADR-127 S2).
   - `retryBroken` — ADR-127 R1: a step whose model answer came back broken (BROKEN) is requested again, once, when it holds no tool call or result of its own (what cannot be read counts as one); `decision` stands otherwise.
   - `disposed` — A conversation's agent is gone: its stage state goes with it, unless it was closed to reopen the conversation.

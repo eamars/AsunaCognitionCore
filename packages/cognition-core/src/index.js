@@ -48,7 +48,7 @@ import { credentialKey, credentialRef } from '@deepseek-ai/dsh-credentials';
 import { ensurePythonEnvironment } from './python-env.js';
 import z from '@deepseek-ai/schemastery';
 import path from 'node:path';
-import { watchGcPauses } from './gc-pauses.js';
+import { watchGcPauses, watchHeld } from './gc-pauses.js';
 import { readsBack, windowSeed } from './window-seed.js';
 import { fileURLToPath } from 'node:url';
 
@@ -1169,6 +1169,13 @@ export class CognitionCore {
    * worker binds the new session; navigation makes it from that seed and the old one is archived and closed (carry.js).
    * One that cannot be continued (its window does not check out, the worker or the Host refuses) stays as it is and is
    * tried again at the next start, said once. Never throws. */
+  /** The meter's price of one message, as a compaction's price counts it (window-seed.js). */
+  price() {
+    const meter = this.ctx.get('tokenMeter');
+    if (!meter) throw new Error("DSH's token meter is not loaded; a window seed cannot price what it keeps");
+    return message => meter.estimateMessage(message);
+  }
+
   async rotateIfLong(agent) {
     const id = agent.session.id, state = this.states.get(id);
     try {
@@ -1177,7 +1184,7 @@ export class CognitionCore {
         return;
       const size = (await this.ctx.sessionPersistence.stat(id))?.sizeBytes ?? 0;
       if (size < this.rotateBytes) return;
-      const window = windowSeed(agent.session);
+      const window = windowSeed(agent.session, this.price());
       if (!window.same) {
         this.notRotated.add(id);
         this.ctx.logger.warn('Asuna: the window of ' + id + ' (' + window.nodes + ' messages) does not give the same'
@@ -1402,7 +1409,7 @@ export class CognitionCore {
     const events = source.session.snapshotEvents();
     const boundary = completedPrefix(events);
     if (boundary === undefined) return { forked: false, reason: 'no_completed_turn' };
-    const window = windowSeed(source.session, boundary);
+    const window = windowSeed(source.session, this.price(), boundary);
     if (!window.same) return { forked: false, reason: 'window_differs' };
     const meter = this.ctx.get('tokenMeter');
     const engine = this.ctx.get('agentPresets')?.serviceFor(source, 'compaction');
@@ -2027,6 +2034,7 @@ export function apply(ctx, config = {}) {
   ctx.provide('asuna', core);
   // ADR-122: every long garbage-collection pause of her Host is a line in its log, until the plugin unloads.
   ctx.effect(() => watchGcPauses(ctx.logger));
+  ctx.effect(() => watchHeld(ctx));
   const activateRecovery = async value => {
     const status = core.lifecycle.state === 'ready' ? await core.worker.call('status') : null;
     if (status?.active_role || status?.active_task || status?.calls_in_flight || status?.queued_inputs || status?.queued_tasks)

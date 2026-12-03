@@ -435,7 +435,7 @@ The DSH plugin (JavaScript): the worker it starts, her sessions, the action brai
 - [`contexts.js`](../../packages/cognition-core/src/contexts.js) — What the host adds to her requests that is deployment detail and not hers (ADR-108 A11).
 - [`fetch.js`](../../packages/cognition-core/src/fetch.js) — Her web_fetch, underneath (ADR-026 §6): one fetch provider on DSH's web seam.
 - [`floor.js`](../../packages/cognition-core/src/floor.js) — Minimal publication floor, deliberately independent of the business worker.
-- [`gc-pauses.js`](../../packages/cognition-core/src/gc-pauses.js) — Her Host's long garbage-collection pauses, in the Host log (ADR-122): each major collection that blocked the Host longer than PAUSE_MS, with its length and the heap as it stands after it, so a stall of hers can be told from a collection by 
+- [`gc-pauses.js`](../../packages/cognition-core/src/gc-pauses.js) — Her Host's heap in the Host log (ADR-122).
 - [`image-refusal.js`](../../packages/cognition-core/src/image-refusal.js) — A model that refuses a picture must not end her turn, nor leave the conversation resending it (owner 2026-10-06).
 - [`index.js`](../../packages/cognition-core/src/index.js) — The Host plugin's core: `CognitionCore` starts the Python worker and runs the turns it prepares in her native DSH sessions, with her role and action tools served by the worker.
 - [`intake.js`](../../packages/cognition-core/src/intake.js) — The intake (ADR-137 D1): her turn notice with every key in her words, drawn from the context the worker prepares.

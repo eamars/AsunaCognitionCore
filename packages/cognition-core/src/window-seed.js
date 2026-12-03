@@ -14,7 +14,10 @@
  *    the tail begins, then any summary whose hidden region lies wholly before the tail (an append; its compaction's
  *    records go);
  * 4. a replacement whose range begins before the tail and ends in it keeps what of the range the seed holds; any other
- *    replacement of something the seed does not hold becomes an append.
+ *    replacement of something the seed does not hold becomes an append;
+ * 5. every compaction's price is what its summary replaces of the seed (the messages of its region, not the system
+ *    prompt placed there), priced by DSH's meter: the meter keeps a running total of the window and takes that price
+ *    off when the summary replaces the region.
  *
  * Proved on eight of her sessions read back by DSH's own reader (2026-12-02). It is checked here against the live
  * session before it is used (the same messages and the same request header), and read back where it is written
@@ -45,8 +48,9 @@ const replacement = event => {
 
 /** The seed of `session`'s log through `boundary` (its last event by default): `seed`, the events of a new session;
  * `same`, whether it gives the same messages and request header as the session does now; `nodes`, how many messages
- * its window holds; `projections`, the message interpreters it needs (the session's own). */
-export function windowSeed(session, boundary) {
+ * its window holds; `projections`, the message interpreters it needs (the session's own). `price` is the meter's price
+ * of one message (`ctx.tokenMeter.estimateMessage`). */
+export function windowSeed(session, price, boundary) {
   const all = session.snapshotEvents();
   const through = boundary ?? all.length - 1;
   const events = all.slice(0, through + 1);
@@ -105,6 +109,14 @@ export function windowSeed(session, boundary) {
       if ('step' in out.data) out.data.step = events[tail[step]].data?.step ?? 1;
     }
     return out;
+  });
+  seed.forEach((event, index) => {
+    if (!String(event.type).startsWith('compaction/') || !event.data?.shadowedRange) return;
+    const { start: from, end: to } = event.data.shadowedRange;
+    event.data.shadowedTokenCount = foldSurface(seed.slice(0, index), projections).nodes
+      .filter(seq => seq >= from && seq <= to && seed[seq].type !== 'system/message')
+      .map(seq => deriveEventMessage(seed[seq]))
+      .reduce((total, message) => total + (message === null ? 0 : price(message)), 0);
   });
 
   let same = false;

@@ -5,6 +5,7 @@
  * binds a new session for the scene and asks the Host to prepare it here, then runs the turn again there. */
 import { CONTEXT_WINDOW_EXCEEDED_CODE } from '@deepseek-ai/dsh-llm';
 import { organizeNativeWorkspaces } from './navigation.js';
+import { heldLine } from './gc-pauses.js';
 
 /** Whether a failure, or anything in its cause chain, is DSH's canonical context-window rejection. */
 export function overflowed(error) {
@@ -43,6 +44,7 @@ export async function carrySession(core, { session_id: old, plan }) {
     // Its last events must not touch the conversation's stage state, which the new session's turns now carry.
     const handle = core.handles.get(old);
     if (handle) { core.handles.delete(old); core.retired.add(handle.agent); await handle.dispose(); }
+    ctx.logger.info(heldLine(ctx.sessions.list()));
   };
   archive().catch(error => ctx.logger.warn('Asuna: the session ' + old + ' that no longer fit stays unarchived: ' + String(error)));
   return { session_id: plan.entries[0]?.session_id };

@@ -7,6 +7,7 @@ import { Context } from '@deepseek-ai/cordis';
 import SessionStore from '@deepseek-ai/dsh-session';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SessionProjectionCache from '@deepseek-ai/dsh-session-projection-cache';
+import TokenMeter from '@deepseek-ai/dsh-token-meter';
 import { titleProjectionDefinition } from '@deepseek-ai/dsh-session-title';
 import Storage from '@deepseek-ai/dsh-storage';
 import * as JsonStorage from '@deepseek-ai/dsh-storage-json';
@@ -47,6 +48,7 @@ test('an errand runs in a copy of the conversation and leaves the list when its 
   await ctx.plugin(Domain, { backend: 'json' });
   await ctx.plugin(Persistence, { root: path.join(root, 'sessions') });
   await ctx.plugin(SessionProjectionCache, { writeEveryEvents: 100, writeIntervalMs: 1000 });
+  await ctx.plugin(TokenMeter);
   await ctx.plugin(Workspace);
   await new Promise(resolve => ctx.inject(['workspaceRegistry', 'sessionProjectionCache'], () => resolve()));
   const local = path.join(root, 'work', 'local-user');

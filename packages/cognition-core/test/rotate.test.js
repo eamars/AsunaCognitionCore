@@ -9,6 +9,7 @@ import { Context } from '@deepseek-ai/cordis';
 import SessionStore, { foldSurface, deriveEventMessage } from '@deepseek-ai/dsh-session';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SessionProjectionCache from '@deepseek-ai/dsh-session-projection-cache';
+import TokenMeter from '@deepseek-ai/dsh-token-meter';
 import { titleProjectionDefinition } from '@deepseek-ai/dsh-session-title';
 import Storage from '@deepseek-ai/dsh-storage';
 import * as JsonStorage from '@deepseek-ai/dsh-storage-json';
@@ -46,6 +47,7 @@ test('a conversation past the line continues from its window; the old one is arc
   await ctx.plugin(Domain, { backend: 'json' });
   await ctx.plugin(Persistence, { root: path.join(root, 'sessions') });
   await ctx.plugin(SessionProjectionCache, { writeEveryEvents: 100, writeIntervalMs: 1000 });
+  await ctx.plugin(TokenMeter);
   await ctx.plugin(Workspace);
   await new Promise(resolve => ctx.inject(['workspaceRegistry', 'sessionProjectionCache'], () => resolve()));
   const local = path.join(root, 'work', 'local-user');
@@ -74,7 +76,7 @@ test('a conversation past the line continues from its window; the old one is arc
     await old.agent.whenIdle();
   }
   await ctx.sessions.flush(old.agent.session);
-  const before = windowSeed(old.agent.session);
+  const before = windowSeed(old.agent.session, core.price());
   assert.ok(before.same && before.nodes > 0, 'the window checks out');
   const want = old.agent.session.surface.nodes.map(seq => old.agent.session.surface.deriveEventMessage(old.agent.session.snapshotEvents()[seq]));
 
@@ -91,6 +93,8 @@ test('a conversation past the line continues from its window; the old one is arc
   await core.rotateIfLong(old.agent);
   assert.deepEqual(asked, [], 'below the line nothing happens');
 
+  const said = [], info = ctx.logger.info.bind(ctx.logger);
+  ctx.logger.info = (line, ...rest) => { said.push(String(line)); return info(line, ...rest); };
   core.rotateBytes = 1;
   await core.rotateIfLong(old.agent);
   assert.deepEqual(asked.map(([method]) => method), ['session.rotate']);
@@ -102,5 +106,9 @@ test('a conversation past the line continues from its window; the old one is arc
   for (let i = 0; i < 50 && ctx.agents.get('old'); i++) await new Promise(resolve => setTimeout(resolve, 20));
   assert.ok(ctx.workspaceRegistry.archivedSessionIds.includes('old'), 'the old session is archived');
   assert.equal(ctx.agents.get('old'), undefined, 'and its agent closed');
+  assert.equal(ctx.sessions.get('old'), undefined, 'its log is out of memory');
+  assert.ok(!ctx.sessions.list().some(session => session.id === 'old'), 'and out of the live list');
+  assert.match(said.find(line => line.startsWith('Asuna heap: ')) ?? '', /^Asuna heap: 0 sessions in memory hold 0 records/,
+    'the Host log says what DSH holds after it: nothing, the new session is not opened until its next turn');
   assert.ok(!core.handles.has('old') && core.windowSeeds.size === 0);
 });

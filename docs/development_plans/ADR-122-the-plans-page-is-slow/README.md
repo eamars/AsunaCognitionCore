@@ -306,3 +306,34 @@ identical request header: ranks 1-6, 8 and 9, seeds of 0.33-2.89 MB raw (379 to 
   conversation where it was).
 - **At the install** her conversations past the line continue at their first idle turn end: five files are over 40 MB
   today (ranks 1-5); a dormant one (rank 3, last written 11-11) on its next use.
+
+## 11. Read on her live system (2026-12-04), and the meter's price of a seeded summary
+
+- **The rotation ran.** Four of her conversations continued from their window on 12-02 (261, 47, 51 and 188 MB on
+  disk, at 16:38, 16:39, 19:55 and 23:01), none refused, none whose window did not check out. The old files have not
+  been written since. No file over 40 MB is being written now (the largest written in the last day is 36 MB).
+- **A meter that went negative.** From 20:07 to 20:16 on 12-02, twelve minutes after the 19:55 rotation, the Host
+  logged twelve schema refusals of DSH's context meter (`contextPressure`: `surfaceTokens` and
+  `sampledSurfaceTokens` below 0). The meter keeps a running total of the window: each message joining adds its price,
+  and a summary replacing a region takes off the price its compaction record carries (`shadowedTokenCount`). The seed
+  copied those prices from the old log, priced for regions the seed does not wholly hold (a region begun before the
+  tail and clamped to what it holds, and a region in which the seed now places the system prompt, which a summary
+  never replaces and the meter never counted). On copies of her sessions, folding DSH's own `contextPressure`
+  projection over the seed: five of seven went below 0 (lowest -47,601 tokens; up to 1,768 states its schema refuses),
+  among them the very conversation that warned. The request was not affected (the turn-end compaction measures the
+  surface directly, `meter.measure`); what refused was the meter's own view while the total stayed below 0.
+- **Fixed.** Every compaction record in the seed is priced by what its summary replaces of the seed, the messages of
+  its region without the system prompt, by DSH's meter (`windowSeed(session, price)`, `price` from
+  `ctx.tokenMeter.estimateMessage`; a Host without the meter refuses to seed). On the same seven copies the total never
+  goes below 0, no state is refused, and it ends within 1,100 tokens of pricing the window directly, the same residual
+  an unseeded log shows (`.runtime/private/claude-tools/window_seed_meter.mjs`, `window_seed_claims.mjs`); the seed
+  still reads back with the same messages and request header on all seven (`window_seed_shipped.mjs`).
+- **The heap, not yet freed.** Major collections logged a heap of 2,792-2,832 MB through 12-03, against 400 MB after
+  the 12-02 15:29 start: about what the two largest old logs cost when loaded (rank 1 and 2 of §2), though DSH drops a
+  rotated session from its store (the rotation test now checks `ctx.sessions` too). What holds it cannot be told from
+  the log. The Host now says what DSH keeps in memory, its live sessions and their records with the heap
+  (`gc-pauses.js` `heldLine`), every six hours and after each carry; read at the next start and the next rotation.
+- **Seen once, open.** At the 16:38 rotation a channel line for the new session arrived while the Host was making it:
+  the line's own path tried to make the session too and failed (`SessionAlreadyExistsError`), so that line was not
+  acknowledged then. The worker binds the successor before the Host has made it; a line in that gap is not yet
+  ordered behind the making. Whether the worker sent it again is not yet read.

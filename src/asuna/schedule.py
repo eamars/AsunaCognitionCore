@@ -6,6 +6,7 @@ ADR-005 P3 起，这里同时是"自然语言安排"的落点：角色在 DECIDE
 """
 from __future__ import annotations
 
+import contextlib
 import re
 import threading
 
@@ -167,10 +168,16 @@ class ScheduleService:
         if self.lane:
             self.lane.close()
 
-    def _native_events(self):
+    def _native_events(self, session=None):
         """The scheduler session's `asuna/schedule` rows, in log order (ADR-122): read whole once, then only the rows
         after the last one read (`after`), kept with what they say (_grouped). A Host that sends them all is read the
-        same way (each row is taken once, by its sequence number); rows without one are read whole every time."""
+        same way (each row is taken once, by its sequence number); rows without one are read whole every time.
+        `session`: one named before the current one (a reminder it delivered while the session moved), read whole."""
+        if session and session != self.lane.scheduler_session:
+            events = self.lane.schedule('/schedule/events', None, session=session)
+            if not isinstance(events, list):
+                raise ValueError('INVALID_NATIVE_SCHEDULE_LOG')
+            return events
         session = self.lane.scheduler_session
         with self.log_lock:
             log = self.native_log if self.native_log and self.native_log['session'] == session else None
@@ -477,9 +484,11 @@ class ScheduleService:
                 continue
             plan_id = prompt.removeprefix('ASUNA_PLAN:')
             if plan_id not in plans:
-                plans[plan_id] = plan_records.get(self.store, plan_id, fields=['last_dispatch_seq', 'status'])
+                plans[plan_id] = plan_records.get(self.store, plan_id,
+                                                  fields=['last_dispatch_seq', 'last_dispatch_session', 'status'])
             plan = plans[plan_id]
-            if not plan or plan['status'] in ('CANCELLED', 'FIRED') or event['seq'] <= plan.get('last_dispatch_seq', -1):
+            if not plan or plan['status'] in ('CANCELLED', 'FIRED') \
+                    or event['seq'] <= self._last_seq(plan, self.lane.scheduler_session):
                 continue
             try:
                 due = schedule_rules._aware(data['acceptedAt'])
@@ -1146,34 +1155,56 @@ class ScheduleService:
             except Exception as exc:
                 self.store.audit(plan['_id'], 'schedule.rename_refused', {'error': str(exc)[:300]}, plan['scope_key'])
 
+    def rotate(self, session):
+        """ADR-122 step 2, asked by the Host: the scheduler session `session` has had its firings and continues in a
+        new one (NativeScheduleLane.rotate). None when it is not the current one (already moved)."""
+        if session != self.lane.scheduler_session:
+            return None
+        new = self.lane.rotate()
+        with self.log_lock:
+            self.native_log = None
+        return new
+
+    def _last_seq(self, plan, session):
+        """The plan's last dispatch number in this scheduler session: the numbers are each session's own (ADR-122
+        step 2), and one stored before sessions were named belongs to the first."""
+        if plan.get('last_dispatch_session', getattr(self.lane, 'legacy', self.lane.scheduler_session)) != session:
+            return -1
+        return plan.get('last_dispatch_seq', -1)
+
     def deliver(self, payload):
         """The scheduler session's new dispatches, in log order: the native log is read once for the whole batch."""
         if not isinstance(payload, dict) or set(payload) != {'session', 'dispatches'} \
                 or not isinstance(payload['dispatches'], list):
             raise ValueError('INVALID_SCHEDULE_CALLBACK')
-        if payload['session'] != self.lane.scheduler_session or not all(isinstance(d, dict)
+        session = payload['session']
+        # A session named before the current one still delivers what fired there while the session moved; one the
+        # Host has just moved to is named once the move ends (the lane's lock is held through it, rotate).
+        with getattr(self.lane, 'lock', contextlib.nullcontext()):
+            named = list(getattr(self.lane, 'named', [self.lane.scheduler_session]))
+        if session not in named or not all(isinstance(d, dict)
                 and type(d.get('seq')) is int and isinstance(d.get('id'), str) for d in payload['dispatches']):
             raise Denied('SCHEDULE_CALLBACK_SOURCE_MISMATCH')
         try:
-            events = self._native_events()
+            events = self._native_events(session)
             logged = {(e['seq'], e['data'].get('id')) for e in events if e['data'].get('operation') == 'dispatch'}
             creates = self._grouped(events)[0]
             for dispatch in payload['dispatches']:
                 if (dispatch['seq'], dispatch['id']) not in logged:
                     raise Denied('SCHEDULE_DISPATCH_NOT_FOUND')
-                self._deliver(dispatch['seq'], dispatch['id'], creates)
+                self._deliver(dispatch['seq'], dispatch['id'], creates, session=session)
         except Exception as exc:
             # The callback's refusal is the cause a late handoff names (hand_on_late); kept for this process.
             from .faults import cause
             self.handoff_refused = (schedule_rules._aware(now()), cause(str(exc) or type(exc).__name__))
             raise
 
-    def _deliver(self, seq, schedule_id, creates, late=None):
+    def _deliver(self, seq, schedule_id, creates, late=None, session=None):
         # Startup reconciliation and a live native callback can see the same
         # durable dispatch. Serialize only the short host state transition;
         # never hold this lock across DSH, model, or tool execution.
         with self.deliver_lock:
-            action = self._deliver_locked(seq, schedule_id, creates, late)
+            action = self._deliver_locked(seq, schedule_id, creates, late, session or self.lane.scheduler_session)
         if action and action.get('kind') in ('settlement', 'self_development'):
             self.watch_rhythm()               # her other rhythms look after the heartbeat too
         if action and action.get('rearm'):
@@ -1191,7 +1222,7 @@ class ScheduleService:
             self.store.audit(plan_id, 'schedule.remove_refused', {'native_schedule_id': schedule_id,
                 'error': str(exc)[:300]}, plan.get('scope_key'))
 
-    def _deliver_locked(self, seq, schedule_id, creates, late=None):
+    def _deliver_locked(self, seq, schedule_id, creates, late, session):
         native = creates.get(schedule_id)
         if not native or not native.get('prompt', '').startswith('ASUNA_PLAN:'):
             raise Denied('SCHEDULE_PLAN_LINK_MISSING')
@@ -1199,14 +1230,15 @@ class ScheduleService:
         plan = plan_records.get(self.store, plan_id)
         if not plan:
             raise Denied('SCHEDULE_PLAN_MISSING')
-        occurrence = f'{self.lane.scheduler_session}:{seq}'
-        if seq <= plan.get('last_dispatch_seq', -1) or plan['status'] in ('CANCELLED', 'FIRED'):
+        occurrence = f'{session}:{seq}'
+        if seq <= self._last_seq(plan, session) or plan['status'] in ('CANCELLED', 'FIRED'):
             return None
         if plan.get('schedule_id') and plan['schedule_id'] != schedule_id:
             # 改期换掉了底层提醒：旧版本那一次不再产生行动，只把序号记下来。
             current = plan_records.get(self.store, plan_id)
-            plan_records.save(self.store, {**current, 'last_dispatch_seq': max(seq, current.get('last_dispatch_seq', -1)),
-                'last_outcome': 'STALE_PLAN_VERSION'}, expected=current['revision'], stream=plan_id)
+            plan_records.save(self.store, {**current, 'last_dispatch_seq': max(seq, self._last_seq(current, session)),
+                'last_dispatch_session': session, 'last_outcome': 'STALE_PLAN_VERSION'},
+                expected=current['revision'], stream=plan_id)
             self.store.audit(plan_id, 'schedule.stale_dispatch', {'occurrence': occurrence,
                 'native_schedule_id': schedule_id, 'current_schedule_id': plan['schedule_id']},
                 plan['scope_key'])
@@ -1273,7 +1305,7 @@ class ScheduleService:
                 schedule_rules.next_fire(current['rule'], zone['tz'], moment).isoformat(timespec='seconds')
             extra = {'fire_count': current.get('fire_count', 0) + 1}
         plan_records.save(self.store, {**current, 'last_occurrence_id': occurrence,
-            'last_dispatch_seq': seq, 'last_occurrence_at': now(), 'last_outcome': outcome,
+            'last_dispatch_seq': seq, 'last_dispatch_session': session, 'last_occurrence_at': now(), 'last_outcome': outcome,
             'next_fire_at': next_fire_at, 'status': status, **extra}, expected=current['revision'], stream=plan_id)
         self.store.audit(plan_id, 'schedule.dispatched', {'occurrence': occurrence,
             'native_schedule_id': schedule_id, 'outcome': outcome, 'rearm': repeating}, plan['scope_key'])

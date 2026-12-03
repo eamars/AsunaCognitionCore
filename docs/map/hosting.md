@@ -66,7 +66,8 @@ Private business worker for the DSH Host plugin; no model or Web runtime.
   - `dispatch`
   - `close`
 - class `NativeScheduleLane` — Only transports business operations to the Host's native scheduler.
-  - `schedule`
+  - `schedule` — One business operation as the current scheduler session (or `session`, one named before, for reading its log).
+  - `rotate` — The scheduler session continues in a new one: the Host makes it, moves every task there and archives this one (schedule.js moveTo); only then is the new one named here.
   - `close`
 - class `NativeDevelopmentBridge` — Keep source publication available even when this worker cannot import.
   - `wait_seconds` — How long to wait for the Host's answer: a command runs as long as it was given there and then returns what it printed, so the wait covers that time; every other development tool answers within the Host's 90 s.

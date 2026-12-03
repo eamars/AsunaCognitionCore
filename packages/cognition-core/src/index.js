@@ -1040,6 +1040,7 @@ export class CognitionCore {
     if (event.kind === 'host_request') {
       try {
         let value = event.method === 'schedule' ? await this.schedules.request(event.args)
+          : event.method === 'schedule_rotate' ? await this.schedules.moveTo(event.args)
           : event.method === 'development' ? await this.ctx.asunaFloor.call(event.args.tool, event.args.args, event.args.origin,
             event.args.author)
           : event.method === 'sandbox' ? await this.confine(event.args)

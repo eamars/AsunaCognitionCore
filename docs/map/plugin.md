@@ -587,6 +587,7 @@ No local root of this computer reaches her character brain (ADR-098). The worker
 Business receipt adapter over the single native Host scheduler. These are Asuna acknowledgments, never fabricated DSH schedule/change events.
 
 - def `timingOf`
+- def `SCHEDULER_ROTATE_TURNS` — ADR-122 step 2: the scheduler session continues in a new one after this many firings (each one a turn there), so a plan's linked session stays small to open (owner, 2026-12-04: by turn count).
 - class `NativeSchedules`
   - `agent`
   - `retitle` — The scheduler session's title in the language of the names the program gives (ui-language.js).
@@ -597,6 +598,8 @@ Business receipt adapter over the single native Host scheduler. These are Asuna 
   - `refresh` — Bring the log up to the catalog and the inbox: records DSH has that the log lacks or has in another form, firings not yet logged as dispatches, and records that ended or left the catalog.
   - `request`
   - `delivered`
+  - `rotate` — ADR-122 step 2: the scheduler session has had its firings.
+  - `moveTo` — ADR-122 step 2, asked by the worker: scheduler session `from` continues in `to`, in DSH's order.
 
 ## `scheduler.js`
 

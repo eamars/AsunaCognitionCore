@@ -176,3 +176,57 @@ test('ADR-122: the log is read whole once and then only what is new; the worker 
   assert.deepEqual(again.filter(e => e.data.operation === 'dispatch').map(e => e.data.message_id), ['m1', 'm2'],
     'each firing logged once');
 });
+
+test('ADR-122 step 2: past its firings the scheduler session moves every task to a new one, then is archived', async () => {
+  const order = [];
+  const session = id => {
+    const events = [];
+    return { id, events, append: (type, data) => events.push({ type, data, seq: events.length }),
+      snapshotEvents: (from = 0) => events.filter(e => e.seq >= from) };
+  };
+  const agents = {};
+  const make = id => (agents[id] = { session: session(id), inbox: { nextTurn: [], remove: () => true },
+    whenIdle: async () => {} });
+  const old = make('old');
+  let rows = [
+    { id: 'n1', target: { kind: 'session', sessionId: 'old' }, prompt: 'ASUNA_PLAN:p1', kind: 'every', status: 'active' },
+    { id: 'n2', target: { kind: 'session', sessionId: 'old' }, prompt: 'ASUNA_PLAN:p2', kind: 'daily', status: 'active' },
+    { id: 'n3', target: { kind: 'session', sessionId: 'chat' }, prompt: 'someone else', kind: 'at', status: 'active' }];
+  const ctx = { sessions: { flush: async () => {} }, logger: { info: () => {}, warn: line => order.push('warn ' + line) },
+    schedule: {
+      catalog: async () => rows.map(row => ({ ...row })),
+      edit: async ({ id, patch }) => {
+        order.push('move ' + id);
+        rows = rows.map(row => (row.id === id ? { ...row, target: patch.target } : row));
+        return rows.find(row => row.id === id);
+      } },
+    // DSH's archive stops every task still delivering to the session (stopSessionTasks).
+    workspaceRegistry: { archiveSession: async id => {
+      order.push('archive ' + id);
+      rows = rows.filter(row => row.target.sessionId !== id);
+    } } };
+  const handles = new Map([['old', { agent: old, dispose: async () => order.push('close old') }]]);
+  const core = { ctx, handles, retired: new Set(), ready: async () => {}, worker: { call: async (method, args) => {
+    if (method !== 'scheduler.rotate') return null;
+    // The worker names the new session and asks back (native_worker NativeScheduleLane.rotate).
+    await schedules.moveTo({ from: args.session, to: 'new' });
+    return { successor: 'new' };
+  } } };
+  const schedules = new NativeSchedules(core);
+  schedules.agent = async id => agents[id] ?? make(id);
+  schedules.sessionId = 'old';
+  schedules.rotateTurns = 2;
+  old.session.append('turn/start', {});
+  await schedules.delivered(old);
+  assert.equal(schedules.rotating, null, 'below the line it stays');
+  old.session.append('turn/start', {});
+  await schedules.delivered(old);
+  await schedules.rotating;
+  for (let i = 0; i < 20 && !order.includes('close old'); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.deepEqual(order, ['move n1', 'move n2', 'archive old', 'close old'], 'every task moved before the archive');
+  assert.deepEqual(rows.map(row => [row.id, row.target.sessionId]), [['n1', 'new'], ['n2', 'new'], ['n3', 'chat']]);
+  assert.equal(schedules.sessionId, 'new');
+  assert.deepEqual(agents.new.session.events.filter(e => e.type === 'asuna/schedule').map(e => e.data.schedule.id),
+    ['n1', 'n2'], 'the new session logs the tasks it now delivers');
+  assert.ok(!handles.has('old') && !schedules.known.has('old'));
+});

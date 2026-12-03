@@ -20,11 +20,19 @@ export function timingOf(selector) {
 const targets = (row, sessionId) => row.target?.kind === 'session' && row.target.sessionId === sessionId;
 /** DSH 0.2.2 ends a finished one-shot; a record stored by an older DSH reads `inactive`. */
 const ended = status => status === 'ended' || status === 'inactive';
+/** ADR-122 step 2: the scheduler session continues in a new one after this many firings (each one a turn there), so
+ * a plan's linked session stays small to open (owner, 2026-12-04: by turn count). */
+export const SCHEDULER_ROTATE_TURNS = 3000;
 export class NativeSchedules {
-  constructor(core) { this.core = core; this.ctx = core.ctx; this.serial = Promise.resolve(); }
+  constructor(core) {
+    this.core = core; this.ctx = core.ctx; this.serial = Promise.resolve();
+    this.known = new Map();         // scheduler session → what its log says so far (index)
+    this.through = new Map();       // scheduler session → the last dispatch the worker has
+    this.rotateTurns = SCHEDULER_ROTATE_TURNS;
+    this.rotating = null; this.notRotated = false;
+  }
 
   async agent(sessionId) {
-    this.sessionId = sessionId;
     const existing = this.ctx.agents.get(sessionId);
     if (existing) return existing;
     const setup = scope => this.ctx.agentPresets.mount(scope, 'asuna-scheduler').then(() => undefined);
@@ -77,13 +85,14 @@ export class NativeSchedules {
    * logged as dispatches. Kept per session; a session read for the first time in this process is read whole. */
   index(agent) {
     const id = agent.session.id;
-    if (this.known?.session !== id)
-      this.known = { session: id, next: 0, created: new Set(), latest: new Map(), dispatches: new Set(),
-        dispatched: new Set(), deleted: new Set(), firings: [] };
-    const known = this.known;
+    if (!this.known.has(id))
+      this.known.set(id, { session: id, next: 0, turns: 0, created: new Set(), latest: new Map(), dispatches: new Set(),
+        dispatched: new Set(), deleted: new Set(), firings: [] });
+    const known = this.known.get(id);
     for (const event of agent.session.snapshotEvents(known.next)) {
       if (event.seq < known.next) continue;
       known.next = event.seq + 1;
+      if (event.type === 'turn/start') known.turns++;
       if (event.type === 'asuna/schedule') {
         const { operation } = event.data;
         if (operation === 'create') { known.created.add(event.data.schedule.id); known.latest.set(event.data.schedule.id, event.data.schedule); }
@@ -155,8 +164,10 @@ export class NativeSchedules {
     await this.ctx.sessions.flush(agent.session);
   }
 
-  request({ session_id: sessionId, path, payload }) {
+  request({ session_id: sessionId, current, path, payload }) {
     return this.exclusive(async () => {
+      // The session the worker names now; a read of one named before (`session_id`) does not change it.
+      this.sessionId = current ?? sessionId;
       const agent = await this.agent(sessionId);
       // The worker reads the log whole once, then asks for the rows after the last it has (`after`, ADR-122).
       if (path === '/schedule/events') { await this.refresh(agent); return this.rows(agent, payload?.after); }
@@ -204,15 +215,71 @@ export class NativeSchedules {
     const queued = agent.inbox.nextTurn.filter(message => message.source?.kind === 'schedule').map(message => message.id);
     // The worker has every dispatch up to `through`: only newer ones go, in one call, so a reminder costs the same
     // however long the log grows. The first reading after a start sends them all once; the worker drops the old.
-    const rows = await this.exclusive(async () => { await this.refresh(agent); return this.rows(agent, this.through); });
+    const id = agent.session.id;
+    const rows = await this.exclusive(async () => { await this.refresh(agent); return this.rows(agent, this.through.get(id)); });
     await this.core.ready();
     const fresh = rows.filter(e => e.data.operation === 'dispatch');
     if (fresh.length) {
-      await this.core.worker.call('schedule.deliver', { session: agent.session.id,
+      await this.core.worker.call('schedule.deliver', { session: id,
         dispatches: fresh.map(e => ({ seq: e.seq, id: e.data.id })) });
-      this.through = fresh.at(-1).seq;
+      this.through.set(id, fresh.at(-1).seq);
     }
-    for (const id of queued) agent.inbox.remove(id);
+    for (const queuedId of queued) agent.inbox.remove(queuedId);
     if (queued.length) await this.ctx.sessions.flush(agent.session);
+    // Past the line, the session continues in a new one once this turn has ended (it is the one delivering now).
+    if (id === this.sessionId && !this.rotating && !this.notRotated && this.index(agent).turns >= this.rotateTurns)
+      this.rotating = agent.whenIdle().then(() => this.rotate(agent)).finally(() => { this.rotating = null; });
+  }
+
+  /** ADR-122 step 2: the scheduler session has had its firings. The worker names the new one and keeps the dispatch
+   * numbers per session; it asks back (moveTo). Never throws: a refusal is said once and not tried again until the
+   * next start. */
+  async rotate(agent) {
+    const from = agent.session.id, turns = this.index(agent).turns;
+    try {
+      const result = await this.core.worker.call('scheduler.rotate', { session: from });
+      if (result?.successor) this.ctx.logger.info('Asuna: the scheduler session ' + from + ' (' + turns
+        + ' firings) continues in ' + result.successor);
+    } catch (error) {
+      this.notRotated = true;
+      this.ctx.logger.warn('Asuna: the scheduler session ' + from + ' was not continued in a new one (tried again at'
+        + ' the next start): ' + String(error));
+    }
+  }
+
+  /** ADR-122 step 2, asked by the worker: scheduler session `from` continues in `to`, in DSH's order. Make `to`; move
+   * every task that delivers to `from` there with DSH's own edit (a task keeps its id, history and timing); log them
+   * in `to`; only then archive `from` (archiving stops every task still delivering to it) and close its agent. A move
+   * that fails part way is put back and refused, so no task is left behind; `to` stays, empty, for the next try. */
+  moveTo({ from, to }) {
+    return this.exclusive(async () => {
+      const next = await this.agent(to);
+      const moving = (await this.ctx.schedule.catalog()).filter(row => targets(row, from));
+      const moved = [];
+      const move = (id, sessionId) => this.ctx.schedule.edit({ id, action: 'update',
+        patch: { target: { kind: 'session', sessionId } } }, from);
+      try {
+        for (const row of moving) {
+          const result = await move(row.id, to);
+          if (result.code) throw new Error('ASUNA_SCHEDULE_NOT_MOVED: ' + row.id + ': ' + result.code);
+          moved.push(row.id);
+        }
+      } catch (error) {
+        for (const id of moved) await move(id, from).catch(() => {});
+        throw error;
+      }
+      this.sessionId = to;
+      await this.refresh(next);
+      const old = this.core.handles.get(from);
+      const closing = async () => {
+        await old?.agent.whenIdle();
+        await this.ctx.workspaceRegistry.archiveSession(from);
+        if (old) { this.core.handles.delete(from); this.core.retired.add(old.agent); await old.dispose(); }
+        this.known.delete(from); this.through.delete(from);
+      };
+      closing().catch(error => this.ctx.logger.warn('Asuna: the scheduler session ' + from + ' stays open: '
+        + String(error)));
+      return { moved: moved.length };
+    });
   }
 }

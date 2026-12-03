@@ -5,7 +5,8 @@ the owner's word to fold in the Host's heap, the same cause with another symptom
 independent session (its own root-cause analysis first, then a review of this page's draft `c2bfc6b38`), folded in
 below. The owner settled §5's first two points and the build order on 2026-12-02 (a 100 MB raw line; the large
 conversations rotate at their first turn end past it; the scheduler's read-only-what-is-new step first). **Step 1 of
-the scheduler built 2026-12-02 (§7)**; the rest not built. All measurements were read 2026-12-02 (local time) from her live data folder, read-only, or on copies
+the scheduler built 2026-12-02 (§7)**; conversations rotate (§10, 2026-12-02); **step 2, the scheduler session's own
+rotation, built 2026-12-04 (§14)**. All measurements were read 2026-12-02 (local time) from her live data folder, read-only, or on copies
 in separate processes: sizes, record counts by type, heap of a parsed file, timings; no content. The review's own
 reports and scripts: `.runtime/private/evidence/adr122/` (`independent-rca.md`, `review-of-proposal.md`, `scripts/`).
 
@@ -413,3 +414,31 @@ stage being sent. With the scene never closed, the stage and the undone-line tes
 - **Checked.** `test/rotate.test.js`: after the rotation, a task's entry for the old session is in its stored log,
   its agent and session are not loaded again, and it stays archived; with the cold path removed the test fails. The
   children path is the same mechanism and is not tested on its own.
+
+## 14. Built (2026-12-04, owner's choice): the scheduler session continues in a new one after 3,000 firings
+
+- **Decided** (owner, 2026-12-04): by turn count. Each
+  firing is a turn in the scheduler session; at about 400 a day the line of 3,000 is about a week, which keeps its
+  log near what the Web view and her diagnosis read (§9) and its linked-session view small to open.
+- **How.** The Host counts the session's turns as it reads its log (`schedule.js` `index`). When a delivery finds the
+  current session past the line, it waits for the turn to end and asks the worker (`scheduler.rotate`). The worker
+  holds its scheduler lane (no business operation goes meanwhile), names the next session (`<first>-<n>`) and asks the
+  Host back (`schedule_rotate` → `moveTo`): the Host makes the new session, moves every task delivering to the old
+  one there with DSH's own edit (a task keeps its id, history and timing), logs them in the new one and answers; only
+  then is the old one archived (DSH's archive stops every task still delivering to it) and its agent closed. A move
+  that fails part way puts back what moved and is refused; the Host says so once and tries again after its next
+  start. The worker then stores the new name with every one named before (`native-scheduler-session`), so a start
+  finds it, and audits `schedule.session_rotated`; a reminder the new session delivers meanwhile waits for that (the
+  worker reads the names under the lane's lock), and one the old session fired before the move is still taken.
+- **A plan's dispatch number is per session.** A new session numbers its log from the start again, so each plan keeps
+  the session of its last dispatch (`last_dispatch_session`; a plan stored before is the first session's). A number
+  from another session does not hold a firing back. The occurrence id already names its session.
+- **Noted.** A worker that dies between the Host's move and storing the new name starts on the old session; its tasks
+  are in the new one, which the next rotation names again (the same `<first>-<n>`) and moves anything new into. The
+  window is the time of one database write.
+- **Checked.** `test/schedule.test.js`: past the line the tasks move before the archive, one of another session
+  stays, the new session logs them, the old one is closed; with the archive first the test fails.
+  `tests/test_plan_handoff.py`: a plan fired at 900 in the old session fires at 3 in the new one, once; with the
+  numbers not kept per session it fails.
+- **Closes §6.2 when** after its install a real reminder is delivered after the live rotation, and the linked-session
+  view is timed on a copy before and after (8.4 s before).

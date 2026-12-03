@@ -1710,6 +1710,10 @@ class BusinessWorker:
             persona = self.app.config['chat']['persona']
             return JobRunner(self.app.store, persona, retrieval=self.app.retrieval).run(
                 args['job'], dry_run=bool(args.get('dry_run', True)), args=args.get('args') or {})
+        if method == 'scheduler.rotate':
+            # ADR-122 step 2: the scheduler session has had its firings; it continues in a new one. Waits for the
+            # Host's reply, so it runs on its own thread.
+            return {'successor': self.host.schedule.rotate(args.get('session'))}
         if method == 'schedule.deliver':
             if not self.host.schedule:
                 raise RuntimeError('SCHEDULE_NOT_MOUNTED')
@@ -1774,14 +1778,44 @@ class BusinessWorker:
 
 
 class NativeScheduleLane:
-    """Only transports business operations to the Host's native scheduler."""
+    """Only transports business operations to the Host's native scheduler. Her scheduler session continues in a new
+    one every so many firings (ADR-122 step 2): the one named now is stored (POINTER) with every one named before,
+    whose reminders are still taken while the move settles. The first is named from the database."""
+    POINTER = 'native-scheduler-session'
+
     def __init__(self, worker, config):
         self.worker = worker
-        self.scheduler_session = 'asuna-scheduler-' + sha(config['database'].encode())[:24]
+        self.lock = threading.RLock()     # no business operation is sent while the session moves (rotate)
+        self.legacy = 'asuna-scheduler-' + sha(config['database'].encode())[:24]
+        pointer = artifact_records.get(worker.app.store, self.POINTER) if worker.app else None
+        self.scheduler_session = (pointer or {}).get('session') or self.legacy
+        self.named = list((pointer or {}).get('named') or [self.legacy])
 
-    def schedule(self, path, payload=None):
-        return self.worker.host_call('schedule', {
-            'session_id': self.scheduler_session, 'path': path, 'payload': payload or {}})
+    def schedule(self, path, payload=None, session=None):
+        """One business operation as the current scheduler session (or `session`, one named before, for reading
+        its log)."""
+        with self.lock:
+            return self.worker.host_call('schedule', {
+                'session_id': session or self.scheduler_session, 'current': self.scheduler_session,
+                'path': path, 'payload': payload or {}})
+
+    def rotate(self):
+        """The scheduler session continues in a new one: the Host makes it, moves every task there and archives this
+        one (schedule.js moveTo); only then is the new one named here. Returns its id."""
+        store = self.worker.app.store
+        with self.lock:
+            old, new = self.scheduler_session, self.legacy + '-' + str(len(self.named))
+            self.worker.host_call('schedule_rotate', {'from': old, 'to': new})
+            named = [*self.named, new]
+            pointer = artifact_records.get(store, self.POINTER)
+            record = {'_id': self.POINTER, 'kind': self.POINTER, 'scope_key': 'operator', 'session': new, 'named': named}
+            if pointer:
+                artifact_records.save(store, {**pointer, **record}, expected=pointer['revision'], stream=self.POINTER)
+            else:
+                artifact_records.save(store, record, stream=self.POINTER)
+            self.scheduler_session, self.named = new, named
+            store.audit('scheduler', 'schedule.session_rotated', {'from': old, 'to': new}, 'operator')
+            return new
 
     def close(self):
         pass
@@ -1895,7 +1929,7 @@ def error_text(method, exc, message=None):
 # call) or run long (persona jobs) get their own thread. So no dispatch-pool thread ever waits on
 # Future.result(), and a pool of any size cannot deadlock (ADR-009 D-8, T7.2).
 REPLIES = frozenset({'result', 'host_result'})
-DETACHED = frozenset({'tool', 'role_tool', 'persona.job_run', 'session.rotate'})
+DETACHED = frozenset({'tool', 'role_tool', 'persona.job_run', 'session.rotate', 'scheduler.rotate'})
 
 
 class Dispatcher:

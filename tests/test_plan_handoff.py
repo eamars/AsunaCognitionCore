@@ -123,10 +123,10 @@ def test_one_late_firing_that_fails_does_not_hold_the_others_back(service, monke
     due(service, second, 31, ago=schedule.HANDOFF_LATE_SECONDS + 60)
     real = service._deliver_locked
 
-    def deliver(seq, schedule_id, creates, late=None):
+    def deliver(seq, *rest):
         if seq == 30:
             raise RuntimeError('BROKEN_HANDOFF')
-        return real(seq, schedule_id, creates, late)
+        return real(seq, *rest)
     monkeypatch.setattr(service, '_deliver_locked', deliver)
     service.hand_on_late()
     assert [event['scheduled_plan_id'] for event in received] == [second['_id']]
@@ -175,3 +175,20 @@ def test_switching_self_development_off_removes_its_plans_and_her_night_hours_ze
     lines = {row['stream_id']: row['payload']['reason'] for row in audits(service.store, 'rhythm.disabled')}
     assert lines == {'plan-asuna-self-development': 'self_development disabled',
                      schedule.NIGHT_PLAN: 'self_development disabled'}, 'each removal keeps its named line'
+
+
+def test_a_reminder_after_the_scheduler_session_moved_on_is_delivered(service):
+    """ADR-122 step 2: a new scheduler session numbers its log from the start again; a plan last fired far into the
+    old one still fires in the new one, and once."""
+    service.controller = type('Controller', (), {'receive': lambda self, event: None})()
+    plan = create(service, 'every', {'every_seconds': 3600})
+    fire(service, plan, 900)
+    lane = service.lane
+    moved = [{**e, 'seq': 1} for e in lane.events if e['data'].get('operation') == 'create']
+    lane.legacy, lane.scheduler_session, lane.named = 'session-1', 'session-1-1', ['session-1', 'session-1-1']
+    lane.events = moved            # the Host logs every task it moved as created in the new session (schedule.js)
+    fire(service, plan, 3)
+    fire(service, plan, 3)
+    plan = plan_records.get(service.store, plan['_id'])
+    assert plan['fire_count'] == 2, 'fired in the new session, once'
+    assert plan['last_occurrence_id'] == 'session-1-1:3' and plan['last_dispatch_session'] == 'session-1-1'

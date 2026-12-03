@@ -33,6 +33,8 @@ Private business worker for the DSH Host plugin; no model or Web runtime.
   - `prepare_navigation` — Bind real native conversations; the Host owns their logs and workspaces.
   - `channel_workspace` — The shared native workspace of one platform's conversations (<data>/work/<kind>).
   - `role_session_id`
+  - `scene_pass` — A stage of this scene may choose its session and send itself to the Host: waits while the scene's conversation is carried (ADR-122 §12), so it picks the session the carry leaves.
+  - `carrying_scene` — Close the scene for its carry, once the stages already choosing their session have been sent.
   - `continued_session` — The session a conversation continues in now: its successors followed to the last one.
   - `earlier_sessions` — This session and every session it continued from (their successors lead to it).
   - `carry_session` — Her conversation no longer fits the model's window (ADR-028), or was opened with the other source of her thoughts (`carry['why']` 'thoughts', ADR-099): the scene continues in a new session that carries the old one's last summary, and the ol
@@ -57,6 +59,7 @@ Private business worker for the DSH Host plugin; no model or Web runtime.
   - `action_message` — Her words for a running action session: steered in at its next step (ADR-011 §4).
   - `episode_finished`
   - `project_input` — Send a channel input to the Host for its conversation unless its receipt says it was; True when sent.
+  - `scene_pass_release` — The release of a pass already counted for this scene (project_input takes it without waiting).
   - `channel_title` — Conversation title a person can read (content only): the configured name, else the group name or peer name the platform last sent with a message in that scene, else, for a private chat, the name this profile keeps for that person (the owner
   - `retitle_scene` — A group's conversation shows its state now (focus.RESTING_MARK): its binding's title, then the Host's.
   - `channel_input` — A real processed platform receipt, including quiet/error outcomes; never a model turn.

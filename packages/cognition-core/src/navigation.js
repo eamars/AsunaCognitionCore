@@ -208,11 +208,9 @@ export async function organizeNativeWorkspaces(core, plan) {
       let seed, windowed = false, projections;
       const source = binding.source_session_id;
       if (entry.seed === 'window') {
-        // ADR-122: a conversation continued at a size starts from the window the rotation built and checked
-        // (window-seed.js), never from the old session's history.
-        const window = core.windowSeeds?.get(entry.from);
-        if (!window) throw new Error('ASUNA_WINDOW_SEED_MISSING: no checked window of ' + entry.from + ' to start from');
-        ({ seed, projections } = window);
+        // ADR-122: a conversation continued at a size starts from its window as it stands now (window-seed.js,
+        // windowAtMaking), never from the old session's history.
+        ({ seed, projections } = await core.windowAtMaking(entry.from));
         windowed = true;
       } else if (source && await ctx.sessionPersistence.stat(source)) {
         const handle = await ctx.sessionPersistence.open(source, 'read');

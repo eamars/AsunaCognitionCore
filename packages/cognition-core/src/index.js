@@ -299,7 +299,6 @@ export class CognitionCore {
     // Each role Agent's tools (attachRole): the registry its steps read, once its definitions are registered.
     this.roleTools = new WeakMap();
     // ADR-122: the checked window of a conversation being continued in a new session, until navigation has made it.
-    this.windowSeeds = new Map();
     this.rotateBytes = ROTATE_BYTES;
     this.notRotated = new Set();        // conversations that could not be continued this start: tried and said once
     this.channelWrites = new Map();
@@ -1164,11 +1163,6 @@ export class CognitionCore {
     state.queue.splice(0, state.queue.length, ...kept);
   }
 
-  /** ADR-122: a conversation whose log has reached `rotateBytes` on disk continues, at a turn end when nothing of it
-   * runs or waits, in a session seeded with its window: the seed is built and checked here (window-seed.js) before the
-   * worker binds the new session; navigation makes it from that seed and the old one is archived and closed (carry.js).
-   * One that cannot be continued (its window does not check out, the worker or the Host refuses) stays as it is and is
-   * tried again at the next start, said once. Never throws. */
   /** The meter's price of one message, as a compaction's price counts it (window-seed.js). */
   price() {
     const meter = this.ctx.get('tokenMeter');
@@ -1176,6 +1170,11 @@ export class CognitionCore {
     return message => meter.estimateMessage(message);
   }
 
+  /** ADR-122: a conversation whose log has reached `rotateBytes` on disk continues, at a turn end when nothing of it
+   * runs or waits, in a session seeded with its window: checked here first (window-seed.js), then the worker binds the
+   * new session, navigation makes it from the window as it stands then (windowAtMaking) and the old one is archived
+   * and closed (carry.js). One that cannot be continued (its window does not check out, the worker or the Host
+   * refuses) stays as it is and is tried again at the next start, said once. Never throws. */
   async rotateIfLong(agent) {
     const id = agent.session.id, state = this.states.get(id);
     try {
@@ -1184,6 +1183,7 @@ export class CognitionCore {
         return;
       const size = (await this.ctx.sessionPersistence.stat(id))?.sizeBytes ?? 0;
       if (size < this.rotateBytes) return;
+      // A quick look before asking the worker; the seed itself is built when the new session is made (windowAtMaking).
       const window = windowSeed(agent.session, this.price());
       if (!window.same) {
         this.notRotated.add(id);
@@ -1191,7 +1191,6 @@ export class CognitionCore {
           + ' request as a seed; it is not continued in a new session until the next start');
         return;
       }
-      this.windowSeeds.set(id, window);
       const result = await this.worker.call('session.rotate', { session_id: id, size_bytes: size });
       if (result?.successor) this.ctx.logger.info('Asuna: ' + id + ' (' + Math.round(size / (1024 * 1024))
         + ' MB on disk) continues in ' + result.successor + ' from its window (' + window.nodes + ' messages)');
@@ -1199,7 +1198,21 @@ export class CognitionCore {
       this.notRotated.add(id);
       this.ctx.logger.warn('Asuna: ' + id + ' was not continued in a new session (tried again at the next start): '
         + String(error));
-    } finally { this.windowSeeds.delete(id); }
+    }
+  }
+
+  /** The window seed of conversation `id` as the carry makes its new session (navigation.js), ADR-122 §12: the worker
+   * sends nothing of the scene meanwhile, so it is taken after the lines already handed over have been written, and
+   * only while nothing of the conversation runs, waits or is starting; otherwise the carry is refused (and undone by
+   * the worker, tried again at the next turn end). Throws unless the seed gives the same request. */
+  async windowAtMaking(id) {
+    await this.channelWrites.get(id);
+    const agent = this.ctx.agents.get(id);
+    if (!agent || agent.status !== 'idle' || !this.idle(id) || this.turnEnds.starting.has(id))
+      throw new Error('ASUNA_CONVERSATION_BUSY: ' + id + ' is not idle as its window is taken');
+    const window = windowSeed(agent.session, this.price());
+    if (!window.same) throw new Error('ASUNA_WINDOW_DIFFERS: the window of ' + id + ' does not give the same request');
+    return window;
   }
 
   /** A turn of this conversation has ended with no stage current: the next stage waiting starts (ADR-127 S2). */

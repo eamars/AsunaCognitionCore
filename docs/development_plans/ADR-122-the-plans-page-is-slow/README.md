@@ -351,3 +351,43 @@ identical request header: ranks 1-6, 8 and 9, seeds of 0.33-2.89 MB raw (379 to 
   state; the six lines of 12-02 20:07-20:16, found in her conversation, were acknowledged by the start's walk (no
   line of 12-02 to 12-04 left unwritten).
 - **The line seen once** at the 16:38 rotation was not lost: all 51 lines of 16:30-16:50 were written.
+
+## 12. Built (2026-12-04, owner's choice): nothing of a conversation reaches the Host while it is carried
+
+**The gap.** A carry (`native_worker.carry_session`, every kind: a size rotation, an overflow, a change of her
+thoughts' source) switches the scene to the new session id, binds it and links the old binding to it
+(`successor_id`), and only then asks the Host to make it. In between:
+
+- a channel line is routed by the scene's new context (`channel_input`) to a session the Host has not made: the
+  line's own path makes it (`recordChannelInput`, unseeded) and the carry's making fails (seen 12-02 16:38, the other
+  way round: the carry won, the line's write failed and was sent again). Had the line won, the carry is undone and
+  the line sits in a session nothing names any more;
+- a stage follows `successor_id` (`continued_session`) the same way: the Host's `ensureAgent` would make an empty
+  session for her turn;
+- and before the switch, a line or stage still routed to the old session lands after the Host took its window
+  (`rotateIfLong` builds the seed before asking the worker): the new session never holds it.
+
+**Proposed.** While a conversation is carried the worker sends nothing of its scene: `carry_session` closes a gate on
+the scene before it changes anything; `project_input` and the stage's choice of session wait at it; the gate opens
+when the carry ends or is undone, and what waited picks its session then (the new one, or the old one again). The
+Host builds the seed when it makes the new session, inside the carry's call, after the old conversation's writes
+already handed to it have landed (`channelWrites`) and only if nothing of it runs or waits; otherwise it refuses and
+the carry is undone, tried again at the next turn end. `rotateIfLong` keeps its quick check before asking.
+
+- Cost: that scene's lines and turns wait for the carry (about a second; the seed and its read-back).
+- Alternative: a Host-only registry of sessions being made, rerouting what arrives for a session just carried away.
+  It leaves the worker's records naming the old session for work done in the new one; more places to get wrong.
+- Tests: a line projected during a carry goes to the new session once it is made, and to the old one when the carry
+  is undone; a stage the same.
+
+**Built.** `native_worker.py`: `carrying_scene` closes the scene once the stages already choosing their session have
+been sent, `carry_session` holds it closed for its whole carry (`_carry`), and opens it again in every outcome; a
+stage takes `scene_pass` once its episode is known and gives it back once it is sent (overflow and thought-mode carries
+run after their stage gave it back, so a carry never waits for itself); `project_input`, called under the ingress
+lock, sets a line aside while its scene is carried, and the lines set aside are sent when it opens. `index.js`
+`windowAtMaking`, called by `navigation.js` when it makes the new session: after the conversation's channel writes,
+refused unless nothing of it runs, waits or is starting (`ASUNA_CONVERSATION_BUSY`), and unless the seed gives the
+same request (`ASUNA_WINDOW_DIFFERS`); `rotateIfLong` keeps its look before asking, and the hand-over map
+(`windowSeeds`) is gone. Tests (`tests/test_rotate_session.py`): a line during a carry goes to the new session once it
+is made and to the old one when the carry is undone; a stage waits and then picks the new session; a carry waits for a
+stage being sent. With the scene never closed, the stage and the undone-line tests fail.

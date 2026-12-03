@@ -196,6 +196,15 @@ class NativeLane:
             raise SessionCarried(str(exc), successor) from exc
 
     def _generate(self, binding, operation, phase, text, system, tools, handler, mode_kept=False, **kwargs):
+        held = []          # this stage's pass of its scene (scene_pass), released once it is sent
+        try:
+            return self._generate_held(held, binding, operation, phase, text, system, tools, handler, mode_kept,
+                                       **kwargs)
+        finally:
+            for release in held:
+                release()
+
+    def _generate_held(self, held, binding, operation, phase, text, system, tools, handler, mode_kept, **kwargs):
         with self.lock:
             prior = receipt_records.lane_get(self.store, operation)
             if prior and prior.get('native_host'):
@@ -245,6 +254,7 @@ class NativeLane:
                 ep = episode_records.get(self.store, base.split(':', 1)[0])
             if not ep:
                 raise ValueError('NATIVE_EPISODE_BINDING_REQUIRED')
+            held.append(self.worker.scene_pass(ep['scene_id']))
             role_id = ep.get('native_session_id')
             if not role_id:
                 raise ValueError('NATIVE_ROLE_SESSION_REQUIRED')
@@ -363,6 +373,8 @@ class NativeLane:
             self.worker.register_stage(operation, future, task)
             try:
                 self.worker.emit(request)
+                for release in held:
+                    release()
                 try:
                     value = self.wait(future, self.store.config['workflow_timeout_seconds'], ep)
                 except TimeoutError:
@@ -495,6 +507,10 @@ class BusinessWorker:
         self.folded_stop = False        # a lease left behind was folded into the plugin's open span (ADR-101)
         self.stopping = threading.Event()
         self.carry_lock = threading.Lock()
+        # ADR-122 §12: while a conversation is carried nothing of its scene reaches the Host. Scenes being carried;
+        # stages of a scene choosing and sending their session (`scene_pass`); channel lines set aside meanwhile.
+        self.carry_gate = threading.Condition()
+        self.carrying, self.passing, self.set_aside = set(), {}, {}
         self.calls = tool_watch.Calls()           # every tool call of both brains, timed and watched
 
     def register_stage(self, operation, future, task):
@@ -755,6 +771,36 @@ class BusinessWorker:
                           ep.get('character_context')], sort_keys=True)
         return 'asuna-role-' + sha(key.encode())[:32]
 
+    def scene_pass(self, scene_id):
+        """A stage of this scene may choose its session and send itself to the Host: waits while the scene's
+        conversation is carried (ADR-122 §12), so it picks the session the carry leaves. Returns the release, which a
+        carry waits for; call it once the stage is sent (calling it again does nothing)."""
+        with self.carry_gate:
+            while scene_id in self.carrying:
+                self.carry_gate.wait()
+            self.passing[scene_id] = self.passing.get(scene_id, 0) + 1
+        return self.scene_pass_release(scene_id)
+
+    def carrying_scene(self, scene_id):
+        """Close the scene for its carry, once the stages already choosing their session have been sent. Returns
+        the function that opens it again and projects the channel lines set aside meanwhile."""
+        with self.carry_gate:
+            self.carrying.add(scene_id)
+            while self.passing.get(scene_id):
+                self.carry_gate.wait()
+
+        def reopen():
+            with self.carry_gate:
+                self.carrying.discard(scene_id)
+                rows = self.set_aside.pop(scene_id, [])
+                self.carry_gate.notify_all()
+            for row in rows:
+                try:
+                    self.project_input(row)
+                except Denied:
+                    pass  # Revoked scenes must not project into a new epoch.
+        return reopen
+
     def continued_session(self, session_id):
         """The session a conversation continues in now: its successors followed to the last one."""
         seen = {session_id}
@@ -781,8 +827,8 @@ class BusinessWorker:
         'size', ADR-122): the new session starts from the old one's window, which the Host built and checked, so it
         carries no summary and no notice. The Host prepares the new session and archives the old one; when it cannot,
         the conversation stays where it was. Returns the new session id, or None when this session is not a main
-        conversation or is itself a carried session whose first notice never got through (no loop)."""
-        from .role_tools import thinking_mode
+        conversation or is itself a carried session whose first notice never got through (no loop). While it is
+        carried nothing of its scene reaches the Host (carrying_scene, ADR-122 §12)."""
         store = self.app.store
         with self.carry_lock:
             old = session_records.get(store, session_id, native=True)
@@ -792,54 +838,63 @@ class BusinessWorker:
                 return self.continued_session(session_id)
             if not old.get('main_conversation') or (old.get('carry') and not old['carry'].get('delivered')):
                 return None
-            scene = scene_records.authorize(store, old['scene_id'], old['person_id'])
-            context = 'carried-' + uuid.uuid4().hex[:16]
-            # $set, not a whole-document write: ingress increments the scene's sequence concurrently.
-            scene_records.set_character_context(store, scene['_id'], context)
-            successor = self.role_session_id({'scene_id': scene['_id'], 'persona': old['persona'],
-                                              'policy_epoch': scene['policy_epoch'], 'character_context': context})
-            summary = str((carry or {}).get('summary') or '').strip()
-            seeded = (carry or {}).get('why') == 'size'
-            record = self.bind_session(successor, {
-                **{key: old[key] for key in ('lane', 'scene_id', 'person_id', 'scope_key', 'persona', 'cwd', 'native_title')},
-                'policy_epoch': scene['policy_epoch'], 'character_context': context, 'role_session_id': successor,
-                'main_conversation': True, 'retired': False, 'navigation_version': 1,
-                'previous_native_title': None, 'source_session_id': None,
-                'thoughts': 'thinking' if thinking_mode(store.config) else 'tool',     # ADR-099: opened in this mode
-                # A seeded session already holds what she reads: nothing is told (delivered at once).
-                'carry': {'from_session_id': session_id, 'summary': summary, 'delivered': 'seeded' if seeded else None,
-                          **({'why': carry['why']} if (carry or {}).get('why') else {})}})
-            # The old binding keeps an explicit context: a row without one would match any context at navigation.
-            session_records.save(store, {**old, 'character_context': old.get('character_context'), 'main_conversation': False,
-                                   'retired': True, 'successor_id': successor},
-                      expected=old['revision'], stream='native-binding:' + session_id)
-            store.audit(session_id, 'native.context.carried', {
-                'from_session_id': session_id, 'successor_id': successor, 'scene_id': scene['_id'],
-                'summary_chars': len(summary), **({'why': carry['why']} if (carry or {}).get('why') else {})},
-                scene['scope_key'])
-            platform = channel_kinds.of(scene['_id'])
-            workspace = platform.TITLE if platform else 'Local'
+            reopen = self.carrying_scene(old['scene_id'])
             try:
-                self.host_call('carry_session', {'session_id': session_id, 'plan': {
-                    'first': False, 'archive_ids': [], 'workspaces': {workspace: record['cwd']},
-                    'entries': [{'session_id': successor, 'workspace': workspace, 'binding': record,
-                                 **({'seed': 'window', 'from': session_id} if seeded else {})}]}})
-            except Exception:
-                # The Host made no new session: the conversation stays bound where it was (its binding, its scene's
-                # context), and the new binding is retired, so nothing names a session that does not exist.
-                scene_records.set_character_context(store, scene['_id'], old.get('character_context'))
-                current = session_records.get(store, session_id, native=True)
-                restored = {**current, 'main_conversation': old.get('main_conversation'), 'retired': old.get('retired', False)}
-                restored.pop('successor_id', None)
-                session_records.save(store, restored, expected=current['revision'], stream='native-binding:' + session_id)
-                made = session_records.get(store, successor, native=True)
-                if made:
-                    session_records.save(store, {**made, 'main_conversation': False, 'retired': True},
-                                         expected=made['revision'], stream='native-binding:' + successor)
-                store.audit(session_id, 'native.context.carry_undone', {'successor_id': successor,
-                    **({'why': carry['why']} if (carry or {}).get('why') else {})}, scene['scope_key'])
-                raise
-            return successor
+                return self._carry(store, old, session_id, carry)
+            finally:
+                reopen()
+
+    def _carry(self, store, old, session_id, carry):
+        """carry_session's work, while the scene is closed (carrying_scene)."""
+        from .role_tools import thinking_mode
+        scene = scene_records.authorize(store, old['scene_id'], old['person_id'])
+        context = 'carried-' + uuid.uuid4().hex[:16]
+        # $set, not a whole-document write: ingress increments the scene's sequence concurrently.
+        scene_records.set_character_context(store, scene['_id'], context)
+        successor = self.role_session_id({'scene_id': scene['_id'], 'persona': old['persona'],
+                                          'policy_epoch': scene['policy_epoch'], 'character_context': context})
+        summary = str((carry or {}).get('summary') or '').strip()
+        seeded = (carry or {}).get('why') == 'size'
+        record = self.bind_session(successor, {
+            **{key: old[key] for key in ('lane', 'scene_id', 'person_id', 'scope_key', 'persona', 'cwd', 'native_title')},
+            'policy_epoch': scene['policy_epoch'], 'character_context': context, 'role_session_id': successor,
+            'main_conversation': True, 'retired': False, 'navigation_version': 1,
+            'previous_native_title': None, 'source_session_id': None,
+            'thoughts': 'thinking' if thinking_mode(store.config) else 'tool',     # ADR-099: opened in this mode
+            # A seeded session already holds what she reads: nothing is told (delivered at once).
+            'carry': {'from_session_id': session_id, 'summary': summary, 'delivered': 'seeded' if seeded else None,
+                      **({'why': carry['why']} if (carry or {}).get('why') else {})}})
+        # The old binding keeps an explicit context: a row without one would match any context at navigation.
+        session_records.save(store, {**old, 'character_context': old.get('character_context'), 'main_conversation': False,
+                               'retired': True, 'successor_id': successor},
+                  expected=old['revision'], stream='native-binding:' + session_id)
+        store.audit(session_id, 'native.context.carried', {
+            'from_session_id': session_id, 'successor_id': successor, 'scene_id': scene['_id'],
+            'summary_chars': len(summary), **({'why': carry['why']} if (carry or {}).get('why') else {})},
+            scene['scope_key'])
+        platform = channel_kinds.of(scene['_id'])
+        workspace = platform.TITLE if platform else 'Local'
+        try:
+            self.host_call('carry_session', {'session_id': session_id, 'plan': {
+                'first': False, 'archive_ids': [], 'workspaces': {workspace: record['cwd']},
+                'entries': [{'session_id': successor, 'workspace': workspace, 'binding': record,
+                             **({'seed': 'window', 'from': session_id} if seeded else {})}]}})
+        except Exception:
+            # The Host made no new session: the conversation stays bound where it was (its binding, its scene's
+            # context), and the new binding is retired, so nothing names a session that does not exist.
+            scene_records.set_character_context(store, scene['_id'], old.get('character_context'))
+            current = session_records.get(store, session_id, native=True)
+            restored = {**current, 'main_conversation': old.get('main_conversation'), 'retired': old.get('retired', False)}
+            restored.pop('successor_id', None)
+            session_records.save(store, restored, expected=current['revision'], stream='native-binding:' + session_id)
+            made = session_records.get(store, successor, native=True)
+            if made:
+                session_records.save(store, {**made, 'main_conversation': False, 'retired': True},
+                                     expected=made['revision'], stream='native-binding:' + successor)
+            store.audit(session_id, 'native.context.carry_undone', {'successor_id': successor,
+                **({'why': carry['why']} if (carry or {}).get('why') else {})}, scene['scope_key'])
+            raise
+        return successor
 
     def action_session_id(self, binding, role_id, ep, task):
         """One native context per authorized execution binding, including old logs."""
@@ -1148,6 +1203,37 @@ class BusinessWorker:
             return False
         if receipt_records.sink_get(self.app.store, 'native-input:' + row['_id']):
             return False
+        # Called under the ingress lock, so it does not wait for a carry: the line is sent when the carry ends.
+        scene = row.get('scene_id')
+        with self.carry_gate:
+            if scene in self.carrying:
+                self.set_aside.setdefault(scene, []).append(row)
+                return False
+            self.passing[scene] = self.passing.get(scene, 0) + 1
+        release = self.scene_pass_release(scene)
+        try:
+            return self._project(row)
+        finally:
+            release()
+
+    def scene_pass_release(self, scene_id):
+        """The release of a pass already counted for this scene (project_input takes it without waiting)."""
+        released = []
+
+        def release():
+            if released:
+                return
+            released.append(True)
+            with self.carry_gate:
+                left = self.passing[scene_id] - 1
+                if left:
+                    self.passing[scene_id] = left
+                else:
+                    del self.passing[scene_id]
+                self.carry_gate.notify_all()
+        return release
+
+    def _project(self, row):
         from .chat import INGRESS_TIMING as timing
         mark = time.monotonic()
         value = {'kind': 'channel_input', **self.channel_input(row)}

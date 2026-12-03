@@ -110,5 +110,5 @@ test('a conversation past the line continues from its window; the old one is arc
   assert.ok(!ctx.sessions.list().some(session => session.id === 'old'), 'and out of the live list');
   assert.match(said.find(line => line.startsWith('Asuna heap: ')) ?? '', /^Asuna heap: 0 sessions in memory hold 0 records/,
     'the Host log says what DSH holds after it: nothing, the new session is not opened until its next turn');
-  assert.ok(!core.handles.has('old') && core.windowSeeds.size === 0);
+  assert.ok(!core.handles.has('old'));
 });

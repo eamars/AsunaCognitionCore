@@ -341,7 +341,8 @@ The Host plugin's core: `CognitionCore` starts the Python worker and runs the tu
   - `holdBack` — ADR-127 S2: a stage waits behind a current stage or a running turn, and starts when that turn ends (resume).
   - `replaceCopies` — ADR-127 S1: one copy of a stage's message.
   - `price` — The meter's price of one message, as a compaction's price counts it (window-seed.js).
-  - `rotateIfLong`
+  - `rotateIfLong` — ADR-122: a conversation whose log has reached `rotateBytes` on disk continues, at a turn end when nothing of it runs or waits, in a session seeded with its window: checked here first (window-seed.js), then the worker binds the new session, 
+  - `windowAtMaking` — The window seed of conversation `id` as the carry makes its new session (navigation.js), ADR-122 §12: the worker sends nothing of the scene meanwhile, so it is taken after the lines already handed over have been written, and only while noth
   - `resume` — A turn of this conversation has ended with no stage current: the next stage waiting starts (ADR-127 S2).
   - `retryBroken` — ADR-127 R1: a step whose model answer came back broken (BROKEN) is requested again, once, when it holds no tool call or result of its own (what cannot be read counts as one); `decision` stands otherwise.
   - `disposed` — A conversation's agent is gone: its stage state goes with it, unless it was closed to reopen the conversation.

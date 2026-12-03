@@ -337,3 +337,17 @@ identical request header: ranks 1-6, 8 and 9, seeds of 0.33-2.89 MB raw (379 to 
   the line's own path tried to make the session too and failed (`SessionAlreadyExistsError`), so that line was not
   acknowledged then. The worker binds the successor before the Host has made it; a line in that gap is not yet
   ordered behind the making. Whether the worker sent it again is not yet read.
+- **The install found what the old seed had written (2026-12-04 09:26-09:32, her worker down six minutes).** The fix
+  prices new seeds; the sessions already made from old ones kept their copied prices. A start checkpoints every
+  conversation cold (`organizeNativeWorkspaces`, `checkpointCold`), folding DSH's meter over the whole stored log, and
+  two of the four rotated sessions ended below 0 (-4,648 and -19,075 tokens): DSH refused their checkpoint and the
+  worker's start failed on it, three times. Repaired with the Host stopped (`land.py --restart-only --between`,
+  `.runtime/private/claude-tools/repair_seed_prices.sh` and `.mjs`): in each seeded session, the seed's compaction
+  records re-priced by rule 5, every other line kept byte for byte (five records in three sessions), each checked
+  before it replaced the file (DSH's reader reads it, the same messages and request header, the meter never below 0),
+  and their projection cache entries moved aside so DSH folds them again. The originals are in
+  `.runtime/private/evidence/adr122/repair-1204/backup/` (three session files and three cache entries, about 3 MB),
+  kept until her next start passes, then deleted. After the start: all four seeded sessions fold with no refused
+  state; the six lines of 12-02 20:07-20:16, found in her conversation, were acknowledged by the start's walk (no
+  line of 12-02 to 12-04 left unwritten).
+- **The line seen once** at the 16:38 rotation was not lost: all 51 lines of 16:30-16:50 were written.

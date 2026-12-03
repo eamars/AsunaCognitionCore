@@ -440,5 +440,15 @@ stage being sent. With the scene never closed, the stage and the undone-line tes
   stays, the new session logs them, the old one is closed; with the archive first the test fails.
   `tests/test_plan_handoff.py`: a plan fired at 900 in the old session fires at 3 in the new one, once; with the
   numbers not kept per session it fails.
-- **Closes §6.2 when** after its install a real reminder is delivered after the live rotation, and the linked-session
-  view is timed on a copy before and after (8.4 s before).
+- **Read on her live system (2026-12-04).** Installed 11:17 (`f99c72398`); the first reminder after the start
+  (11:18) found the session past the line and it continued at 11:19:06: 24,594 firings in the old session, all 18
+  tasks active and delivering to the new one, none stopped by the archive, the old one archived, the worker's pointer
+  naming both and one `schedule.session_rotated` audit. The next reminder (11:23:01) was delivered in the new session
+  and taken by the worker as its dispatch 44 (`last_dispatch_session` the new one). The old session is 30 MB on disk,
+  the new 16 KB. The new one sits in the data root's workspace (the Host makes it with that folder), the old in the
+  checkout's. Script: `.runtime/private/claude-tools/sched_rotation_check.py` (ids cut, counts).
+- **The linked-session view, on a copy** (plain DSH Web on a scratch home holding only the two scheduler sessions,
+  `schedule.json` with every task paused and `workspace.json`; no model; hidden browser pane, so directional, as the
+  8.4 s of §2): a plan's "open linked session" to its first content, timed in the page. Before (the tasks pointed
+  back at the old session, unarchived in the copy): 12.0 s, 662 KB of page text (8.4 s and 638 KB on 12-02). After:
+  26 ms, 317 characters. The copy was removed after the reading. **§6.2 is met.**

@@ -506,3 +506,18 @@ def test_navigation_ready_walks_only_since_the_last_walk(store):
     worker.dispatch('navigation.ready', {})
     assert walks[-1]['rows'] == 0
     assert artifact_records.get(store, 'native-channel-projection')['since'] == walks[-1]['next_since']
+
+
+def test_the_scheduler_session_named_before_a_restart_is_the_one_used_after_it(world):
+    """ADR-122 step 2: the lane is made before the worker has its store, so the session it names is read at first use
+    (12-04: read at construction, a restart named the first scheduler session again and the start never finished)."""
+    from asuna.native_worker import NativeScheduleLane
+    from asuna.records import artifacts as artifact_records
+    worker = SimpleNamespace(app=None)
+    lane = NativeScheduleLane(worker, {'database': 'asuna_v2_test_pointer'})
+    artifact_records.save(world, {'_id': lane.POINTER, 'kind': lane.POINTER, 'scope_key': 'operator',
+                                  'session': lane.legacy + '-1', 'named': [lane.legacy, lane.legacy + '-1']},
+                          stream=lane.POINTER)
+    worker.app = SimpleNamespace(store=world)
+    assert lane.scheduler_session == lane.legacy + '-1'
+    assert lane.named == [lane.legacy, lane.legacy + '-1']

@@ -1787,9 +1787,25 @@ class NativeScheduleLane:
         self.worker = worker
         self.lock = threading.RLock()     # no business operation is sent while the session moves (rotate)
         self.legacy = 'asuna-scheduler-' + sha(config['database'].encode())[:24]
-        pointer = artifact_records.get(worker.app.store, self.POINTER) if worker.app else None
-        self.scheduler_session = (pointer or {}).get('session') or self.legacy
-        self.named = list((pointer or {}).get('named') or [self.legacy])
+        self._session = self._named = None
+
+    def _load(self):
+        """The pointer is read at first use: the lane is made before the worker has its store."""
+        with self.lock:
+            if self._named is None:
+                pointer = artifact_records.get(self.worker.app.store, self.POINTER)
+                self._session = (pointer or {}).get('session') or self.legacy
+                self._named = list((pointer or {}).get('named') or [self.legacy])
+
+    @property
+    def scheduler_session(self):
+        self._load()
+        return self._session
+
+    @property
+    def named(self):
+        self._load()
+        return self._named
 
     def schedule(self, path, payload=None, session=None):
         """One business operation as the current scheduler session (or `session`, one named before, for reading
@@ -1813,7 +1829,7 @@ class NativeScheduleLane:
                 artifact_records.save(store, {**pointer, **record}, expected=pointer['revision'], stream=self.POINTER)
             else:
                 artifact_records.save(store, record, stream=self.POINTER)
-            self.scheduler_session, self.named = new, named
+            self._session, self._named = new, named
             store.audit('scheduler', 'schedule.session_rotated', {'from': old, 'to': new}, 'operator')
             return new
 

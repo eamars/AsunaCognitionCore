@@ -66,6 +66,8 @@ Private business worker for the DSH Host plugin; no model or Web runtime.
   - `dispatch`
   - `close`
 - class `NativeScheduleLane` — Only transports business operations to the Host's native scheduler.
+  - `scheduler_session`
+  - `named`
   - `schedule` — One business operation as the current scheduler session (or `session`, one named before, for reading its log).
   - `rotate` — The scheduler session continues in a new one: the Host makes it, moves every task there and archives this one (schedule.js moveTo); only then is the new one named here.
   - `close`

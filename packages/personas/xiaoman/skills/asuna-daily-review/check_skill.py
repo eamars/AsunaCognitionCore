@@ -6,8 +6,12 @@
 2. 内容要点：头判据句、取数各步、四维判据 a／b／c／d、c 的五种候选形态、d 的排除凭据、报告四块（含发起统计与主动开话题读数表）、主动开话题维的判据要点、
    「改不改」三答案、四个落口、「夜间回合的边界」三拍与时间顺序都在；发起／回复归类的本机口径（`reply_to` 不可当机械锚点、归类须标「手判」）与「查空只报查过哪些面」也在；
 2b. 一份反向名单 STALE：旧口径的原句被抄回正文就红（正向断言查不出这种事）；
-2c. v3 读数与回流（V3 组）：四条读数名目、内部词只用词表正本那一把尺、④ 的先探测再展开那一格（默认报「量不到」、第二条禁令（不许写成「数据不够」或等补载体那一类）、唯一出口（那一拍当场留下东西才报）、不算进「数据不够」、不豁免禁拿 0 出站当证据、两跑腿号在位；旧「载体未启用」字面另有反向钉，只许活在那条禁令那一行）、d 维整场只剩 owner 判「不判」、回流三样与「今日空转」都在；
+2c. v3 读数与回流（V3 组）：五条读数名目、内部词只用词表正本那一把尺、④ 的先探测再展开那一格（默认报「量不到」、第二条禁令（不许写成「数据不够」或等补载体那一类）、唯一出口（那一拍当场留下东西才报）、不算进「数据不够」、不豁免禁拿 0 出站当证据、两跑腿号在位；旧「载体未启用」字面另有反向钉，只许活在那条禁令那一行）、d 维整场只剩 owner 判「不判」、回流三样与「今日空转」都在；
 2d. 喂回去的凭据（REFLOW_EVIDENCE 组）：写新节不等于那一拍在身上、`append_section`／`set_tags` 不刷新「最后用到」、全仓只有 `memory_tiers.py` 两处写 `last_use_at`、展示折那把尺与掉随身名额那把尺不同、凭据要当拍 manifest 里那条 `doc:slug#sid`、只拿到修订号报「写进去了，没验到在身上」、三把尺分开报与「拿一把顶另一把算取数错」都在；
+2e. 落账类未决（RETURN_LEDGER 组）：答「某判例／某说法落没落账」必须两本账都查（流水 `journal_entries` 按 `seq` 那一本＋那个场子的群笔记新旧两种键），只查一本不许报「账上零行」，两本都零行才准写那句；
+2f. 交回第 1 页（RETURN_PAGE1 组）：「最该小满看的三处」与「未决／未核」的原样字面必须在交回第 1 页，不许只写「已连字抄进正本某节」＋节名指路，工具记录与过程叙述不占第 1 页；
+2g. 回流候选字面（RETURN_REFLOW 组）：报告正本「回流」块里那几条候选落口逐条原样抄进交回，字面不到交回＝那条候选没交出去；
+2h. 第五格读数（READOUT_LATENCY 组）：被 @ 到开口的分段延迟——入库（`messages` 的 `occurred_at`／`received_at`）、那一拍开合（`turn.started`／`turn.output`）、ATTEND 那一枪（`phase.started`／`phase.output`／`attend.verdict`）、think＋speak（`role_tool`／`tool.time`）各段账本名与 bytes 的实际落点，外加「五条读数」这个计数措辞；
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
 4. 没有占位符残留；随书 CHANGELOG.md 首条是「10-30 新建：金主委托每日自省」。
@@ -269,6 +273,52 @@ WANT = [
     ("v3_wo_home_counted", "这一格没有「家里不计」的例外"),
 ]
 
+# 12-04 加：交回那一侧三格改动，各一组钉（正文「交回契约」里三格各拆各的，摘掉哪一格只红那一组）。
+# 形状照这本既有体例：(钉名, 正文里能照抄的字面)；每枚字面都挑那一格独有的，别处也有的旧字面不当钉。
+RETURN_LEDGER = [
+    ("return_ledger_both_faces", "凭据必须**两本账都查**"),
+    ("return_ledger_journal_face", "`journal_entries`（slug=`work_log`）按 `seq` 取"),
+    ("return_ledger_journal_latest", "先按 `created_at` 倒序读最大 `seq`"),
+    ("return_ledger_note_face", "`state_heads` 里新旧两种键一起找 → `state_revisions` 的 `content.sections`"),
+    ("return_ledger_no_single_face", "**只查一本不许报「账上零行」**"),
+    ("return_ledger_report_shape", "群笔记那面零行、流水那面未查"),
+    ("return_ledger_zero_needs_both", "**两本都零行才准写「账上零行」**"),
+    ("return_ledger_red_once", "「账上零行」这句在本技能里红过一次"),
+]
+
+RETURN_PAGE1 = [
+    ("return_page1_literals", "**这两块的原样字面必须出现在交回的第 1 页里**"),
+    ("return_page1_three_spots", "三处逐条带我那一句的原话"),
+    ("return_page1_no_pointer", "**不许只写「已连字抄进正本某节」＋节名指路**"),
+    ("return_page1_tools_after", "工具记录、过程叙述、逐条 stdout 一律排在第 1 页之后"),
+    ("return_page1_page_scope", "数的是第 1 页，不是整份"),
+]
+
+RETURN_REFLOW = [
+    ("return_reflow_heading", "**回流候选落口的字面也要进交回（第 1 页）**"),
+    ("return_reflow_verbatim", "逐条原样抄进交回"),
+    ("return_reflow_no_pointer", "不许只留一句「候选见正本回流块」"),
+    ("return_reflow_undelivered", "**字面不到交回＝那条候选没交出去**"),
+    ("return_reflow_leg_no_write", "行动脑照旧只列候选、不动手写"),
+]
+
+# 12-04 加：读数第五格「被 @ 到开口的分段延迟」一组钉。钉的是账本名与形状，不是数值——
+# 这些账本名是本趟现读出来的（collections()／fields()／同一条 stream_id 的 audit 链），
+# 被人顺手改回「凭印象的那套」时红在这里。
+READOUT_LATENCY = [
+    ("v3_readings_count_five", "**五条读数**"),
+    ("v3_latency_heading", "5. **被 @ 到开口的分段延迟**"),
+    ("v3_latency_ingest_times", "`occurred_at`＝平台那一刻、`received_at`＝它进我账那一刻"),
+    ("v3_latency_event_received", "`type: event.received` 那一行（`stream_id` 是 `router`"),
+    ("v3_latency_turn_open_close", "`turn.started` 是开、`turn.output` 是合"),
+    ("v3_latency_attend_shot", "`phase.started`（`payload.phase` 字面 `ATTEND`）"),
+    ("v3_latency_attend_receipt", "`lane_receipts` 的 `<episode_id>:ATTEND:<n>`"),
+    ("v3_latency_think_speak", "`payload.tool`（字面 `think`／`speak`）"),
+    ("v3_latency_bytes_where", "**`payload.bytes` 只出现在 `state.commit`／`turn.output`／`phase.output`／`audit.pruned` 这四类行上，`tool.time` 没有 bytes 字段**"),
+    ("v3_latency_quiet_not_zero", "**不算 0 延迟**"),
+    ("v3_latency_pruned_window", "`audit.pruned` 那行说清到哪天"),
+]
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
@@ -415,7 +465,9 @@ def main():
     for index, section in enumerate(SECTIONS):
         check("section_%d" % index, ("\n" + section) in ("\n" + body), section)
 
-    for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3, REFLOW_EVIDENCE, WANT):
+    for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3,
+              REFLOW_EVIDENCE, WANT, RETURN_LEDGER, RETURN_PAGE1, RETURN_REFLOW,
+              READOUT_LATENCY):
         for name, token in group:
             check(name, token in body, token)
 

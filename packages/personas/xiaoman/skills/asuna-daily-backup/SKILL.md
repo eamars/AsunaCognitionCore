@@ -24,6 +24,11 @@ scene_kinds: [home]
 - 为什么放技能目录不放工作区：技能随包发布、有 ACTIVE 那一版可读；工作区的东西随任务清掉就没了。代价是改脚本要走发布关口，所以每趟派活要写清读的是哪一版（`Base directory` 里那段 64 位号）。
 - 凭据只用名字：`nas-smb`（环境变量 `NAS_SMB_USER`／`NAS_SMB_PASS`，值不落文件、不打印）。Mongo 的库地址与库名由程序给那条命令（`ASUNA_MONGO_URI`／`ASUNA_DATABASE`），脚本里不写。
 
+**腿的禁写区（12-06 补；凭据＝12-05 备份腿 `task-68d1a7c908563821082883a63743dd88` 自报往候选根落过 `notes-placeholder-1205.md` 并同拍删掉）**
+
+- 备份运行期间**不许往 xiaoman 候选根写任何东西**（`development_files` project xiaoman 那个根）——那是发布基线，临时文件落进去会污染 `changed`／`deleted` 账，当天 11:46 这趟刚把它清到 92 枚、changed 全 false。
+- 临时脚本、占位验证、草稿一律落**任务工作区**；要验某路径存在性用只读判断（`os.path.isfile`），**不要先造文件再删**。
+
 ## 二、围栏（脚本注释里也有，改一处四处对齐）
 
 1. Mongo 只读：只调 `count_documents`／`find`／`buildInfo`／`serverStatus`，没有写、drop、建索引。导出前后各报一次写计数器，读不到就写读不到。

@@ -67,6 +67,8 @@ BODY_PINS = [
     ("pin_interpreter_from_sys_executable", "解释器只认 `sys.executable`"),
     ("pin_delete_report_shape_named", "删除段的报法"),
     ("pin_nas_sidecar_goes_with_snapshot", "不留孤儿 sidecar"),
+    # 12-06 加：第一节「腿的禁写区」那一格一枚（照 BODY_PINS 现成体例整本扫词，不新开节内定位体例；挪段不红——局限写进交回）
+    ("pin_leg_no_write_candidate_root", "不许往 xiaoman 候选根写任何东西"),
 ]
 SCRIPT_PINS = {
     "backup_push.py": ["require_lan_host", "--verify-only", "SMB 读回"],

@@ -74,6 +74,13 @@ rc=0 且 stderr 空才算数（沙箱绿了不等于现场能跑）。
 `py_compile` 要落文件，行动脑沙箱里写不动，那一格只能报「没真查」——**检查根本没跑起来**。
 「跑不起来」和「跑过了」不是一回事。
 
+**随书自检脚本不落临时文件（12-06 补；凭据＝12-05 发布腿实测，当日 daily-review 那趟 `task-26c3b457d3091406f591f3d7b8c9e445` 同期撞出）**
+
+- 随书自检（`check_skill.py`、`anchors.py --selftest` 这一族）跑在 `development_run` 里：**写栏只放开候选目录**，`tempfile.TemporaryDirectory()` 清理阶段对 TEMP 里的目录 chmod 会抛 PermissionError（WinError 5），**连带整场 check_skill 一起红**；`ignore_cleanup_errors=True` 挡不住（异常出自 shutil 自己的 onexc 处理，不是 ignore 那条路）。
+- 需要「一份报告＋一份底稿」这类成对输入时：把主函数拆成**「读文件」＋「对字符串」两半**，selftest 直接喂字符串，不落盘。
+- 12-05 拆完 **22/22 rc 0**，跑在哪一边解释器都一样绿。往后新自检默认这个形状；见到自检里出现 `TemporaryDirectory`／往 TEMP 写文件，当成待改形状。
+
+
 ## 候选根：临时脚本落点与包内容判据
 
 一次性验证的脚本写到 `/task` 工作区，或候选根的 `.tmp/` 子目录——**不许直接写在候选根**。落到候选根的东西会跟着进冻结快照、进发布回执，清掉它要再花一趟发布。

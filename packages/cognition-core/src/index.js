@@ -1113,11 +1113,11 @@ export class CognitionCore {
   }
 
   /** The stage's message goes to DSH for the next turn: it is current from here. */
-  async startStage(agent, state, event) {
+  async startStage(agent, state, event, resumed = false) {
     if (event.channel_input && await lineBeforeTurn(this, agent, event.channel_input))
       this.ctx.logger.warn('Asuna: the line for ' + event.token + ' was not in its conversation; queued it before the turn');
     // ADR-127 S2 again after that wait: a turn begun meanwhile (a Web message of hers) runs first.
-    if (state.current || agent.status !== 'idle') { this.holdBack(agent, state, event); return; }
+    if (state.current || agent.status !== 'idle') { this.holdBack(agent, state, event, resumed); return; }
     state.current = event;
     state.system = systemOf(event);
     this.selectRoute(agent, event.lane, event);
@@ -1136,11 +1136,16 @@ export class CognitionCore {
 
   /** ADR-127 S2: a stage waits behind a current stage or a running turn, and starts when that turn ends (resume). The
    * wait is recorded, so it can be counted on her own records: behind a stage of hers, or behind a turn with none.
-   * ADR-127 S3: a Web turn of hers waiting for the worker steps aside: the worker answers it only after this. */
-  holdBack(agent, state, event) {
-    agent.session.append('asuna/stage-waited', { operation: event.token,
-      behind: state.current ? 'stage' : 'turn', waiting: state.queue.length + 1 });
-    state.queue.push(event);
+   * ADR-127 S3: a Web turn of hers waiting for the worker steps aside: the worker answers it only after this.
+   * `again`: a stage resume() took from the front, held back once more: it goes back to the front, its wait recorded
+   * when it first waited (ADR-037 R3). */
+  holdBack(agent, state, event, again = false) {
+    if (again) state.queue.unshift(event);
+    else {
+      agent.session.append('asuna/stage-waited', { operation: event.token,
+        behind: state.current ? 'stage' : 'turn', waiting: state.queue.length + 1 });
+      state.queue.push(event);
+    }
     if (state.waiter?.inputs) {
       const waiter = state.waiter; state.waiter = null;
       waiter.resolve({ kind: 'step-aside', operation: event.token });
@@ -1225,7 +1230,7 @@ export class CognitionCore {
       if (this.states.get(id) !== state || state.current || state.waiter || agent.status !== 'idle') return;
       const event = state.queue.shift();
       if (!event) return;
-      try { await this.startStage(agent, state, event); } catch (error) {
+      try { await this.startStage(agent, state, event, true); } catch (error) {
         await this.worker.call('result', { token: event.token, error: String(error) });
       }
     } finally { started(); }
@@ -1310,7 +1315,9 @@ export class CognitionCore {
     }
     const existing = this.ctx.agents.get(stage.session_id);
     // A role Agent is ready for a stage once its tools are registered (attachRole): the stage sets which it offers.
-    if (existing) { await this.roleTools.get(existing)?.ready; return existing; }
+    // ADR-037 R2: DSH lists an Agent before its creation listeners run, so a stage can find her Agent before role.js
+    // attached its tools: it attaches them here (once per Agent) and waits.
+    if (existing) { if (stage.lane === 'character') await this.attachRole(existing); return existing; }
     const preset = PRESETS[stage.lane] ?? this.personas.get(this.config.persona).preset;
     const setup = async agentCtx => {
       await this.ctx.agentPresets.mount(agentCtx, preset);
@@ -1687,6 +1694,8 @@ export class CognitionCore {
     scope.on('system-prompt/assemble', async (_assembly, { agent, signal, toolStep }, next) => {
       if (!agent) return next();
       const state = this.state(agent.session.id);
+      // ADR-037 R2: a stage's tools are set only on her registered tools, and the standing set never lands after them.
+      if (lane === 'character') await this.attachRole(agent);
       await this.admit(lane, scope, agent, signal);
       if (lane === 'character' && state.admitted?.kind === 'stage') this.mismatch(agent, state.admitted, toolStep);
       const assembly = await next();
@@ -1833,6 +1842,9 @@ export class CognitionCore {
       if (lane === 'character' && status === 'idle')
         this.collab.flush(agent.session.id).catch(error => this.ctx.logger.warn(String(error)));
       const state = this.states.get(agent.session.id);
+      // ADR-037 R1: a stage admitted in a step's assembly belongs to that step's pre-step; a turn stopped between the
+      // two leaves it behind, and the next turn must not offer its tools or carry its notice.
+      if (state && status === 'idle') state.admitted = null;
       if (state && status === 'idle' && state.current) {
         const stage = state.current; state.current = null;
         this.worker?.call('result', { token: stage.token, error: 'Native turn stopped before stage completion' })
@@ -1924,8 +1936,11 @@ export class CognitionCore {
 
   /** Her mind's tools in a role session (ADR-011 §5.1), in one registry of this Agent's own: each step offers the
    * ones its stage set (offerTools), and the ones its conversation lists until a first stage sets its own. The Agent
-   * takes her character route when it is created or reopened, so its first step never resolves DSH's default. */
-  async attachRole(agent) {
+   * takes her character route when it is created or reopened, so its first step never resolves DSH's default. Once per
+   * Agent: a later call (a stage, a step's assembly) waits for the same registration. */
+  attachRole(agent) {
+    const known = this.roleTools.get(agent);
+    if (known) return known.ready;
     const scope = agent.ctx;
     this.selectRoute(agent, 'character', null);
     const registry = new AgentToolRegistry();
@@ -1967,7 +1982,7 @@ export class CognitionCore {
     })();
     // Known at once, so the stage that opened this Agent waits for its tools (openAgent).
     this.roleTools.set(agent, { registry, ready });
-    await ready;
+    return ready;
   }
 
   async attachAction(agent, attachments) {

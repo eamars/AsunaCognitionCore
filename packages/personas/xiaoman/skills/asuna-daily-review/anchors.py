@@ -12,13 +12,17 @@
     python3 anchors.py --check-report 报告.md [--json anchors_<day>.json] [--exclude-place gXXXXXX ...]
         拿报告逐句表里的时刻、前窗行数、后窗接话行、后窗未满、delivery_state、窗口终点、漏句，
         逐条对底稿；有一条对不上退出码 1。
+        逐句列校验只在「表名带逐句」的表里跑（表名＝表上方最近一条带「表」或带「逐句」的标题行）：
+        辅助表首格是裸数字不再被当成句行号；输出先印它认到的表名与列号（行号列／时刻列／前窗列／后窗列）。
     python3 anchors.py --tables anchors_<day>.json [--owner-author qq:<号> ...]
         只重出「分表（按群一行）」与「主动发起效果追踪」两段（不连库）；底稿 md 末尾本来就带这两段。
     python3 anchors.py --selftest     # 离线：只验纯函数，不连库
 """
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
@@ -713,28 +717,87 @@ def seq_range(cell):
     return int(m.group(1)) if m else None
 
 
-def check_report(path, js, exclude_places=()):
-    res = json.load(open(js, encoding="utf-8"))
+# ---- 表名标记：逐句列校验只在「逐句」那张表里跑 ----
+# 闸原来按位置认逐句表列（首格像行号、后面某列像「N 行」），报告里任何辅助表只要首格是裸数字就被
+# 当成逐句句行，一批假 DIFF 就是这么来的（当时是靠给报告字面加前缀才绿）。现在闸先学会认表：
+# 表名＝表上方最近一条带「表」字或带「逐句」的标题行；只有表名带「逐句」才跑列校验、才认句行。
+SENT_TABLE_MARK = "逐句"
+RE_TABLE_TITLE = re.compile(r"^(?:#{1,6}\s\S|\*\*[^*]+\*\*)")
+
+
+def table_title(line):
+    """标题行的表名：带「表」字或带「逐句」的标题才算表名，其余回 None（不改当前表名）。"""
+    if not RE_TABLE_TITLE.match(line):
+        return None
+    title = re.sub(r"^[#*\s]+", "", line).replace("**", "").strip()
+    return title if ("表" in title or SENT_TABLE_MARK in title) else None
+
+
+def table_names(lines):
+    """每行对应「它上方最近的表名」；列校验只在该表名带「逐句」的行里跑。"""
+    out, cur = [], ""
+    for line in lines:
+        title = table_title(line)
+        if title is not None:
+            cur = title
+        out.append(cur)
+    return out
+
+
+def col_pos(idx, header):
+    """列号（整行从左数第几列，含群代号那一列）＋那一列的表头字面；认不到回 None。"""
+    if idx is None or idx < 0:
+        return None
+    return (idx + 1, (header[idx] if idx < len(header) else "") or "（没表头）")
+
+
+def col_text(pos):
+    return "未认到" if pos is None else "第" + str(pos[0]) + "列「" + pos[1] + "」"
+
+
+def check_report_text(text, res, exclude_places=()):
+    """对账本体：报告正文＋底稿 dict 进来，返回退出码（0 绿／1 红）。自检直接喂字符串，不落临时文件。"""
     byplace = {g["place"]: g for g in res["groups"].values()}
-    text = open(path, encoding="utf-8").read()
     bad, seen, place = [], set(), None
     h = res["head"]
+    lines = text.split("\n")
+    tnames = table_names(lines)
+    header_of, colinfo, prev_bar = {}, {}, False
+    for i, line in enumerate(lines):
+        if line.startswith("|"):
+            if not prev_bar and tnames[i] not in header_of:
+                header_of[tnames[i]] = [c.strip() for c in line.strip().strip("|").split("|")]
+            prev_bar = True
+        else:
+            prev_bar = False
     m = re.search(r"窗口[^\n]*?→\s*(?:\d{4}-\d\d-\d\d\s+)?(\d\d:\d\d)", text)
     want = h["end_local"][11:16]
     if m and m.group(1) != want:
         bad.append("窗口终点：报告写 %s，底稿是 %s（%s）" % (m.group(1), want, h["end_source"]))
-    for line in text.split("\n"):
+    for i, line in enumerate(lines):
         hm = re.match(r"^#+ .*?\b(g[0-9a-f]{6})\b", line)
         if hm:
             place = hm.group(1)
         if not line.startswith("|"):
             continue
+        table = tnames[i]
+        if SENT_TABLE_MARK not in table:
+            continue     # 不是「逐句」那张表：首格的裸数字不当句行号，列校验也不在这里跑
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        off = 0
         if cells and re.match(r"^g[0-9a-f]{6}", cells[0]):
-            place, cells = cells[0][:7], cells[1:]
+            place, cells, off = cells[0][:7], cells[1:], 1
         if len(cells) < 4 or place not in byplace or seq_range(cells[0]) is None:
             continue
         lo = seq_range(cells[0])
+        if table not in colinfo:
+            hdr = header_of.get(table) or []
+            fi = next((k for k, c in enumerate(cells) if k >= 3 and re.match(r"^\d+ 行", c)), None)
+            ti = 1 + off if re.match(r"^\d\d:\d\d[:\d]", cells[1]) else None
+            colinfo[table] = {"行号列": col_pos(off, hdr),
+                              "时刻列": col_pos(ti, hdr),
+                              "前窗列": col_pos(fi + off if fi is not None else None, hdr),
+                              "后窗列": col_pos(fi + 1 + off if fi is not None else None, hdr)}
         A = next((a for a in byplace[place]["sentences"] if a["lo"] == lo), None)
         tag = "%s %s" % (place, cells[0])
         if A is None:
@@ -769,10 +832,22 @@ def check_report(path, js, exclude_places=()):
             if (place, a["lo"]) not in seen:
                 bad.append("%s %d–%d：底稿有这一句，报告逐句表里没有（%s）" % (place, a["lo"], a["hi"], a["t0"]))
     bad += check_group_rows(text, res, exclude_places)
+    for table, info in colinfo.items():
+        print("列校验表：" + (table or "（没表名）"))
+        print("  认到的列：" + "；".join(k + "＝" + col_text(v) for k, v in info.items()))
+    if not colinfo:
+        print("没认到表名带「逐句」的表：逐句列校验没跑（逐句表那一段的标题要带「逐句」二字）")
     for b in bad:
         print("DIFF", b)
     print("对账：%d 条对不上" % len(bad) if bad else "对账：报告与底稿一致（只对了机械锚点；语义判断不在这里）")
     return 1 if bad else 0
+
+
+def check_report(path, js, exclude_places=()):
+    """闸的入口：读报告与底稿两份文件，再交给 check_report_text。"""
+    res = json.load(open(js, encoding="utf-8"))
+    text = open(path, encoding="utf-8").read()
+    return check_report_text(text, res, exclude_places)
 
 
 def selftest():
@@ -819,6 +894,42 @@ def selftest():
     ok.append(len(check_group_rows(_txt.replace("群 " + place_code(_zero), "x"), _res)) == 1)
     _res["head"]["zero_group_at"] = None
     ok.append([r["at"] for r in group_rows(_res)[0] if r["place"] == place_code(_zero)] == [None])
+    # 表名标记与「辅助表首格裸数字不算句行号」（造一份最小报告＋最小底稿，只验闸自己）
+    _fx = ["# 报告", "", "## 逐句表（一句一行）", "", "## g24969f（群号 900000002）",
+           "| 行号 | 时刻 | 状态 | 前窗 | 后窗 |", "|---|---|---|---|---|",
+           "| 10–10 | 01:02:03 | DELIVERED | 3 行／1 人 | 接：11 |", "",
+           "## 分表（按群一行）", "| 群 | 我发句数 |", "|---|---|",
+           "| 群 g24969f（群号 900000002） | 1 |", "",
+           "## 被拒清单（按天）", "| 天 | 条数 | code | 工具 |", "|---|---|---|---|",
+           "| 12 | 3 | not_granted | web_fetch |"]
+    _tn = table_names(_fx)
+    ok.append(SENT_TABLE_MARK in _tn[7] and SENT_TABLE_MARK not in _tn[17]
+              and table_title("## g24969f（群号 900000002）") is None
+              and table_title("**2. 逐句表**（一句一行）：") is not None)
+    _fx_res = {"head": {"end_local": "x", "zero_outbound_groups": []},
+               "groups": {"g24969f": {"place": "g24969f", "sentences": [
+                   {"lo": 10, "hi": 10, "t0": "01:02:03", "pre_n": 3, "pre_people": 1,
+                    "post_hit_first": 11, "post_hits": [[11, "qq:b", 5, "post"]],
+                    "post_unfull": False, "not_delivered": []}]}}}
+    def _rc(ls_):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = check_report_text("\n".join(ls_), _fx_res)
+        return rc, buf.getvalue()
+
+    _r0, _o0 = _rc(_fx)
+    ok.append(_r0 == 0 and "行号列＝第1列「行号」" in _o0 and "时刻列＝第2列「时刻」" in _o0
+              and "前窗列＝第4列「前窗」" in _o0 and "后窗列＝第5列「后窗」" in _o0)   # 印出来的列名与列号要对
+    _aux = list(_fx)
+    _aux[17] = "| 999 | 3 | not_granted | web_fetch |"
+    ok.append(_rc(_aux)[0] == 0)                     # 辅助表首格换成别的裸数字也不红
+    _bad = list(_fx)
+    _bad[7] = "| 10–10 | 09:09:09 | DELIVERED | 3 行／1 人 | 接：11 |"
+    ok.append(_rc(_bad)[0] == 1)                     # 「逐句」表里的列校验仍然生效
+    _nomark = list(_fx)
+    _nomark[2] = "## 一句一行"                       # 表名不带「逐句」⇒ 列校验不跑 ⇒ 漏句照红
+    _rn, _on = _rc(_nomark)
+    ok.append(_rn == 1 and "没认到表名带「逐句」的表" in _on)
     print("selftest %d/%d" % (sum(ok), len(ok)))
     return 0 if all(ok) else 1
 

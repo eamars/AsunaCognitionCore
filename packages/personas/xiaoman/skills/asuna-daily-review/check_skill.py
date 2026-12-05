@@ -12,6 +12,12 @@
 2f. 交回第 1 页（RETURN_PAGE1 组）：「最该小满看的三处」与「未决／未核」的原样字面必须在交回第 1 页，不许只写「已连字抄进正本某节」＋节名指路，工具记录与过程叙述不占第 1 页；
 2g. 回流候选字面（RETURN_REFLOW 组）：报告正本「回流」块里那几条候选落口逐条原样抄进交回，字面不到交回＝那条候选没交出去；
 2h. 第五格读数（READOUT_LATENCY 组）：被 @ 到开口的分段延迟——入库（`messages` 的 `occurred_at`／`received_at`）、那一拍开合（`turn.started`／`turn.output`）、ATTEND 那一枪（`phase.started`／`phase.output`／`attend.verdict`）、think＋speak（`role_tool`／`tool.time`）各段账本名与 bytes 的实际落点，外加「五条读数」这个计数措辞；
+2i. 喂回硬格（FEEDBACK_HARD 组）＋喂回数进交回（RETURN_FEEDBACK_COUNT 组）：终判要有一句回到数据来源那个群的群笔记，形状＝不带理由的命令句＋现场行号指针；在家里改条款不算喂回、不引用外人原话、没结论不喂、当天该群 0 出站不喂；交回第 1 页要报「喂回了几处、各带群笔记修订号」，0 处照字面写「今天只数了没喂回去」；
+2j. 交回第三人称（RETURN_THIRD_PERSON 组）：分析载体不写「我」，只写「在 X 情形下做 Y」，逐字引文除外；
+2k. 三枚新读数（READOUT_REFUSE_LEDGER／READOUT_REFUSE_CLUSTER／READOUT_ASKED_NUMBERS 组）：被拒清单先核闸门档（是 `stop` 才按天报条数与各 code、读不到报「没有那本账」、档不是 `stop` 只报「闸门不在档上」、不许拿它宣布闸门不存在）；当天工具被拒按拒词聚类（取数面＝回合内 `role_tool` 带 `result.refused` 的行；同一句连着三天 ≥3 发当拍点出来）；被问才现算的数只登记不判；
+2l. 读数 9（READOUT_UNCOVERED 组）：表上没盖到、但读数里出现的维度必须报，没有写「没有」；
+2m. 闸认表认标题（GATE_TABLE_MARKER 组）：`--check-report` 的列校验只在表名带「逐句」的表里跑，逐句表标题要带「逐句」二字，闸印出认到的表名与列号，不许为了过闸改报告字面；
+2n. 读数清单的条数不再写死：正文写「读数逐条」，条数看编号；正文出现「N 条读数」这类写死的条数就红。
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
 4. 没有占位符残留；随书 CHANGELOG.md 首条是「10-30 新建：金主委托每日自省」。
@@ -306,7 +312,7 @@ RETURN_REFLOW = [
 # 这些账本名是本趟现读出来的（collections()／fields()／同一条 stream_id 的 audit 链），
 # 被人顺手改回「凭印象的那套」时红在这里。
 READOUT_LATENCY = [
-    ("v3_readings_count_five", "**五条读数**"),
+    ("v3_readings_count_not_hardcoded", "**读数逐条**"),
     ("v3_latency_heading", "5. **被 @ 到开口的分段延迟**"),
     ("v3_latency_ingest_times", "`occurred_at`＝平台那一刻、`received_at`＝它进我账那一刻"),
     ("v3_latency_event_received", "`type: event.received` 那一行（`stream_id` 是 `router`"),
@@ -317,6 +323,88 @@ READOUT_LATENCY = [
     ("v3_latency_bytes_where", "**`payload.bytes` 只出现在 `state.commit`／`turn.output`／`phase.output`／`audit.pruned` 这四类行上，`tool.time` 没有 bytes 字段**"),
     ("v3_latency_quiet_not_zero", "**不算 0 延迟**"),
     ("v3_latency_pruned_window", "`audit.pruned` 那行说清到哪天"),
+]
+
+# 12-05 加：`--check-report` 的列校验只在表名带「逐句」的表里跑（正文「三、报告结构」里「闸认到的表与列」那一段）。拆掉那一段只红这一组。
+GATE_TABLE_MARKER = [
+    ('gate_table_marker_heading', '**闸认到的表与列（列校验落在哪张表）**'),
+    ('gate_table_marker_only_in_sent_table', '逐句列校验只在**表名带「逐句」二字的表**里跑'),
+    ('gate_table_marker_sent_title_required', '**逐句表那一段的标题必须带「逐句」二字**'),
+    ('gate_table_marker_aux_tables_own_title', '不要把辅助表挂在「逐句」标题底下'),
+    ('gate_table_marker_print_columns', '先印它认到的表名与列号'),
+    ('gate_table_marker_unrecognized_literal', '认不到就印「未认到」'),
+    ('gate_table_marker_no_report_reshaping', '**不许为了过闸去改报告字面**'),
+    ('gate_checklist_sent_title', '逐句表那一段的标题带了「逐句」二字'),
+]
+
+# 12-05 加：喂回硬格（正文「读数与回流口径（v3）」节「回流硬口径」之后那一格）。拆掉那一格只红这一组。
+FEEDBACK_HARD = [
+    ('v3_feedback_heading', '**喂回硬格（终判那一拍执行'),
+    ('v3_feedback_must_reach_source_note', '终判必须有一句回到**数据来源那个群的群笔记**'),
+    ('v3_feedback_shape', '**形状钉死**：不带理由的命令句＋现场行号指针'),
+    ('v3_feedback_home_not_feed', '**在家里改条款不算喂回**'),
+    ('v3_feedback_no_outsider_quote', '**喂回的句子不引用外人原话**'),
+    ('v3_feedback_two_exits', '**两个不喂出口**'),
+    ('v3_feedback_zero_outbound_no_feed', '当天那个群 0 出站就不喂'),
+    ('v3_feedback_scale_same_ruler', '那把尺核：只拿到修订号、当拍 manifest 里没有那条 `doc:slug#sid`'),
+]
+
+# 12-05 加：喂回数与各带修订号进交回第 1 页（「交回契约」一节）。
+RETURN_FEEDBACK_COUNT = [
+    ('return_feedback_heading', '**喂回数与修订号进交回（第 1 页）**'),
+    ('return_feedback_count', '**喂回了几处、各带群笔记修订号**'),
+    ('return_feedback_revision_id', '`state_heads` 现读的 `revision_id`'),
+    ('return_feedback_zero_literal', '今天只数了没喂回去'),
+    ('return_feedback_no_substitute', '不许用「候选已列」顶这一格'),
+    ('return_feedback_checklist_row', '喂回数那一行写了（几处＋各带修订号）'),
+]
+
+# 12-05 加：交回通篇第三人称（「交回契约」一节）。逐字引文除外那一句也钉住。
+RETURN_THIRD_PERSON = [
+    ('return_third_person_heading', '**交回通篇第三人称（分析载体里不写「我」）**'),
+    ('return_third_person_no_why', '不写「我为什么这样做」'),
+    ('return_third_person_no_did', '不写「我做到没做到」'),
+    ('return_third_person_quote_exempt', '那是引文，照原样截'),
+    ('return_third_person_checklist', '交回里没有第一人称的分析句'),
+]
+
+# 12-05 加：读数 9「表上没盖到、但读数里出现的维度」。
+READOUT_UNCOVERED = [
+    ('v3_readout_uncovered_heading', '9. **表上没盖到、但读数里出现的维度**'),
+    ('v3_readout_uncovered_must_report', '却没有表格承载的维度，必须逐条报出来'),
+    ('v3_readout_uncovered_none', '；没有就照字面写「没有」。这一格数的是「正本给的表」与「实际读的数」之间的差'),
+    ('v3_readout_uncovered_swallow', '把没盖到的那一面咽下去'),
+]
+
+# 12-05 加：读数 6「被拒清单（先核闸门档）」——派活纸第⑨行细则进正本。
+READOUT_REFUSE_LEDGER = [
+    ('v3_readout_refuse_heading', '6. **被拒清单（先核闸门档）**'),
+    ('v3_readout_refuse_gate_stop', '**先核真档是不是 `stop`'),
+    ('v3_readout_refuse_per_day', '是则按天报条数与各 code'),
+    ('v3_readout_refuse_no_ledger', '读不到报「没有那本账」'),
+    ('v3_readout_refuse_not_on_gear', '只报「闸门不在档上」'),
+    ('v3_readout_refuse_no_declare_absent', '不许拿它宣布闸门不存在'),
+    ('v3_readout_refuse_switches_field', '那一枚档在 `switches` 集合的 `state` 字段上'),
+    ('v3_readout_refuse_two_ledgers', '闸门档与回合内工具被拒是两本账'),
+]
+
+# 12-05 加：读数 7「当天工具被拒按拒词聚类」＋取数面（`role_tool` 带 `result.refused` 的行）。
+READOUT_REFUSE_CLUSTER = [
+    ('v3_readout_cluster_heading', '7. **当天工具被拒按拒词聚类**'),
+    ('v3_readout_cluster_source', '**回合内 `role_tool` 里带 `result.refused` 的行**'),
+    ('v3_readout_cluster_shape', '这一句拒词当天几发、同一句撞了几发、撞它的是哪个工具'),
+    ('v3_readout_cluster_three_days', '同一句拒词连着三天 ≥3 发'),
+    ('v3_readout_cluster_point_now', '**当拍点出来**：逐日各报发数与时刻'),
+    ('v3_readout_cluster_not_gate_ledger', '这一本不是闸门那本账'),
+]
+
+# 12-05 加：读数 8「被问才现算的数」（两来源对不上或从没落过账的数只登记不判）。
+READOUT_ASKED_NUMBERS = [
+    ('v3_readout_asked_heading', '8. **被问才现算的数**'),
+    ('v3_readout_asked_shape', '「两个来源对不上、或此前从没落过账」的读数'),
+    ('v3_readout_asked_register_only', '**只登记不判**'),
+    ('v3_readout_asked_no_fix', '不拿它下结论，也不顺手改正本'),
+    ('v3_readout_asked_none', '不拿它下结论，也不顺手改正本。没有就照字面写「没有」。'),
 ]
 
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
@@ -467,9 +555,18 @@ def main():
 
     for group in (FETCH, DIMENSIONS, REPORT, NEWDIM, ANCHORS, OUTLETS, BOUNDARY, TWELVE, V3,
               REFLOW_EVIDENCE, WANT, RETURN_LEDGER, RETURN_PAGE1, RETURN_REFLOW,
-              READOUT_LATENCY):
+              READOUT_LATENCY, GATE_TABLE_MARKER, FEEDBACK_HARD, RETURN_FEEDBACK_COUNT,
+              RETURN_THIRD_PERSON, READOUT_UNCOVERED, READOUT_REFUSE_LEDGER,
+              READOUT_REFUSE_CLUSTER, READOUT_ASKED_NUMBERS):
         for name, token in group:
             check(name, token in body, token)
+
+    # 反向钉：读数清单的条数不写死（写死一次，下一次加格就说谎；同族先例是那份核心技能的小节标题）
+    HARD_COUNTS = ["三条读数", "四条读数", "五条读数", "六条读数", "七条读数", "八条读数",
+                   "九条读数", "十条读数"]
+    hits_hard = [w for w in HARD_COUNTS if w in body]
+    check("v3_readings_count_not_hardcoded_in_body", not hits_hard,
+          "正文写死了条数：" + "、".join(hits_hard))
 
     # 反向名单：旧字面出现在正文即红（这些句子说的是本机不成立的那套机械锚点口径）
     for name, token in STALE:

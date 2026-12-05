@@ -15,6 +15,8 @@
    找不到只留 NOTE（比如装在 node_modules 里的冻结版），不算失败。
 
 5. 补遗的钉：「判据补遗」一节里各条各一个 pin_* 检查，只认本节范围内的字面；
+   12-06 起条目可带第三格＝那一枚认哪一节的字面（不带照旧只认「判据补遗」）：新增的
+   `pin_candidate_root_deletion` 认「候选根」那一节末尾的删除口径。
    11-19 起另有一枚钉那一节标题下引言的 `pin_intro_three_shot_refutation`（那条「反证交几发」的标准写在引言里，不在任何字母条目下；同日拆成两型——红形扫描交三发、presence 钉交两发，钉名沿用三发那一版）。
 6. 内容级私密词扫描（同日补）：leak_scan_ran／no_listed_words／no_listed_words_outside_envoy 三格。
    名单配不上或 0 条＝红 leak_scan_ran（没真查，不是干净）；本技能目录里的文件零命中；
@@ -140,6 +142,15 @@ BACKLOG_PINS = [
     ("pin_intro_three_shot_refutation", ["按那枚尺子的**形状**分两型", "presence 钉", "结构上必绿",
                                         "白得的两发不算证据", "同词不同义", "缺第②发",
                                         "按全局扫词看待", "挪到本节以外"]),
+    # 12-06：「候选根」一节末尾的删除口径（development_files 没有删除动作／那本账的 deleted 是推导出来的／
+    # changed:true 也可能根本不在 baseline）。它不在任何字母条目下，钉名不带字母；第三格点名它认「候选根」
+    # 那一节的字面。presence 型，反证两发：拆掉新段该红；新段整块挪到那一节以外也该红。
+    ("pin_candidate_root_deletion", ["`development_files` **没有删除动作**", "是**推导**出来的",
+                                     "用 `development_run` 删掉文件",
+                                     "下一次发布才会把它记成 `deleted_files`",
+                                     "别把「N 枚都变 deleted」当必然判据",
+                                     "先对 baseline，再定每一枚的期望形状"],
+     "## 候选根：临时脚本落点与包内容判据"),
 ]
 
 # 派活交代的落点（2026-11-02 主人交代，来路是 10-22 部署环境那条 TEMP 回收改动）：正文一提到临时目录／TEMP，
@@ -570,10 +581,14 @@ def main():
     check("prepublish_script_documented", not missing_script, "、".join(missing_script))
 
     # 「判据补遗」一节的八条钉：只认本节范围内的字面（别处复述的不算）。
-    backlog = section_of(body, BACKLOG_TITLE) or ""
-    for name, tokens in BACKLOG_PINS:
-        missing = [token for token in tokens if token not in backlog]
-        check(name, not missing, "补遗一节里缺：" + "、".join(missing))
+    for entry in BACKLOG_PINS:
+        name, tokens = entry[0], entry[1]
+        # 12-06：条目可带第三格＝这一枚认哪一节的字面（不带照旧只认「判据补遗」，别处复述不算数）。
+        # 两节各自定位，不合成一把整本扫：整本扫会把「别处复述」也算成钉住了。
+        scope_title = entry[2] if len(entry) > 2 else BACKLOG_TITLE
+        scope = section_of(body, scope_title) or ""
+        missing = [token for token in tokens if token not in scope]
+        check(name, not missing, "%s 一节里缺：%s" % (scope_title, "、".join(missing)))
     # TEMP 落点这一族（2026-11-02）：提到了临时目录就必须给落点。本技能正文必判；
     # 核心技能那份读得到就一起判（读到哪份写进 detail），读不到打 NOTE——「没真查」不许长得像「过了」。
     temp_missing = []

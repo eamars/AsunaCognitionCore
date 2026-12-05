@@ -84,6 +84,13 @@ rc=0 且 stderr 空才算数（沙箱绿了不等于现场能跑）。
 
 **判「某个文件有没有进到装给 worker 的包里」，只认 artifact 那串 sha256 和 `.tgz` 的文件清单（这条最重要）。** 发布回执的 `changed_files` 反映的是候选树／冻结快照那一格，不等于包内容：白名单外的路径会出现在 `changed_files` 里，却压根不在 `.tgz` 里。
 
+**删除口径（12-06 凌晨补；凭据＝12-05 腿 task-c500aa9f936397fd707a27d652c33361 当拍实测）**
+
+- `development_files` **没有删除动作**：schema 只有 project/prefix/offset/limit，多余参数被静默忽略（12-05 实测：派活纸写「用 development_files 的删除动作」，跑完同一张 97 行表、deleted 仍空）。
+- 那本账的 `deleted` 是**推导**出来的：`baseline.json` 里有、候选树里没有的名字。
+- 所以「带记账的删除」＝在候选目录里用 `development_run` 删掉文件，`deleted` 自动出现；下一次发布才会把它记成 `deleted_files` 并 unlink 源目录里那份。
+- listing 里 `changed: true` 也可能意味着这文件**根本不在 baseline**（12-05 样本 `dr1205_p17.py`：写了没发布过）——这种文件删掉后只会从表里消失、不进 `deleted`。**别把「N 枚都变 deleted」当必然判据**；先对 baseline，再定每一枚的期望形状。
+
 ## development_publish 撞 EFFECTIVE_PROJECT_CHANGED 的处置
 
 被点 stale 的通常不是你自己的文件，而是**宿主托管拷贝**（`integration/RUNTIME_API.md`、其他技能的 `skills/*/SKILL.md`）。条件在 `floor.js` 的 `ensure()` 内（按函数名找，不抄行号）：只有候选里那份**逐字等于基线**，下一次 `development_*` 才会换新源。

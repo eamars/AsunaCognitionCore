@@ -1,6 +1,7 @@
 # ADR-122: A session that never ends: her busiest conversations fill the Host's heap, the scheduler slows its page
 
-Status: **Proposed** 2026-11-09 for the slow plans page (laid down, not measured, not built); **widened 2026-12-02** at
+Status: **Closed** 2026-12-05 on §15's readings: her Host's heap 645 MB after a day; the 8 GB limit kept as headroom
+(the owner's choice); a scheduler session moved away from is opened again, left to ADR-138. **Proposed** 2026-11-09 for the slow plans page (laid down, not measured, not built); **widened 2026-12-02** at
 the owner's word to fold in the Host's heap, the same cause with another symptom; **reviewed 2026-12-02** by an
 independent session (its own root-cause analysis first, then a review of this page's draft `c2bfc6b38`), folded in
 below. The owner settled §5's first two points and the build order on 2026-12-02 (a 100 MB raw line; the large
@@ -348,7 +349,7 @@ identical request header: ranks 1-6, 8 and 9, seeds of 0.33-2.89 MB raw (379 to 
   before it replaced the file (DSH's reader reads it, the same messages and request header, the meter never below 0),
   and their projection cache entries moved aside so DSH folds them again. The originals are in
   `.runtime/private/evidence/adr122/repair-1204/backup/` (three session files and three cache entries, about 3 MB),
-  kept until her next start passes, then deleted. After the start: all four seeded sessions fold with no refused
+  deleted on 12-04 once her 11:17 start had passed (the folder keeps the list of sessions repaired). After the start: all four seeded sessions fold with no refused
   state; the six lines of 12-02 20:07-20:16, found in her conversation, were acknowledged by the start's walk (no
   line of 12-02 to 12-04 left unwritten).
 - **The line seen once** at the 16:38 rotation was not lost: all 51 lines of 16:30-16:50 were written.
@@ -452,3 +453,50 @@ stage being sent. With the scene never closed, the stage and the undone-line tes
   8.4 s of §2): a plan's "open linked session" to its first content, timed in the page. Before (the tasks pointed
   back at the old session, unarchived in the copy): 12.0 s, 662 KB of page text (8.4 s and 638 KB on 12-02). After:
   26 ms, 317 characters. The copy was removed after the reading. **§6.2 is met.**
+- **Her first start after the move failed (2026-12-04 21:20-21:48, after the owner rebooted the machine; she was
+  down 28 minutes).** The worker's scheduler lane read the stored name in its constructor, which runs before the
+  worker has its database, so every start named the first session again. The reading after the install had not
+  crossed a restart: the name was stored after that start. Two starts (21:20 and 21:30) each stopped after
+  `host.integration.ready` and before `host.schedule.ready`, and the supervisor gave each up after ten minutes; which call held
+  them is not read. The Host resumed the archived first session for them and logged in it 18 `delete` rows (21:21)
+  and DSH's resume marker (21:30); DSH's 18 tasks were untouched, all active and delivering to the new session. Four
+  rhythm plans stored the first session as their scheduler session and their last dispatch as made there; their next
+  firing in the new one is taken, as the numbers are per session. Fixed by `dd88e6b68` (the lane reads the stored name
+  at its first use; `tests/test_native_worker.py`, a lane made before its worker has a store uses the name stored
+  before the restart, fails on the code before) and installed 21:48 (`f677d336b`): the start reached the scheduler and
+  the worker named the new session; the first session's file has not been written since 21:30.
+
+## 15. Read after a day, and closed (2026-12-05)
+
+**§6.1, her Host's memory.** Her Host started 2026-12-04 21:48 (the install above). The plugin's own line
+(`gc-pauses.js` `heldLine`, every six hours), from the Host log:
+
+| After the start | Sessions in memory | Records | Largest | Heap used |
+|---|---|---|---|---|
+| 6 h (12-05 03:48) | 18 | 188,499 | 30,190 | 630 MB |
+| 12 h (09:48) | 20 | 200,959 | 30,225 | 649 MB |
+| 18 h (15:48) | 20 | 202,603 | 30,241 | 633 MB |
+| 24 h (21:48) | 20 | 204,788 | 30,319 | 645 MB |
+
+- Against 2.9 GB (12-02 11:49) and 3.7-3.9 GB (12-02 10:52): about a fifth. The process itself (Windows' count, read
+  12-05 21:35): 808 MB now, at most 2,269 MB since its start (when is not recorded; most likely the start's walk over
+  her stored conversations, §11). No major collection over 100 ms has been logged since 12-03 13:40.
+- The large sessions continued in successors (§11), and none came back: the largest session in memory holds 30,319
+  records, against 200,885 for her largest conversation on 12-02. So DSH's memo of recently read logs (§5) holds no
+  retired conversation either.
+- **One session that did not leave.** At 17:17 on 12-04 the Host of 11:17 held 20 sessions, 338,611 records, the
+  largest 154,584: the scheduler's first session, moved away from at 11:19 (its file holds 154,645 records, 60 of them
+  written after 17:17: the same count to one record). It was in memory from 11:53 at the latest until the reboot: DSH put 59 of its `[SCHEDULE
+  CHANGE]` notices into it from 11:53 to 21:00, and DSH tells only a session that is loaded (`dsh-schedule`
+  `notify`). These are notices that a task changed, not deliveries; none was read, no reminder was lost. The close of
+  §14 had run (the session was archived, no warning logged), so the plugin opened it again; which call is not read
+  (`NativeSchedules.request` resumes any session the worker names, the one moved from included). Its cost: 60 MB this
+  time; at the next moves a session of 3,000 firings, about 8 MB by §2's ratio, held until the next start. It is the
+  fault of §13 in the scheduler. Left to ADR-138 (the owner, 12-05: close this one, fix it as a follow-up).
+
+**§6.3, the 8 GB limit.** Kept as headroom (the owner, 12-05). Her heap runs at 630-810 MB, but the process reached
+2.27 GB since its start, about half of Node's default limit (about 4.1 GB), and a start that runs out leaves her down
+(12-02). It costs nothing measured (no long collections since 12-03), and the line every six hours now shows any
+growth, so it no longer hides one.
+
+**Closed.** §6.1 by the readings above, §6.2 in §14, §6.3 by the owner's choice.

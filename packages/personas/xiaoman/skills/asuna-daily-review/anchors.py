@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """asuna-daily-review 锚点底稿：起止钟点、窗口边界、群清单、每群出站数、行号区间、并句、
 时刻、前后窗计数、机械接话行、段内行、迟到行、后窗未满、非 DELIVERED、跑批凭据，一次取齐，
+出站行整条线没有时间字段的场景另按 `scene_seq` 夹补第二道圈（夹不出来印「未读」，不填 0），
 写成底稿，报告照抄，模型不再手找。语义判断（话题、凭据、a/b/c/d）不在这里，仍手判。
 特别是「话题结束」的凭据①②（SKILL.md 二、d 维第 1 条）：整条归语义层，机械层不负责（没实现，不是漏了）；底稿里的「无机械接话」只是「后窗没有机械接话行」，不等于「无回复」。
 「按人读数」「迟来接话的疑似派单」两格只是机械列出人和行号、标字面线索，是判词还是段子、是不是派单仍由我当场手判。
@@ -14,6 +15,7 @@
         逐条对底稿；有一条对不上退出码 1。
         逐句列校验只在「表名带逐句」的表里跑（表名＝表上方最近一条带「表」或带「逐句」的标题行）：
         辅助表首格是裸数字不再被当成句行号；输出先印它认到的表名与列号（行号列／时刻列／前窗列／后窗列）。
+        前窗／后窗两列两把形状都认：带「N 行」前缀的新形状与照抄底稿那一列的旧形状（只认一种＝另一种静默失效）。
     python3 anchors.py --tables anchors_<day>.json [--owner-author qq:<号> ...]
         只重出「分表（按群一行）」与「主动发起效果追踪」两段（不连库）；底稿 md 末尾本来就带这两段。
     python3 anchors.py --selftest     # 离线：只验纯函数，不连库
@@ -127,7 +129,9 @@ def pages(db, coll, base, fields, limit=UNIT):
     while True:
         q = dict(base)
         if last is not None:
-            q["scene_seq"] = {"$gt": last}
+            step = dict(base.get("scene_seq") or {})   # 第二道圈带进来的上界（$lt）翻页时不许丢
+            step["$gt"] = last
+            q["scene_seq"] = step
         r = db.find(coll, q, fields=fields, sort=[("scene_seq", 1)], limit=limit)
         rows = r["rows"]
         out += rows
@@ -151,6 +155,68 @@ def window_bounds(db, day, end_arg):
     else:
         end, src = midnight, "次日零点"
     return tz, start, end, midnight, now, src
+
+
+def seq_bracket(db, sid, win):
+    """第二道圈的定界（漏的是整条线，不是几行）：一条线上的出站行整条没有任何时间字段时，
+    单字段时间圈一条也圈不到——写这一段时现读 29 个有出站的场景里 8 个的出站行 0 行带 `queued_at`
+    （本机私聊那条线 7,628 行出站里 `queued_at`／`occurred_at`／`receipt_at`／`received_at`／`created_at` 各 0 行），
+    而 `occurred_at` 在这 29 个场景的出站行上都是 0 行 ⇒ 换圈窗字段救不了这一族，只能按 `scene_seq` 夹。
+    下界＝这条线窗口前最后一条带 `occurred_at` 的行；上界＝窗口后第一条带 `occurred_at` 的行（右开，
+    她跟在当日最后一条入站后面的那几句因此也算进来）。任何一侧夹不到就回 None：底稿写「未读」，不填 0。"""
+    lo = None
+    r = db.find("messages", {"scene_id": sid, "occurred_at": {"$exists": True, "$lt": win["$gte"]}},
+                fields=["scene_seq"], sort=[("scene_seq", -1)], limit=1)
+    if r["rows"]:
+        lo = r["rows"][0]["scene_seq"]
+    hi = None
+    r = db.find("messages", {"scene_id": sid, "occurred_at": {"$exists": True, "$gte": win["$lt"]}},
+                fields=["scene_seq"], sort=[("scene_seq", 1)], limit=1)
+    if r["rows"]:
+        hi = r["rows"][0]["scene_seq"]
+    return lo, hi
+
+
+def second_pass_outbound(db, win, covered):
+    """对「第一道圈（按 `queued_at`）一条都没圈到」的场景补第二道圈，只数不判。
+    只看窗口里有带 `occurred_at` 的行的场景（一条都没有的，这一趟给不出账，也不假装是 0）。
+    返回 ({scene_id: {n, lo, hi, states, seq_from, seq_to, second_pass, open_upper}}, 聚合没翻完的警告或 None)。
+    n=None＝夹不出来（报告写「未读」）；open_upper=True＝窗口之后还没有带时刻的行，数的是「那一刻之前全部」，别读成正好一天。
+    这一道只跑第一道圈零命中的场景，两把数互不重叠 ⇒ 并排写、不合并成一个数。"""
+    out, more = {}, None
+    act = db.aggregate("messages", [
+        {"$match": {"direction": {"$in": ["inbound", "internal"]}, "occurred_at": win}},
+        {"$group": {"_id": "$scene_id", "n": {"$sum": 1}}}], limit=500)
+    if act.get("more"):
+        more = act["more"]
+    for x in act["rows"] or []:
+        sid = x["_id"]
+        if sid in covered:
+            continue
+        lo, hi = seq_bracket(db, sid, win)
+        e = {"n": None, "lo": None, "hi": None, "states": {}, "seq_from": lo, "seq_to": hi,
+             "second_pass": True, "open_upper": hi is None}
+        if lo is None:
+            out[sid] = e            # 窗口前没有带时刻的行 ⇒ 下界夹不出来：未读，不填 0
+            continue
+        rng = {"$gt": lo}
+        if hi is not None:
+            rng["$lt"] = hi
+        g = db.aggregate("messages", [
+            {"$match": {"scene_id": sid, "direction": "outbound", "scene_seq": rng}},
+            {"$group": {"_id": "$delivery_state", "n": {"$sum": 1}, "lo": {"$min": "$scene_seq"},
+                        "hi": {"$max": "$scene_seq"}}}], limit=200)
+        n, smin, smax = 0, None, None
+        for y in g["rows"] or []:
+            n += y["n"]
+            e["states"][str(y["_id"])] = e["states"].get(str(y["_id"]), 0) + y["n"]
+            smin = y["lo"] if smin is None else min(smin, y["lo"])
+            smax = y["hi"] if smax is None else max(smax, y["hi"])
+        if g.get("more"):
+            e["agg_more"] = g["more"]
+        e["n"], e["lo"], e["hi"] = n, smin, smax
+        out[sid] = e
+    return out, more
 
 
 def local_str(x, tz):
@@ -294,6 +360,15 @@ def gen(db, args):
         e["n"] += x["n"]
         e["lo"], e["hi"] = min(e["lo"], x["lo"]), max(e["hi"], x["hi"])
         e["states"][str(st)] = e["states"].get(str(st), 0) + x["n"]
+    # 第二道圈：第一道圈（按 `queued_at`）整条线漏掉的场景补上；两把数并排，不合并
+    sec, sec_more = second_pass_outbound(db, win, set(per) | set(nongroup))
+    head["outbound_second_pass"] = sec
+    if sec_more:
+        head["outbound_second_pass_more"] = sec_more
+    for sid, e in sec.items():
+        if not e["n"]:
+            continue     # None＝夹不出来（未读）、0＝真没出站：都不挪进第一道圈那两本账
+        (per if sid in groups else nongroup)[sid] = e
     head["groups_with_outbound"] = len(per)
     head["zero_outbound_groups"] = [g for g in groups if g not in per]
     zero = head["zero_outbound_groups"]
@@ -342,7 +417,15 @@ def gen(db, args):
     for sid in sorted(per):
         qq = sid.split(":")[1]
         code = place_code(sid)
-        outs, npg = pages(db, "messages", {"scene_id": sid, "direction": "outbound", "queued_at": win},
+        base = {"scene_id": sid, "direction": "outbound"}
+        if per[sid].get("second_pass"):      # 这条线的出站行没有 queued_at：按夹出来的 seq 区间拉
+            rng = {"$gt": per[sid]["seq_from"]}
+            if per[sid].get("seq_to") is not None:
+                rng["$lt"] = per[sid]["seq_to"]
+            base["scene_seq"] = rng
+        else:
+            base["queued_at"] = win
+        outs, npg = pages(db, "messages", base,
                           ["scene_seq", "episode_id", "segment_index", "text", "reply_to", "delivery_state",
                            "queued_at", "receipt_at", "author"])
         her = {o.get("author") for o in outs}
@@ -432,6 +515,14 @@ def sem_cell(a):
     return "；".join(parts) or "—"
 
 
+def sp_mark(g):
+    """这一群（或这一条线）的出站数来自第二道圈时，在底稿那一行末尾标出来；第一道圈的数不标。"""
+    e = g.get("outbound") or {}
+    if not e.get("second_pass"):
+        return ""
+    return "（第二道圈：seq 夹 %s–%s，这条线的出站行没有 `queued_at`）" % (e.get("seq_from"), e.get("seq_to"))
+
+
 def md_of(res, owners=()):
     h = res["head"]
     L = ["# 锚点底稿 " + h["day"], "",
@@ -448,13 +539,24 @@ def md_of(res, owners=()):
          "- 跑批凭据（这一天前后的自省任务）：" + ("无" if not h["review_tasks"] else "")]
     for t in h["review_tasks"]:
         L.append("  - %(id)s｜%(state)s｜建 %(created)s 起 %(started)s 止 %(finished)s｜失败 %(failure_type)s｜%(steps)s 步｜%(title)s" % t)
+    sec = h.get("outbound_second_pass") or {}
+    if sec:
+        L.append("- 第二道圈（上面「非群出站」那一行按 `queued_at` 圈；整条线没有时间字段的场景改按 `scene_seq` 夹逼，"
+                 "未读＝夹不出来，不填 0；两把数并排、不合并）：")
+        for k, v in sec.items():
+            L.append("  - %s｜%s｜seq 夹 %s–%s%s" % (
+                k, ("未读（夹不出来）" if v.get("n") is None else "%d 行" % v["n"]),
+                v.get("seq_from"), v.get("seq_to"),
+                "｜上界未封顶（窗口后还没有带时刻的行）" if v.get("open_upper") else ""))
+    if h.get("outbound_second_pass_more"):
+        L.append("  - 第二道圈的聚合没翻完：%s（没翻完不等于取完，别当成 0）" % h["outbound_second_pass_more"])
     L.append("")
     for sid, g in res["groups"].items():
         L += ["## %s（群号 %s）" % (g["place"], g["qq"] and sid.split(":")[-1]),
               "- 出站 %d 行（%s）seq %d–%d，并成 %d 句；出站页数 %d、上下文行 %d（页 %d），都按本页行数<页容量判完"
               % (g["outbound"]["n"], json.dumps(g["outbound"]["states"], ensure_ascii=False),
                  g["outbound"]["lo"], g["outbound"]["hi"], g["n_sentences"], g["out_pages"],
-                 g["ctx_rows_fetched"], g["ctx_pages"]),
+                 g["ctx_rows_fetched"], g["ctx_pages"]) + sp_mark(g),
               "- 别人入站 %d 行／%d 人；别人行长中位 %s（另 %d 行占位）；她句长中位 %s；她每句逗号均值 %s"
               % (g["others_rows"], g["others_people"], g["others_len_median"], g["others_placeholder_rows"],
                  g["her_len_median"], g["her_commas_mean"]),
@@ -717,6 +819,25 @@ def seq_range(cell):
     return int(m.group(1)) if m else None
 
 
+# ---- 前窗／后窗那一格的两把形状：都认（只认一种＝另一种整段列校验静默不跑＝静默失效）----
+# 新形状＝报告自己写的「N 行／M 人…」；旧形状＝直接照抄底稿那一列的「N/M/…s」（末段 场冷／满／后窗未满）。
+RE_PRE_NEW = re.compile(r"^(\d+) 行")
+RE_PRE_OLD = re.compile(r"^(\d+)/(\d+)/")
+
+
+def pre_cell(cell):
+    """前窗／后窗那一格 →（行数，人数或 None）；两把形状都不像回 None。
+    旧形状的人数取第二段；新形状的人数从「／M 人」那一段取，没写就回 None（不猜）。"""
+    m = RE_PRE_NEW.match(cell)
+    if m:
+        pm = re.search(r"[／/]\s*(\d+) 人", cell)
+        return int(m.group(1)), (int(pm.group(1)) if pm else None)
+    m = RE_PRE_OLD.match(cell)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    return None
+
+
 # ---- 表名标记：逐句列校验只在「逐句」那张表里跑 ----
 # 闸原来按位置认逐句表列（首格像行号、后面某列像「N 行」），报告里任何辅助表只要首格是裸数字就被
 # 当成逐句句行，一批假 DIFF 就是这么来的（当时是靠给报告字面加前缀才绿）。现在闸先学会认表：
@@ -792,7 +913,7 @@ def check_report_text(text, res, exclude_places=()):
         lo = seq_range(cells[0])
         if table not in colinfo:
             hdr = header_of.get(table) or []
-            fi = next((k for k, c in enumerate(cells) if k >= 3 and re.match(r"^\d+ 行", c)), None)
+            fi = next((k for k, c in enumerate(cells) if k >= 3 and pre_cell(c)), None)
             ti = 1 + off if re.match(r"^\d\d:\d\d[:\d]", cells[1]) else None
             colinfo[table] = {"行号列": col_pos(off, hdr),
                               "时刻列": col_pos(ti, hdr),
@@ -806,14 +927,13 @@ def check_report_text(text, res, exclude_places=()):
         seen.add((place, lo))
         if re.match(r"^\d\d:\d\d:\d\d", cells[1]) and cells[1][:8] not in (A["t0"], A.get("t0_receipt"), A.get("t0_queued")):
             bad.append("%s：时刻 报告 %s／底稿 %s（回执 %s、入队 %s）" % (tag, cells[1][:8], A["t0"], A.get("t0_receipt"), A.get("t0_queued")))
-        fi = next((i for i, c in enumerate(cells) if i >= 3 and re.match(r"^\d+ 行", c)), None)
+        fi = next((i for i, c in enumerate(cells) if i >= 3 and pre_cell(c)), None)
         if fi is not None and "pre_n" in A:
-            n = int(re.match(r"^(\d+) 行", cells[fi]).group(1))
-            pm = re.search(r"[／/]\s*(\d+) 人", cells[fi])
-            if n != A["pre_n"]:
-                bad.append("%s：前窗行数 报告 %d／底稿 %d" % (tag, n, A["pre_n"]))
-            elif pm and int(pm.group(1)) != A["pre_people"]:
-                bad.append("%s：前窗人数 报告 %s／底稿 %d" % (tag, pm.group(1), A["pre_people"]))
+            got_n, people_rpt = pre_cell(cells[fi])   # 两把形状：带「N 行」前缀的新形状与照抄底稿的「N/M/…」
+            if got_n != A["pre_n"]:
+                bad.append("%s：前窗行数 报告 %d／底稿 %d" % (tag, got_n, A["pre_n"]))
+            elif people_rpt is not None and people_rpt != A["pre_people"]:
+                bad.append("%s：前窗人数 报告 %d／底稿 %d" % (tag, people_rpt, A["pre_people"]))
             if fi + 1 < len(cells) and "post_hit_first" in A:
                 back = cells[fi + 1]
                 mm = re.match(r"^接[：:]\s*(\d+)", back)
@@ -823,6 +943,9 @@ def check_report_text(text, res, exclude_places=()):
                     bad.append("%s：报告写机械 0，底稿后窗有接话行 %s" % (tag, [x[0] for x in A["post_hits"]]))
                 if "后窗未满" in back and not A["post_unfull"]:
                     bad.append("%s：报告写后窗未满，底稿是满的" % tag)
+                pc = pre_cell(back)      # 旧形状那一格（照抄底稿）第一位＝后窗行数，也比对
+                if pc and "post_n" in A and pc[0] != A["post_n"]:
+                    bad.append("%s：后窗行数 报告 %d／底稿 %d（旧形状那一格）" % (tag, pc[0], A["post_n"]))
         if A["not_delivered"] and not re.search(r"UNKNOWN|CANCELLED|未送达|delivery_state|投递", line):
             bad.append("%s：底稿有非 DELIVERED 行 %s，报告这一行没写状态" % (tag, A["not_delivered"]))
     for place, g in byplace.items():
@@ -848,6 +971,37 @@ def check_report(path, js, exclude_places=()):
     res = json.load(open(js, encoding="utf-8"))
     text = open(path, encoding="utf-8").read()
     return check_report_text(text, res, exclude_places)
+
+
+class _StubDb:
+    """第二道圈的夹具（不连库）：按场景给「窗口前最后一条带时刻的行」「窗口后第一条」与夹出来的出站行。"""
+
+    def __init__(self, active, pre, post, rows):
+        self.active, self.pre, self.post, self.rows = active, pre, post, rows
+
+    def aggregate(self, coll, pipeline, limit=500):
+        m = pipeline[0]["$match"]
+        if m.get("direction") == "outbound":
+            return {"rows": self.rows.get(m["scene_id"], [])}
+        return {"rows": [{"_id": s, "n": 1} for s in self.active]}
+
+    def find(self, coll, q, fields=None, sort=None, limit=50, skip=0):
+        oc = q.get("occurred_at") or {}
+        table = self.pre if "$lt" in oc else self.post
+        v = table.get(q["scene_id"])
+        return {"rows": [{"scene_seq": v}] if v is not None else []}
+
+
+class _PagesDb:
+    """pages() 的夹具：第一页给满页、第二页给空页，记下每一发的过滤。"""
+
+    def __init__(self):
+        self.qs = []
+
+    def find(self, coll, q, fields=None, sort=None, limit=50, skip=0):
+        self.qs.append(dict(q))
+        rows = [{"scene_seq": 1}, {"scene_seq": 2}] if len(self.qs) == 1 else []
+        return {"rows": rows[:limit]}
 
 
 def selftest():
@@ -930,6 +1084,55 @@ def selftest():
     _nomark[2] = "## 一句一行"                       # 表名不带「逐句」⇒ 列校验不跑 ⇒ 漏句照红
     _rn, _on = _rc(_nomark)
     ok.append(_rn == 1 and "没认到表名带「逐句」的表" in _on)
+    # ---- 第二道圈：两把形状都认（旧形状＝照抄底稿那一列；只认新形状时旧形状整段列校验静默不跑＝静默失效）----
+    ok.append(pre_cell("4 行／2 人／末行距 50s") == (4, 2) and pre_cell("0 行／0 人（场冷）") == (0, 0))
+    ok.append(pre_cell("4/2/50s") == (4, 2) and pre_cell("0/0/场冷") == (0, 0))
+    ok.append(pre_cell("机械 0（0 行／0 人／满）") is None and pre_cell("场冷") is None
+              and pre_cell("4 行") == (4, None))
+    _fx_res["groups"]["g24969f"]["sentences"][0]["post_n"] = 5
+    _old = list(_fx)
+    _old[7] = "| 10–10 | 01:02:03 | DELIVERED | 3/1/50s | 5/2/满 |"
+    _ro, _oo = _rc(_old)
+    ok.append(_ro == 0 and "前窗列＝第4列「前窗」" in _oo and "后窗列＝第5列「后窗」" in _oo)
+    _oldbad = list(_old)
+    _oldbad[7] = "| 10–10 | 01:02:03 | DELIVERED | 9/1/50s | 5/2/满 |"
+    _rb, _ob = _rc(_oldbad)
+    ok.append(_rb == 1 and "前窗行数 报告 9／底稿 3" in _ob)
+    _oldpost = list(_old)
+    _oldpost[7] = "| 10–10 | 01:02:03 | DELIVERED | 3/1/50s | 7/2/满 |"
+    _rp, _op = _rc(_oldpost)
+    ok.append(_rp == 1 and "后窗行数 报告 7／底稿 5" in _op)
+    # ---- 第二道圈的定界与计数（夹具 db，不连库）：夹不出来＝未读，不是 0；上界缺就标 open_upper ----
+    _sdb = _StubDb(active=["local-dm", "qq:x:group:1", "dead-line", "open-line"],
+                   pre={"local-dm": 100, "qq:x:group:1": 10, "dead-line": None, "open-line": 5},
+                   post={"local-dm": 300, "qq:x:group:1": 20, "dead-line": 40, "open-line": None},
+                   rows={"local-dm": [{"_id": "DELIVERED", "n": 7, "lo": 101, "hi": 120}],
+                         "qq:x:group:1": [{"_id": "UNKNOWN", "n": 1, "lo": 11, "hi": 11}]})
+    _sec, _secmore = second_pass_outbound(_sdb, {"$gte": "A", "$lt": "B"}, set())
+    ok.append(set(_sec) == {"local-dm", "qq:x:group:1", "dead-line", "open-line"} and _secmore is None
+              and _sec["local-dm"]["n"] == 7 and _sec["local-dm"]["seq_from"] == 100
+              and _sec["local-dm"]["seq_to"] == 300 and _sec["local-dm"]["states"] == {"DELIVERED": 7}
+              and _sec["dead-line"]["n"] is None
+              and _sec["open-line"]["n"] == 0 and _sec["open-line"]["open_upper"] is True)
+    _sec2, _ = second_pass_outbound(_sdb, {"$gte": "A", "$lt": "B"}, {"local-dm"})
+    ok.append("local-dm" not in _sec2 and "open-line" in _sec2)   # 第一道圈已圈到的场景不重复数
+    # ---- 翻页不许把第二道圈的上界（$lt）丢掉 ----
+    _pdb = _PagesDb()
+    _prows, _pnp = pages(_pdb, "messages", {"scene_id": "s", "direction": "outbound",
+                                            "scene_seq": {"$gt": 10, "$lt": 99}}, ["scene_seq"], limit=2)
+    ok.append(_pnp == 2 and _pdb.qs[0]["scene_seq"] == {"$gt": 10, "$lt": 99}
+              and _pdb.qs[1]["scene_seq"] == {"$gt": 2, "$lt": 99})
+    # ---- 第二道圈进了底稿：群那一行带标，未读的那条印「未读」 ----
+    ok.append(sp_mark({"outbound": {"n": 7, "second_pass": True, "seq_from": 100, "seq_to": 300}}).startswith("（第二道圈")
+              and sp_mark({"outbound": {"n": 7}}) == "")
+    _md = md_of({"head": {"day": "d", "generated_at_local": "g", "tz": "t", "start_local": "s", "end_local": "e",
+                          "end_source": "x", "next_midnight_local": "n", "utc": ["u", "v"],
+                          "scenes_group_rows": 1, "groups_kept": 1, "groups_with_outbound": 1,
+                          "zero_outbound_groups": [], "tail_after_end_outbound_rows": {}, "nongroup_outbound": {},
+                          "review_tasks": [], "outbound_second_pass": {"local-dm": {"n": None, "seq_from": None,
+                                                                                    "seq_to": 300}}},
+                 "groups": {}})
+    ok.append("未读（夹不出来）" in _md and "第二道圈" in _md)
     print("selftest %d/%d" % (sum(ok), len(ok)))
     return 0 if all(ok) else 1
 

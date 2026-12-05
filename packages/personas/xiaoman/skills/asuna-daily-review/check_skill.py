@@ -14,9 +14,12 @@
 2h. 第五格读数（READOUT_LATENCY 组）：被 @ 到开口的分段延迟——入库（`messages` 的 `occurred_at`／`received_at`）、那一拍开合（`turn.started`／`turn.output`）、ATTEND 那一枪（`phase.started`／`phase.output`／`attend.verdict`）、think＋speak（`role_tool`／`tool.time`）各段账本名与 bytes 的实际落点，外加「五条读数」这个计数措辞；
 2i. 喂回硬格（FEEDBACK_HARD 组）＋喂回数进交回（RETURN_FEEDBACK_COUNT 组）：终判要有一句回到数据来源那个群的群笔记，形状＝不带理由的命令句＋现场行号指针；在家里改条款不算喂回、不引用外人原话、没结论不喂、当天该群 0 出站不喂；交回第 1 页要报「喂回了几处、各带群笔记修订号」，0 处照字面写「今天只数了没喂回去」；
 2j. 交回第三人称（RETURN_THIRD_PERSON 组）：分析载体不写「我」，只写「在 X 情形下做 Y」，逐字引文除外；
-2k. 三枚新读数（READOUT_REFUSE_LEDGER／READOUT_REFUSE_CLUSTER／READOUT_ASKED_NUMBERS 组）：被拒清单先核闸门档（是 `stop` 才按天报条数与各 code、读不到报「没有那本账」、档不是 `stop` 只报「闸门不在档上」、不许拿它宣布闸门不存在）；当天工具被拒按拒词聚类（取数面＝回合内 `role_tool` 带 `result.refused` 的行；同一句连着三天 ≥3 发当拍点出来）；被问才现算的数只登记不判；
+2k. 三枚新读数（READOUT_REFUSE_LEDGER／READOUT_REFUSE_CLUSTER／READOUT_ASKED_NUMBERS 组）：被拒清单先核闸门档（是 `stop` 才按天报条数与各 code、读不到报「没有那本账」、档不是 `stop` 只报「闸门不在档上」、不许拿它宣布闸门不存在）；当天工具被拒按拒词聚类（取数面＝回合内 `role_tool` 带 `result.refused` 的行；同一句连着三天、每天各 ≥3 发当拍点出来（三日合计不算））；被问才现算的数只登记不判；
 2l. 读数 9（READOUT_UNCOVERED 组）：表上没盖到、但读数里出现的维度必须报，没有写「没有」；
 2m. 闸认表认标题（GATE_TABLE_MARKER 组）：`--check-report` 的列校验只在表名带「逐句」的表里跑，逐句表标题要带「逐句」二字，闸印出认到的表名与列号，不许为了过闸改报告字面；
+2o. 出站第二道圈（FETCH_SECOND_PASS 组）：出站行整条线没有 `queued_at` 的那一族场景（`occurred_at` 在出站行上也缺席，换圈窗字段救不了）改按 `scene_seq` 夹逼补第二道圈；夹不到写「未读」不填 0，两把数并排不合并，底稿 key 与底稿 md 那一行在位，尾段那一格没走第二道圈要写清，拉出站行用夹出来的区间（零行不等于那天没说话）；
+2p. 交回那两块的全文（RETURN_PAGE1_FULLTEXT 组）：「最该小满看的三处」与「未决／未核」逐字全文进交回第 1 页，截短／摘句／只留条号／「其余同上」都算没交（RETURN_PAGE1 那组钉字面在不在，这组钉全不全）；
+2q. 闸认列的两把形状（GATE_COLUMN_SHAPES 组）＋拒词聚类量词（READOUT_REFUSE_CLUSTER_DAILY 组）：带「N 行」前缀的新形状与照抄底稿的旧形状都算认到列，只认一种＝整段列校验静默失效不算通过；拒词按「连着三天、每天各 ≥3 发」数，三日合计不算（旧量词原句进了反向名单）；
 2n. 读数清单的条数不再写死：正文写「读数逐条」，条数看编号；正文出现「N 条读数」这类写死的条数就红。
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
@@ -393,7 +396,8 @@ READOUT_REFUSE_CLUSTER = [
     ('v3_readout_cluster_heading', '7. **当天工具被拒按拒词聚类**'),
     ('v3_readout_cluster_source', '**回合内 `role_tool` 里带 `result.refused` 的行**'),
     ('v3_readout_cluster_shape', '这一句拒词当天几发、同一句撞了几发、撞它的是哪个工具'),
-    ('v3_readout_cluster_three_days', '同一句拒词连着三天 ≥3 发'),
+    # 12-06 改：量词写死成「每天各 ≥3 发」，原句钉跟着换（旧原句另有反向钉 STALE）。
+    ('v3_readout_cluster_three_days', '同一句拒词**连着三天、每天各 ≥3 发**'),
     ('v3_readout_cluster_point_now', '**当拍点出来**：逐日各报发数与时刻'),
     ('v3_readout_cluster_not_gate_ledger', '这一本不是闸门那本账'),
 ]
@@ -407,12 +411,51 @@ READOUT_ASKED_NUMBERS = [
     ('v3_readout_asked_none', '不拿它下结论，也不顺手改正本。没有就照字面写「没有」。'),
 ]
 
+# 12-06 加：出站整条线没有时间字段的场景补第二道圈（正文「一、取数」第 3 步末那一格＋取数 4 一格；实现随书在 anchors.py 的 seq_bracket／second_pass_outbound）。
+FETCH_SECOND_PASS = [
+    ('fetch_second_pass_heading', '**出站行整条线没有时间字段的场景：补第二道圈**'),
+    ('fetch_second_pass_no_occurred_cure', '**把圈窗条件换成 `occurred_at` 救不了这一族**'),
+    ('fetch_second_pass_bracket', '下界＝这条线窗口前最后一条带 `occurred_at` 的行'),
+    ('fetch_second_pass_no_zero_fill', '**不许填 0**'),
+    ('fetch_second_pass_two_scales', '**并排写、不合并成一个数**'),
+    ('fetch_second_pass_script_key', '`head.outbound_second_pass`'),
+    ('fetch_second_pass_tail_gap', '**没走第二道圈**'),
+    ('fetch_pull_uses_seq_range', '**零行不等于那天没说话**'),
+]
+
+# 12-06 加：「最该小满看的三处」与「未决／未核」两节的全文进交回正文（「交回契约」一节）。
+# RETURN_PAGE1 那组钉的是字面在第 1 页；这一组钉全文在第 1 页——缩成摘要时那组照样绿。
+RETURN_PAGE1_FULLTEXT = [
+    ('return_page1_fulltext_heading', '**那两块的全文直接进交回正文，不许缩成摘要**'),
+    ('return_page1_fulltext_verbatim', '**逐字全文**进交回'),
+    ('return_page1_fulltext_no_short', '截短、摘句、只留条号、写「其余同上」都算没交'),
+    ('return_page1_fulltext_match_source', '要能只凭交回第 1 页把这两节与正本那两节逐字对上'),
+]
+
+# 12-06 加：前窗／后窗列两把形状都认（正文「闸认到的表与列」那一节；实现随书在 anchors.py 的 pre_cell）。
+GATE_COLUMN_SHAPES = [
+    ('gate_column_shapes_heading', '**前窗列与后窗列两种形状都认**'),
+    ('gate_column_shapes_new_shape', '带「N 行」前缀那一族'),
+    ('gate_column_shapes_old_shape', '照抄底稿那一列的旧形状（`N/M/…`'),
+    ('gate_column_shapes_silent_fail', '**那是静默失效，不算通过**'),
+    ('gate_column_shapes_post_rows', '后窗那一格是旧形状时另比一次后窗行数'),
+]
+
+# 12-06 加：读数 7 的量词写死（连着三天、每天各 ≥3 发；排除「三日合计」读法）。
+READOUT_REFUSE_CLUSTER_DAILY = [
+    ('v3_cluster_daily_each_day', '同一句拒词**连着三天、每天各 ≥3 发**'),
+    ('v3_cluster_not_three_day_total', '**不是三日合计 ≥3 发**'),
+    ('v3_cluster_no_one_day_mask', '别拿一天 5 发冒充连着三天'),
+]
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
     ("stale_reply_to_anchor", "`reply_to` 有值且指向他人行 → 该句归回复"),
     ("stale_reply_to_self", "`reply_to` 指向我自己上一句算续话，视同无值"),
     ("stale_reply_to_mechanical_judge", "按机械字段判"),
+    # 12-06：拒词聚类的旧量词原句（「三日合计 ≥3 发」就是这么从这句里读出来的），已被写死的量词替代，抄回正文即红。
+    ("v3_cluster_old_three_day_total", "同一句拒词连着三天 ≥3 发"),
 ]
 
 # 旧零命中报告字面的反向钉（跟上面那份反向名单同一路）：那条禁令原样引用被禁的字面是正当写法，
@@ -557,7 +600,9 @@ def main():
               REFLOW_EVIDENCE, WANT, RETURN_LEDGER, RETURN_PAGE1, RETURN_REFLOW,
               READOUT_LATENCY, GATE_TABLE_MARKER, FEEDBACK_HARD, RETURN_FEEDBACK_COUNT,
               RETURN_THIRD_PERSON, READOUT_UNCOVERED, READOUT_REFUSE_LEDGER,
-              READOUT_REFUSE_CLUSTER, READOUT_ASKED_NUMBERS):
+              READOUT_REFUSE_CLUSTER, READOUT_ASKED_NUMBERS,
+              FETCH_SECOND_PASS, RETURN_PAGE1_FULLTEXT,
+              GATE_COLUMN_SHAPES, READOUT_REFUSE_CLUSTER_DAILY):
         for name, token in group:
             check(name, token in body, token)
 

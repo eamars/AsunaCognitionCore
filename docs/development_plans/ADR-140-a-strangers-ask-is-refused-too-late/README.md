@@ -1,8 +1,9 @@
 # ADR-140: A stranger's ask is refused too late
 
 Status: **Proposed** 2026-12-07, the owner's idea ("just an idea, and a flaw of the current design"), recorded and
-thought through by big sis (Claude Code); not built. Her field refusals surveyed the same day (§5); big sis's
-proposal (§7) and plan (§8) wait for the owner's ruling on §7's question. Read from the code at `e925302a6`.
+thought through by big sis (Claude Code). Her field refusals surveyed the same day (§5). **Decided** 2026-12-07 by
+the owner (§7): only the refusal's wording changes; no hard stop. Not built; the plan is §8. Read from the code at
+`e925302a6`.
 
 ## 1. The owner's idea (2026-12-07, in substance)
 
@@ -62,8 +63,9 @@ opened by someone she does not know.
 
 ## 4. Closes when
 
-The owner has ruled on §7's question, the design (§7, as he rules) is read by her, built, and shown by staged turns
-(§8 step 6). A field reading afterwards is a direction, not a gate.
+The sentence of §7 is read by her, built, and shown by a staged turn (§8 step 5): a stranger's ask in a group turn
+returns it, and every other refusal still returns D8's plain sentence. A field reading afterwards is a direction,
+not a gate.
 
 ## 5. Survey of her field refusals (2026-12-07, big sis)
 
@@ -144,36 +146,41 @@ still leave "later, elsewhere" open.
 **Not proposed: F5.** A note home without `for` is her own account and passes; she meets that by trying, as D4
 intends.
 
-**The owner's question.** Changes 1 and 2 assume that **a stranger's refused ask is not hers to carry out later,
+**The owner's question.** Changes 1 and 2 assumed that **a stranger's refused ask is not hers to carry out later,
 anywhere**. That is how big sis reads "this is not my intention". If he means she may still help later of her own
 will, change 2 goes, and the sentence keeps only its first clause and the repair.
+
+**The owner's ruling (2026-12-07).** She may still help that person later, of her own will. Only the refusal's
+wording changes: it discourages her from trying again when she can, and nothing stops her by force. So:
+
+- Change 1 is built as written. Its 「不要换个说法、换个时间或换个地方再做」 is the discouragement; the program does not
+  enforce it anywhere, which is why it is worded as an instruction, not as a fact.
+- Change 2 is dropped. D1 stays "a recorder, not a boundary", and a turn nobody opened passes, as ADR-135 decided.
+- Change 3 stands: home stays hers.
 
 ## 8. Ready-to-execute plan
 
 1. A worktree on `claude/adr140`.
 2. `src/asuna/guard.py`:
-   - a constant for change 1's sentence, and a map from code to sentence; D8's plain sentence stays the default;
-   - `Guarded` takes its words from that map;
-   - a rule after `ASKER_NOT_KNOWN`, code `asker_refused_here`. It applies to `delegate` and plan create, in an outside
-     turn whose `guard.asker` is `None`, when a `guard.denied` row with code `asker_not_known` and `asked_in` equal to
-     this conversation is younger than `REFUSAL_HOLDS_HOURS = 24`;
-   - its reason in the review's word table: the same 「已经过期」 wording as `asker_not_known`.
+   - a constant for §7's sentence, and a map from code to sentence: `asker_not_known` to it, D8's plain sentence for
+     every other code;
+   - `Guarded` takes its words from that map. `TaskGuarded` is unchanged, because D1 does not judge a task's calls.
 3. `src/asuna/role_tools.py` `_guard`:
    - record the sentence the code chose;
    - a replayed call matches any guard sentence, not only `NOT_DONE`.
-   - The limit of three counts the new sentences like the others.
-4. Unit tests on the in-memory adapter (`tests/`). A stranger's task outside gets the new sentence. A visit to the
-   same conversation within 24 hours is refused with the new code; after 24 hours, or in another conversation, it
-   passes. The owner's and a known person's asks pass. A replay returns the same sentence.
-5. References:
+   - The limit of three counts it like the others; after the limit, D8's plain sentence, as today.
+4. Unit tests on the in-memory adapter (`tests/`):
+   - a stranger's task outside gets the new sentence;
+   - another refused row still gets D8's plain sentence;
+   - a replay returns the same sentence.
+5. Her reading and the proof:
+   - The sentence goes to her on the agent line, because it is model-facing text and she may reword it.
+   - Then a staged turn on an isolated profile, with no real model, by scripted calls through the role tools.
+6. References:
    - `RUNTIME_API.md` refusal sentences;
-   - an amendment line in ADR-135 D1 and D8 pointing here;
+   - an amendment line in ADR-135 D8 pointing here;
    - `tools/pack_plugins.py` refreshes the plugin's copy.
-6. Her reading: the design and the sentence go to her on the agent line, because the sentence is model-facing text
-   and she rewords it if she wants. Staged proof on an isolated profile, no real model, by scripted calls through
-   the role tools: a stranger's ask in a group turn gets the sentence; her visit there after it is refused; the next
-   day's visit passes; a known person's ask passes.
 7. The suite and `pytest integration`, then `land.py`. The restart waits for the owner's go.
 8. Field reading, as a direction: the next five `asker_not_known` refusals, each read for (a) a promise or a clear
-   decline after it and (b) the work delivered into that conversation within a day by any route. A home delivery
-   (F3) found there goes back to the owner; it is not a reason to widen change 2 on its own.
+   decline after it, and (b) the work delivered into that conversation within a day by any route. What it finds goes
+   to the owner; it is not a reason on its own to add a stop.

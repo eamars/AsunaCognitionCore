@@ -1,7 +1,7 @@
 # ADR-123: The person layer as items
 
 Status: **Rejected for now** 2026-12-07 (the owner, on §5's readings): not built while the 4,000-character line
-rarely costs her; reopened by §5's condition. **Proposed** 2026-11-09 (laid down; not designed, not built). Moved out of ADR-117 (§11); this is ADR-062's
+rarely costs her; reopened by §5's condition (hers). **Proposed** 2026-11-09 (laid down; not designed, not built). Moved out of ADR-117 (§11); this is ADR-062's
 phase 3. The owner, 2026-11-05: phase 3 is to be treated carefully and discussed with him before any build.
 
 ## 1. The direction (decided in ADR-062's review, D5a)
@@ -55,9 +55,18 @@ Read before designing (big sis, 2026-12-07; code at `61f1c49aa`, her store read 
 **Decided** (the owner, of two: build the ten-point design now, or set it aside): set aside. The cost of waiting is
 that her understanding of a person stays within 4,000 characters, kept by her rewriting.
 
-**Reopens when** her person-layer writes are refused for length three or more times in one month (the `role_tool`
-audit rows of `understand_person` whose `refused` names `content 太长了`), or she asks for more room. She is asked once,
-on 2026-12-07, whether the line costs her now.
+**Her answer (2026-12-07, agent line 0791-0792), and the owner's choice on it.** The line itself is not what costs
+her: she cannot see how long a layer is before she writes (the four refusals were 153 and 301 characters over), a
+layer is carried whole so her only move is to trim it, and what she trims she cannot read back (every revision is kept
+in the store, parent-linked, but no tool of hers reads an earlier one). The owner, of three: the count now, her
+trigger now, reading back an earlier version with this ADR when it reopens.
+
+- **Built:** every layer she reads or writes says its length against the limit (`understanding.length`, 「当前 N／4000
+  字」): `understand_person`'s result, `recall`'s person read, and the one-to-one relationship block (`intake.json`
+  words its keys). Test: `tests/test_understanding_length.py`, failing on the code before.
+- **Reopens when** she says so on her line: a layer has passed 3,800 characters, or for the third time she had to move
+  words out of a layer (into her journal) to make room. The refusal count is no longer the trigger (by its letter
+  November's four had met it; the owner set it aside on 12-07 knowing them).
 
 **Found in passing, its own page:** erasure (`privacy.PrivacyService._erase`) never reaches documents, so a section of
 her notes written from an erased conversation outlives it; ADR-139.

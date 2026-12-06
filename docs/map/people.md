@@ -473,6 +473,8 @@ Her understanding of a person, in two layers (owner 2026-10-08, with her wording
 
 - def `person_entity`
 - def `person_ids` — Every id this person goes by: the account, its canonical person, and configured aliases.
+- def `length` — How long a layer's text is against the most a layer holds, so she knows it before she writes.
+- def `here_fields` — The here layer as the one-to-one relationship block shows it: her text, and its length beside it.
 - def `person_view` — The person layer as she reads it: the fixed line first, then her text and where it was last written.
 - def `layers` — (person head, here head) of this person as this conversation reads them; each (head, revision) or None.
 - def `line` — Her line for a layer: its short, or its body while it has none (written before shorts); None when unwritten.

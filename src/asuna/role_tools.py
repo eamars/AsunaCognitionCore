@@ -3269,18 +3269,23 @@ class RoleTools:
         self.checkpoint()
         mutation = ep['_id'] + (':understanding' if layer == 'here' else ':understanding:person') + ('' if own else ':' + person_id)
         from .records import heads as head_records
-        saved = head_records.by_mutation(self.store, mutation, ['_id'])
+        saved = head_records.by_mutation(self.store, mutation, ['_id', 'content'])
         if saved:
             # Saved before this turn was interrupted: once per episode, person and layer, never a second revision.
             update = {'state': 'COMMITTED', 'accepted_revision': saved['_id']}
             self._record_write(ep, own, field, layer, person_id, update)
-            return {'state': 'COMMITTED', 'note': '这次中断前已经保存过%s。' % words}, False
+            kept = (saved.get('content') or {}).get('body')
+            return {'state': 'COMMITTED', **({'chars': _understanding.length(kept)} if kept else {}),
+                    'note': '这次中断前已经保存过%s。' % words}, False
         with database_effects_lock(self.store.name):
             require_current_feedback(self.store, ep)
             update = MemoryService(self.store).commit_understanding(self._fresh(ep), body, layer, person_id=person_id,
                                                                     short=short, base=base)
         self._record_write(ep, own, field, layer, person_id, update)
         result = {k: update.get(k) for k in ('state', 'reason') if update.get(k)}
+        if update.get('state') == 'COMMITTED':
+            # The layer as it now stands (with 「不更新」 the text kept), against the most it holds: always, as a fact.
+            result['chars'] = _understanding.length(update.get('body') or body)
         if len(short) > _understanding.SHORT_CHARS:
             # Kept whatever its length (her rule for think, 2026-10-14): only this result says it.
             result['short'] = 'short 超了 %d 字，下次短些。' % (len(short) - _understanding.SHORT_CHARS)

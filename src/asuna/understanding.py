@@ -23,10 +23,12 @@ from .records import messages as message_records
 from .records import heads as head_records
 from . import clock
 from .config import echoed
+from .context_budget import SINGLE_BODY_CHARS
 
 PERSON_SCOPE = 'person'
 NO_PERSON = '你还没写过这个人在哪儿都成立的那一层。'
 NO_HERE = '你还没写过这个人在这里是什么样。'
+LENGTH = '当前 %d／%d 字'            # a layer's text against the most a layer holds, beside it wherever she reads it
 PART = '这只是这个人的一部分，不是全部'
 PART_ELSEWHERE = '；你在另外 %d 个对话里还各有一份这个人在那儿的样子，这里看不到'
 ASK = ('写之前当场问自己三句：① 这条换个群还成立吗？成立才写进 person（人那层），不成立写 here（这里那层）。'
@@ -68,6 +70,17 @@ def _written(store, revision, moment):
     return ('最后是在%s里改的' % (People(store).scene_title(scene) if scene else '一个现在已经没有的对话'), at)
 
 
+def length(body):
+    """How long a layer's text is against the most a layer holds, so she knows it before she writes."""
+    return LENGTH % (len(body), SINGLE_BODY_CHARS)
+
+
+def here_fields(here):
+    """The here layer as the one-to-one relationship block shows it: her text, and its length beside it."""
+    body = (here[1].get('content') or {}).get('body') if here else None
+    return {'here': body or NO_HERE, **({'here_chars': length(body)} if body else {})}
+
+
 def person_view(store, person_id, here_scope, head, moment=None):
     """The person layer as she reads it: the fixed line first, then her text and where it was last written."""
     moment = moment or clock.now()
@@ -76,7 +89,10 @@ def person_view(store, person_id, here_scope, head, moment=None):
     if not head:
         view['text'] = NO_PERSON
         return view
-    view['text'] = (head[1].get('content') or {}).get('body') or NO_PERSON
+    body = (head[1].get('content') or {}).get('body')
+    view['text'] = body or NO_PERSON
+    if body:
+        view['chars'] = length(body)
     written = _written(store, head[1], moment)
     if written:
         view['written'], view['written_at'] = written
@@ -183,7 +199,8 @@ def read(store, scene, person_id, moment=None):
     view = person_view(store, person_id, scene.get('scope_key'), person, moment)
     if person and (person[1].get('content') or {}).get('short'):
         view['short'] = person[1]['content']['short']
-    here_view = {'text': ((here[1].get('content') or {}).get('body') if here else None) or NO_HERE}
+    body = (here[1].get('content') or {}).get('body') if here else None
+    here_view = {'text': body or NO_HERE, **({'chars': length(body)} if body else {})}
     if here and (here[1].get('content') or {}).get('short'):
         here_view['short'] = here[1]['content']['short']
     return {'person': view, 'here': here_view}, pins(person, here)

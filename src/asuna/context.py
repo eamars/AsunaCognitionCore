@@ -917,8 +917,7 @@ class ContextBuilder:
                  # someone she has not written about (ADR-135 D1), the owner aside.
                  'relationship':{**familiarity_words(self.store,event['person_id'],persona),
                                  **({'person':_understanding.person_view(self.store,event['person_id'],scope,person_head,moment),
-                                     'here':((relation[1]['content'] or {}).get('body') if relation else None)
-                                            or _understanding.NO_HERE}
+                                     **_understanding.here_fields(relation)}
                                     if person_head or relation or _familiarity_level(self.store,event['person_id'])=='owner'
                                     else {})},
                  'self_state_from_program':self_state,

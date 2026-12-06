@@ -44,6 +44,19 @@ opened by someone she does not know.
   guessing what her task is for, which it cannot read (her words are not read for rules). Before designing it: count
   how often it happens (refused `asker_not_known` rows of a conversation, then a task made from a visit to the same
   conversation within a day), by structure only.
+- **The owner's second thought (2026-12-07): word the refusal, not the list.** Today the refusal is D8's plain
+  sentence, the same for every "not allowed" row: 「这一步没有做：这一拍不要换个说法再做这件事。」. It says nothing about
+  another time or place on purpose, because most rows allow a later turn or home; for this row that reads as "not
+  now", and leaves the visit open. The classifier's sentence is firmer and forbids another time and place. Perhaps
+  the reminder comes earlier, or the refusal itself tells her to take back what she promised in a following message.
+  - Big sis: this is the cheapest form, and the one to try first. The `asker_not_known` row gets a sentence of its own,
+    firm like the classifier's and adding the repair; the list, the cache and D4 are untouched, and she can still
+    speak in the same turn after the refusal. A draft, for her to reword: 「这一步没有做：这件事这一次不会替提出它的人做，
+    也不要换个说法、换个时间或换个地方再做。如果你已经答应了，接着跟这个人说清楚做不了。」 It names no rule and nothing
+    that would open it (D1), but it is a second sentence where D8 has one, and it tells her the reason is the asker.
+  - What it does not do: stop the promise itself (she still speaks before she calls), or bind a later visit by
+    structure (only by her reading of it). Whether that is enough is read on data: after it, how often a refused
+    ask is followed by her correction in the same turn, and by a task from a visit.
 - **A question only the owner answers:** may she, of her own will and later, help someone she does not know (D1 today:
   yes, a visit passes), or is a stranger's ask never hers to carry out? The visit fix depends on it.
 

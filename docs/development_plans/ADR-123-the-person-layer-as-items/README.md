@@ -1,6 +1,7 @@
 # ADR-123: The person layer as items
 
-Status: **Proposed** 2026-11-09 (laid down; not designed, not built). Moved out of ADR-117 (§11); this is ADR-062's
+Status: **Rejected for now** 2026-12-07 (the owner, on §5's readings): not built while the 4,000-character line
+rarely costs her; reopened by §5's condition. **Proposed** 2026-11-09 (laid down; not designed, not built). Moved out of ADR-117 (§11); this is ADR-062's
 phase 3. The owner, 2026-11-05: phase 3 is to be treated carefully and discussed with him before any build.
 
 ## 1. The direction (decided in ADR-062's review, D5a)
@@ -31,3 +32,33 @@ erasure.
 
 - Whether the owner's own person record (3,563 of 4,000 characters on 2026-11-05) needs anything at the transition.
 - Its order against ADR-119 and ADR-120.
+
+## 5. Set aside (2026-12-07)
+
+Read before designing (big sis, 2026-12-07; code at `61f1c49aa`, her store read for counts only):
+
+- **The person layer is not sectioned at all.** Each person is one state head, `relationship:<person>|person`, holding
+  `{body, short}` with no visibility, no sections and no tier rows (`understanding.py`, written by
+  `memory._commit_person`). Every reader takes the whole body: `understanding.person_view`, `entry`, `read`, the 1:1
+  `relationship` block (`context.py`), the read-first refusal (which prints the layer in a group turn), and two that
+  §2 does not list, the relevance gate's `attend.speaker_understanding` and `native_cognition.usage`. The line is
+  `SINGLE_BODY_CHARS` (`context_budget.py`, 4,000), a write refusal aiming at 3,200; no carried measure or lapse.
+- **What the line costs her.** Ten person records; the longest 3,405 characters (rewritten 12-03), the next 1,976.
+  Since 2026-10-01 she wrote a person layer 111 times, 21 of them at 3,200 characters or more; the line refused 4
+  writes, all in November (4,153 and 4,301 characters), none in December. She keeps the record under it by rewriting.
+- **What §2 would take.** About four landings: the read fences on every reader above, the write side through
+  `understand_person`, a carried budget with its lapse and choice line (reusing group notes' machinery,
+  `memory_tiers`), the transition from the heads, and erasure. §2.2's "any `person:` document" and §2.6's "only the
+  woken person" are stale: no `person:` document exists, and `understanding.present` is every author with a line in
+  the turn.
+
+**Decided** (the owner, of two: build the ten-point design now, or set it aside): set aside. The cost of waiting is
+that her understanding of a person stays within 4,000 characters, kept by her rewriting.
+
+**Reopens when** her person-layer writes are refused for length three or more times in one month (the `role_tool`
+audit rows of `understand_person` whose `refused` names `content 太长了`), or she asks for more room. She is asked once,
+on 2026-12-07, whether the line costs her now.
+
+**Found in passing, its own page:** erasure (`privacy.PrivacyService._erase`) never reaches documents, so a section of
+her notes written from an erased conversation outlives it; ADR-139.
+

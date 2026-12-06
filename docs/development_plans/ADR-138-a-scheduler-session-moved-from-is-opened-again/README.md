@@ -1,6 +1,7 @@
 # ADR-138: A scheduler session moved away from is opened again
 
-Status: **Installed** 2026-12-07 (§3), open until §4's reading at her next scheduler move. **Decided** 2026-12-05 (the
+Status: **Closed** 2026-12-07 on §5's staged moves (the owner's choice: stage it rather than wait about four days for
+her own); installed 2026-12-07 (`61f1c49aa`). **Decided** 2026-12-05 (the
 owner, on closing ADR-122: fix it as a follow-up). Found by big sis (Claude Code)
 in ADR-122 §15's reading. Read from her Host log and, by structure only (record types, times, ids cut, DSH's own notice
 template with titles masked), from the scheduler's first session file. Times are local.
@@ -55,3 +56,27 @@ Host starts, or the worker's first read.
 Built and installed, and at her next scheduler move after the install (about every week at her rate) the session
 moved from is not in memory at the next six-hour heap line (no session there of its size) and its file has no record
 written after the move.
+
+## 5. Closed (2026-12-07): staged moves
+
+The owner chose to close on a staged move rather than wait for hers (about 3,000 firings, near 12-11). On the demo
+profile (its own DSH and database, a stub model, never her live one; the database dropped and the profile removed
+after), with the installed copy of main changed for staging only: the line at 3 firings, a DSH task firing every 60
+seconds into the scheduler session, and log lines saying, at each move and 60 and 180 seconds after, whether DSH still
+holds the session moved from and whether the plugin had its handle. Evidence: `.runtime/private/evidence/adr138/
+staged-move-1207.txt`.
+
+- **The worker opened it first** (its read at start): at the move the plugin held its handle and closed it; not
+  loaded at 60 and 180 seconds; its file last written at the moment of the move.
+- **DSH's delivery opened it first** (the 12-04 path; the Host stopped 100 seconds so a firing was overdue at its
+  start): DSH asked the plugin (`resolve`, the session not loaded), the plugin opened it, held its handle, and closed
+  it at the move; not loaded at 60 and 180 seconds. Three more moves the same.
+- **Reverse:** with the hook removed from the installed copy, the same overdue start: at the move the plugin had no
+  handle and the session stayed loaded at the close, 60 and 180 seconds (the 12-04 failure); the sessions the plugin
+  itself made afterwards closed.
+- Not staged: the worker's read of a session it moved from (`stored()`), which needs a reminder delivered while the
+  session moves; no such race came up in seven moves. It is covered by the unit test of §3.
+
+Her own next move (near 12-11) is read as a reading, not a gate: the next heap line after it holds no session of the
+old one's size.
+

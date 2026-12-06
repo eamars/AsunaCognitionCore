@@ -3,6 +3,7 @@
 时刻、前后窗计数、机械接话行、段内行、迟到行、后窗未满、非 DELIVERED、跑批凭据，一次取齐，
 出站行整条线没有时间字段的场景另按 `scene_seq` 夹补第二道圈（夹不出来印「未读」，不填 0），
 写成底稿，报告照抄，模型不再手找。语义判断（话题、凭据、a/b/c/d）不在这里，仍手判。
+跑批凭据按 tasks.title 认自省任务，词表＝自省|daily-review|日省|晨省（12-06 补「晨省」：旧词表只认前三词，12-05 两枚「晨省只读」的腿在时间窗内却从跑批凭据漏计，12-06 08:53 腿实测定位、当时改走别的口径绕过）。
 特别是「话题结束」的凭据①②（SKILL.md 二、d 维第 1 条）：整条归语义层，机械层不负责（没实现，不是漏了）；底稿里的「无机械接话」只是「后窗没有机械接话行」，不等于「无回复」。
 「按人读数」「迟来接话的疑似派单」两格只是机械列出人和行号、标字面线索，是判词还是段子、是不是派单仍由我当场手判。
 
@@ -404,7 +405,7 @@ def gen(db, args):
     # 跑批凭据：这一天前后的自省任务
     t_lo = db.local_window((start + dt.timedelta(hours=12)).strftime(fmt),
                            (midnight + dt.timedelta(hours=30)).strftime(fmt))
-    tr = db.find("tasks", {"created_at": t_lo, "title": {"$regex": "自省|daily-review|日省"}},
+    tr = db.find("tasks", {"created_at": t_lo, "title": {"$regex": "自省|daily-review|日省|晨省"}},
                  fields=["_id", "title", "state", "created_at", "started_at", "finished_at", "failure_type",
                          "tool_steps"], sort=[("created_at", 1)], limit=50)
     head["review_tasks"] = [{
@@ -1133,6 +1134,13 @@ def selftest():
                                                                                     "seq_to": 300}}},
                  "groups": {}})
     ok.append("未读（夹不出来）" in _md and "第二道圈" in _md)
+    # ---- 跑批凭据 title 词表认「晨省」（12-06 补）：从本文件源码抠真正则，不复制第二把字面，防漂移 ----
+    with open(os.path.abspath(__file__), encoding="utf-8") as _trh:
+        _trsrc = _trh.read()
+    _trs = re.findall(r'"title": \{"\$regex": "([^"]+)"\}', _trsrc)
+    ok.append(len(_trs) == 1 and bool(re.search(_trs[0], "晨省只读：数 12-05 全天"))
+              and bool(re.search(_trs[0], "每日自省复盘"))
+              and not re.search(_trs[0], "用量读数：近 7 天三张表"))
     print("selftest %d/%d" % (sum(ok), len(ok)))
     return 0 if all(ok) else 1
 

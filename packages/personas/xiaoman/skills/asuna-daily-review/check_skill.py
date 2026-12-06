@@ -20,6 +20,7 @@
 2o. 出站第二道圈（FETCH_SECOND_PASS 组）：出站行整条线没有 `queued_at` 的那一族场景（`occurred_at` 在出站行上也缺席，换圈窗字段救不了）改按 `scene_seq` 夹逼补第二道圈；夹不到写「未读」不填 0，两把数并排不合并，底稿 key 与底稿 md 那一行在位，尾段那一格没走第二道圈要写清，拉出站行用夹出来的区间（零行不等于那天没说话）；
 2p. 交回那两块的全文（RETURN_PAGE1_FULLTEXT 组）：「最该小满看的三处」与「未决／未核」逐字全文进交回第 1 页，截短／摘句／只留条号／「其余同上」都算没交（RETURN_PAGE1 那组钉字面在不在，这组钉全不全）；
 2q. 闸认列的两把形状（GATE_COLUMN_SHAPES 组）＋拒词聚类量词（READOUT_REFUSE_CLUSTER_DAILY 组）：带「N 行」前缀的新形状与照抄底稿的旧形状都算认到列，只认一种＝整段列校验静默失效不算通过；拒词按「连着三天、每天各 ≥3 发」数，三日合计不算（旧量词原句进了反向名单）；
+2r. 跑批凭据词表认「晨省」（title_re_* 三枚）：anchors.py 圈「跑批凭据」的 tasks.title 正则必须带「晨省」（真字面 "$regex": "自省|daily-review|日省|晨省" 在位）、docstring 词表那一格在位、旧词表收尾形状 自省|daily-review|日省"}}, 不许回来（反向钉）；anchors --selftest 另加一例从 anchors.py 源码抠真正则，验「晨省只读」认、无关标题不认。来路：12-06 08:53 腿实测——旧词表只认 自省|daily-review|日省，12-05 两枚「晨省只读」的腿在窗内漏计。
 2n. 读数清单的条数不再写死：正文写「读数逐条」，条数看编号；正文出现「N 条读数」这类写死的条数就红。
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
@@ -689,6 +690,14 @@ def main():
             check("anchors_selftest_passes", run.returncode == 0, (run.stdout + run.stderr)[-200:])
         except Exception as exc:  # noqa: BLE001
             check("anchors_selftest_passes", False, "%s: %s" % (type(exc).__name__, exc))
+        with open(os.path.join(HERE, "anchors.py"), encoding="utf-8") as handle:
+            anchors_src = handle.read()
+        # 12-06 加（TITLE_RE_COVERAGE 组）：跑批凭据 title 正则认「晨省」——正字面＋docstring 格各一枚，旧收尾形状反向一枚
+        check("title_re_chensheng_regex", '"$regex": "自省|daily-review|日省|晨省"' in anchors_src,
+              "anchors.py 跑批凭据 title 正则没带「晨省」或形状不合")
+        check("title_re_chensheng_doc", "跑批凭据按 tasks.title 认自省任务，词表＝自省|daily-review|日省|晨省" in anchors_src,
+              "anchors.py docstring 词表那一格不在")
+        check("title_re_old_shape_gone", '自省|daily-review|日省"}},' not in anchors_src, "旧词表收尾形状又回来了")
     for script in scripts:
         try:
             with open(os.path.join(HERE, script), "rb") as handle:

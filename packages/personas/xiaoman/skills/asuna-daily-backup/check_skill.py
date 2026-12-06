@@ -69,6 +69,9 @@ BODY_PINS = [
     ("pin_nas_sidecar_goes_with_snapshot", "不留孤儿 sidecar"),
     # 12-06 加：第一节「腿的禁写区」那一格一枚（照 BODY_PINS 现成体例整本扫词，不新开节内定位体例；挪段不红——局限写进交回）
     ("pin_leg_no_write_candidate_root", "不许往 xiaoman 候选根写任何东西"),
+    # 12-06 第二趟：pylibs 格后新增的「/task 字面不重写」通则两枚钉（拆新增段要红在这里；照 BODY_PINS 现成体例整本扫词）
+    ("pin_task_literal_sandbox_rule", "沙箱 Python 字符串里 `/task/…` 字面不重写"),
+    ("pin_task_glob_relative_rule", "glob.glob(r'/task/_bk*')"),
 ]
 SCRIPT_PINS = {
     "backup_push.py": ["require_lan_host", "--verify-only", "SMB 读回"],

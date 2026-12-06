@@ -1,6 +1,6 @@
 # ADR-139: Erasure does not reach her documents
 
-Status: **Proposed** 2026-12-07 by big sis (Claude Code), found in passing while reading for ADR-123 (§5 there); the
+Status: **Rejected** 2026-12-07 by the owner (§4). **Proposed** 2026-12-07 by big sis (Claude Code), found in passing while reading for ADR-123 (§5 there); the
 owner chose to give it its own page. Read from the code at `61f1c49aa` and, for one count, her store.
 
 ## 1. What was read
@@ -26,3 +26,11 @@ the erasure's own reference, so the operator knows what an erasure leaves.
 The owner has decided §2, and either the decision is built and shown by a staged erasure (a group's note written from
 a conversation, the conversation erased, the note and its index rows gone), or the reference says what an erasure
 leaves.
+
+## 4. Decided (the owner, 2026-12-07): not built
+
+"If human cannot be forced to forget something, then neither Xiaoman should." An erasure does not reach her own
+writing; `RUNTIME_API.md` (Erased media) says so, so whoever runs it knows what stays. Left open by the owner's word,
+not decided here: the existing erasure also removes memories and person-layer revisions written from the erased
+conversation (`_erase`, `_erase_person_layer`), which is forgetting by force too; it is unchanged until he decides.
+

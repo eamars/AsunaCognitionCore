@@ -1243,6 +1243,7 @@ An operator's privacy erasure (`asuna delete <memory id> --operator`) deletes ev
 - A sticker she drew is stored where she drew it, so an erasure of that conversation covers it. Her shelf lists it with the sentence in its own field, `picture`, and the weekly review lists it first, adding `gone`. It stays on the shelf until she drops it. The stickers she collected and the candidate pool are stored in `global-safe`, which a conversation erasure does not touch.
 - A row that still says `gridfs` but has no bytes answers `ARTIFACT_BYTES_MISSING`, in words; running the erasure again marks it.
 - The same bytes arriving later are stored as a new row, never matched to the erased one.
+- Her own writing is not erased: her documents (a group's notes, her journal and the rest) and their search entries stay as she wrote them, including what she wrote from the erased conversation. What she knows is hers to keep or rewrite.
 
 ## Schedules
 

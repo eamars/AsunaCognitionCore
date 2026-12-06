@@ -230,3 +230,54 @@ test('ADR-122 step 2: past its firings the scheduler session moves every task to
     ['n1', 'n2'], 'the new session logs the tasks it now delivers');
   assert.ok(!handles.has('old') && !schedules.known.has('old'));
 });
+
+test('ADR-138: a scheduler session DSH opens for a delivery is the plugin\'s, closed when it moves on and not opened again', async () => {
+  const loaded = new Map();                         // DSH's live agents
+  const stored = { old: [{ type: 'asuna/schedule', seq: 3, data: { operation: 'dispatch', id: 'n1', message_id: 'm' } }] };
+  const agentOf = id => {
+    const events = [];
+    return { session: { id, events, append: (type, data) => events.push({ type, data, seq: events.length }),
+      snapshotEvents: (from = 0) => events.filter(e => e.seq >= from) },
+    inbox: { nextTurn: [], remove: () => true }, whenIdle: async () => {} };
+  };
+  const opened = [];
+  const open = id => { opened.push(id); const agent = agentOf(id); loaded.set(id, agent);
+    return { agent, dispose: async () => loaded.delete(id) }; };
+  let rows = [{ id: 'n1', target: { kind: 'session', sessionId: 'old' }, prompt: 'ASUNA_PLAN:p1', kind: 'every', status: 'active' }];
+  const ctx = { sessions: { flush: async () => {} }, logger: { info: () => {}, warn: () => {} },
+    agents: { get: id => loaded.get(id), resume: async ({ resumeSessionId }) => open(resumeSessionId),
+      create: async ({ sessionId }) => open(sessionId) },
+    agentPresets: { mount: async () => {} }, asunaFloor: { dataRoot: '/data' },
+    sessionController: { rename: async () => {} },
+    sessionPersistence: {
+      stat: async id => (id === 'old' ? { header: { agentPreset: 'asuna-scheduler' } } : id === 'chat' ? { header: {} } : undefined),
+      open: async id => ({ read: async () => ({ events: stored[id] ?? [] }), close: async () => {} }) },
+    schedule: { catalog: async () => rows.map(row => ({ ...row })),
+      edit: async ({ id, patch }) => { rows = rows.map(row => (row.id === id ? { ...row, target: patch.target } : row));
+        return rows.find(row => row.id === id); } },
+    workspaceRegistry: { archiveSession: async () => {} } };
+  const core = { ctx, handles: new Map(), retired: new Set(), ready: async () => {}, routeFor: () => null,
+    worker: { call: async (method, args) => {
+      if (method !== 'scheduler.rotate') return null;
+      await schedules.moveTo({ from: args.session, to: 'new' });
+      return { successor: 'new' };
+    } } };
+  const schedules = new NativeSchedules(core);
+  const dsh = id => async () => open(id).agent;      // what DSH would do without the plugin
+  // Another session's delivery stays DSH's; the scheduler session's, at a start before the worker read it, is ours.
+  assert.equal((await schedules.resolve('chat', async () => 'dsh')), 'dsh');
+  const old = await schedules.resolve('old', dsh('old'));
+  assert.ok(core.handles.has('old'), 'the plugin holds the scheduler session it opened for DSH');
+  schedules.sessionId = 'old';
+  schedules.rotateTurns = 1;
+  old.session.append('turn/start', {});
+  await schedules.delivered(old);
+  await schedules.rotating;
+  for (let i = 0; i < 20 && loaded.has('old'); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.ok(!loaded.has('old'), 'closed when it moved on');
+  // The worker reads the reminder the old session delivered while it moved: from its stored log.
+  const read = await schedules.request({ session_id: 'old', current: 'new', path: '/schedule/events', payload: {} });
+  assert.deepEqual(read.map(e => e.seq), [3]);
+  assert.ok(!loaded.has('old'), 'the read did not open it again');
+  assert.deepEqual(opened, ['old', 'new']);
+});

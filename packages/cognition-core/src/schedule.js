@@ -30,11 +30,29 @@ export class NativeSchedules {
     this.through = new Map();       // scheduler session → the last dispatch the worker has
     this.rotateTurns = SCHEDULER_ROTATE_TURNS;
     this.rotating = null; this.notRotated = false;
+    this.opening = new Map();       // scheduler session → its agent being opened (agent)
   }
 
-  async agent(sessionId) {
+  /** A scheduler session's agent, opened here so the plugin holds its handle and closes it when the session moves on
+   * (moveTo, ADR-138). One opening per session at a time: DSH's delivery and the worker's read may ask at once. */
+  agent(sessionId) {
     const existing = this.ctx.agents.get(sessionId);
-    if (existing) return existing;
+    if (existing) return Promise.resolve(existing);
+    if (!this.opening.has(sessionId))
+      this.opening.set(sessionId, this.open(sessionId).finally(() => this.opening.delete(sessionId)));
+    return this.opening.get(sessionId);
+  }
+
+  /** DSH opens a session for a delivery through `schedule/resolve-agent`: a scheduler session (by its stored preset)
+   * is opened by agent(), any other one by DSH (`next`). */
+  async resolve(sessionId, next) {
+    if (this.opening.has(sessionId)) return this.agent(sessionId);
+    if (this.ctx.agents.get(sessionId)) return next();
+    const header = (await this.ctx.sessionPersistence.stat(sessionId))?.header;
+    return header?.agentPreset === 'asuna-scheduler' ? this.agent(sessionId) : next();
+  }
+
+  async open(sessionId) {
     const setup = scope => this.ctx.agentPresets.mount(scope, 'asuna-scheduler').then(() => undefined);
     // DSH 0.2.2 resolves a turn's model before its pre-step hooks run, so an agent without one ends every turn in an
     // error before the scheduler preset can hand the reminders on. It carries the character brain's route and never
@@ -70,6 +88,17 @@ export class NativeSchedules {
   rows(agent, after) {
     const from = Number.isInteger(after) ? after + 1 : 0;
     return agent.session.snapshotEvents(from).filter(e => e.seq >= from && e.type === 'asuna/schedule');
+  }
+
+  /** rows() of a scheduler session that is not opened for it: its live log if something holds it, else its stored
+   * one. */
+  async stored(sessionId, after) {
+    const live = this.ctx.agents.get(sessionId);
+    if (live) return this.rows(live, after);
+    const from = Number.isInteger(after) ? after + 1 : 0;
+    const handle = await this.ctx.sessionPersistence.open(sessionId, 'read');
+    try { return (await handle.read()).events.filter(e => e.seq >= from && e.type === 'asuna/schedule'); }
+    finally { await handle.close(); }
   }
 
   // The fields that say what a record is and when it runs next. When DSH changes one (it advances the next
@@ -168,6 +197,9 @@ export class NativeSchedules {
     return this.exclusive(async () => {
       // The session the worker names now; a read of one named before (`session_id`) does not change it.
       this.sessionId = current ?? sessionId;
+      // One it moved away from (a reminder it delivered while it moved) is read from its stored log: opened again, it
+      // would stay in memory, archived, until the next start (ADR-138).
+      if (path === '/schedule/events' && current && sessionId !== current) return this.stored(sessionId, payload?.after);
       const agent = await this.agent(sessionId);
       // The worker reads the log whole once, then asks for the rows after the last it has (`after`, ADR-122).
       if (path === '/schedule/events') { await this.refresh(agent); return this.rows(agent, payload?.after); }

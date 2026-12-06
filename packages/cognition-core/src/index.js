@@ -2107,6 +2107,8 @@ export function apply(ctx, config = {}) {
   // A picture the model refuses becomes DSH's offload placeholder in that conversation, and the request is tried
   // once more, instead of ending her turn and every later one there (image-refusal.js).
   ctx.on('agent/request-error', imageRefusalListener(text => ctx.logger.warn('Asuna: ' + text)));
+  // A delivery to her scheduler session opens it through the plugin, which closes it when it moves on (schedule.js).
+  ctx.on('schedule/resolve-agent', (sessionId, next) => core.schedules.resolve(sessionId, next));
   // Platform lines held while a compaction ran on their conversation join it as the compaction ends (pairing.js).
   releaseAtBoundary(core);
   // Her lanes' requests carry no local root of this computer: rewritten with the worker's table (roots.js, ADR-098).

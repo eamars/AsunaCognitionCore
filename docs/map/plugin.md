@@ -589,10 +589,13 @@ Business receipt adapter over the single native Host scheduler. These are Asuna 
 - def `timingOf`
 - def `SCHEDULER_ROTATE_TURNS` — ADR-122 step 2: the scheduler session continues in a new one after this many firings (each one a turn there), so a plan's linked session stays small to open (owner, 2026-12-04: by turn count).
 - class `NativeSchedules`
-  - `agent`
+  - `agent` — A scheduler session's agent, opened here so the plugin holds its handle and closes it when the session moves on (moveTo, ADR-138).
+  - `resolve` — DSH opens a session for a delivery through `schedule/resolve-agent`: a scheduler session (by its stored preset) is opened by agent(), any other one by DSH (`next`).
+  - `open`
   - `retitle` — The scheduler session's title in the language of the names the program gives (ui-language.js).
   - `exclusive`
   - `rows` — The scheduler session's `asuna/schedule` rows after `after` (a sequence number), in log order; all of them when `after` is not a number.
+  - `stored` — rows() of a scheduler session that is not opened for it: its live log if something holds it, else its stored one.
   - `fields`
   - `index` — What the scheduler session's log says so far, read once whole and then only what is new (ADR-122): the records created and their latest form, the dispatches and the deletes, and the firings read from its inbox and not yet logged as dispatch
   - `refresh` — Bring the log up to the catalog and the inbox: records DSH has that the log lacks or has in another form, firings not yet logged as dispatches, and records that ended or left the catalog.

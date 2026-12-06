@@ -1,6 +1,7 @@
 # ADR-138: A scheduler session moved away from is opened again
 
-Status: **Decided** 2026-12-05 (the owner, on closing ADR-122: fix it as a follow-up). Found by big sis (Claude Code)
+Status: **Installed** 2026-12-07 (§3), open until §4's reading at her next scheduler move. **Decided** 2026-12-05 (the
+owner, on closing ADR-122: fix it as a follow-up). Found by big sis (Claude Code)
 in ADR-122 §15's reading. Read from her Host log and, by structure only (record types, times, ids cut, DSH's own notice
 template with titles masked), from the scheduler's first session file. Times are local.
 
@@ -15,23 +16,39 @@ stayed there until the next start (the owner's reboot, 21:18):
   session that is loaded (`dsh-schedule` `notify`: an unloaded one is skipped). None was read; they are notices, not
   deliveries, and no reminder was lost.
 
-The close had run (the session was archived; no `stays open` warning), so the plugin opened it again. The invariant
-broken is ADR-122 §13's: a session moved away from is never opened again.
+The broken invariant is ADR-122 §13's: a session moved away from is never opened again, and a session the plugin
+moves on is closed by it.
 
-## 2. To read first
+## 2. What was read (2026-12-07)
 
-Which call opened it. `NativeSchedules.request` (`packages/cognition-core/src/schedule.js`) loads whatever session the
-worker names (`agent()`: resume when stored), the one moved from included, and the worker names it once by design: the
-reminder that set the move off is read from the session that fired it (`schedule.py` `_native_events(session=...)`).
-If that read lands after the close, it resumes the archived session and nothing closes it again. Read on a staged
-move (the demo profile, a low line) before building.
+Which call held it, read from the first session's stored log (record types and times) instead of a staged move:
 
-## 3. Proposed
+- Its only resume marker (`session/end-seed`) between the 11:17 start and the reboot is at 11:18:01.971, the minute a
+  reminder was due (they fire at :x3:01 and :x8:01). DSH's delivery opened it: in `dsh-schedule` only a delivery opens
+  a session, through the hook `schedule/resolve-agent`, and the plugin did not answer that hook, so DSH opened it with
+  its own owner.
+- The plugin's `NativeSchedules.agent()` then found it loaded and used it without a handle of its own. At the move,
+  `moveTo`'s close archived it, but had no handle to close (`core.handles.get(from)` was empty): it stayed loaded,
+  archived, until the next start. No warning, as nothing failed.
+- A second door, not taken that day: the worker reads the session it moved from once, for a reminder it delivered
+  while it moved (`schedule.py` `_native_events(session=...)`), and `request()` opened whatever session it was named
+  (`agent()`). Had the close worked, that read would have opened the session again.
 
-The Host answers a read of a session other than the current one from its stored log, without loading it (DSH's
-persistence reader, as `navigation.js` `appendCold` reads); it never runs `refresh()` (which writes) or `agent()` on
-it. Writes to it are refused. A test: after a move, the worker's read of the old session returns its rows, and the old
-session is not in `ctx.agents` or `ctx.sessions`; it fails on the code before.
+Which of the two is met at a move depends on who opened the session first after the start: a reminder due while her
+Host starts, or the worker's first read.
+
+## 3. Built (2026-12-07)
+
+- `schedule.js` `resolve`, bound to `schedule/resolve-agent` (`index.js`): a delivery to a session whose stored header
+  names the scheduler preset (`agentPreset: asuna-scheduler`) is opened by `agent()`, which keeps its handle; any other
+  session goes on to DSH. `agent()` opens a session once at a time (a delivery and the worker's read may ask together).
+- `request()`: the worker's read of a session other than the current one is answered by `stored()` from its live log
+  if something holds it, else from its stored log; it is never opened for that read, and `refresh()` (which writes)
+  never runs on it.
+- Test: `packages/cognition-core/test/schedule.test.js`, "ADR-138": a scheduler session DSH asks to open is the
+  plugin's, closed when it moves on, and the worker's read of it after does not open it again; another session's
+  delivery stays DSH's. With either half removed (DSH opening it itself, or the read through `agent()`), it fails.
+- `packages/cognition-core/DSH_API.md` lists the hook.
 
 ## 4. Closes when
 

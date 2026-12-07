@@ -990,6 +990,16 @@ outbound_media.register_imported_image(store, scope_key, data, source="integrati
 - **报告里交出去的 `artifact_id` 不能隔拍拿去发**：同一批字节登记两次就是两行两个 id（上面 `put()` 不去重那条），隔拍只剩源文件 sha 能把两个 id 对回同一份（11-19 实测：同一张图两次登记，两个 id 不同、源文件 sha 同一枚）。所以发之前一律照抄**当拍清单**里的那串，别拿上一拍报告里写过的 id 当凭据。
 - `web_fetch` 带 `save` 存的那张：前缀 `download:`、`scope_key` 是**那个任务绑定的对话**，不算我做的；生命周期同任务文件（`media_life.POLICY['download:']` 是 `OFFERED`）。≤8 MiB 登记成 `kind=image`（当得了 picture），**超 8 MiB 降级成 `file`**——回执里类型词仍写「PNG 图片」，但 `note` 是 file 那一支（「要读就用 received_file」）：**看到 note 是 file 那一支就别当 picture 发**。（11-26 现场量过：一张 8.78 MiB 的公网 JPEG 被存成 `file`，`speak picture` 当场被退。）
 
+### 自检裁块每块各占一行登记：会把成品挤出那把 6 枚的尺
+- **按盘上路径 `read_image` 的，每一块都新登记一行**（`vision.py:path_image` 每读一次就调一次 `BlobStore.put`，见上面「`read_image` 按路径看过 ≠ 它在可发清单里」那格）⇒ 放大复核裁几块就多占几行；那份清单是**新的在前、一轮最多 6 张**（`MAX_ITEMS_OFFERED`）⇒ **裁到第几块，成品自己就可能已经被挤出当拍清单**（本机实测形状：同一分钟七个裁块各占一行、成品登记在它们之前，下一拍那 6 格里就没成品了）。**挤出去 ≠ 没登记**：库里那行还在，只是这一轮没进清单；外面那一栏要先过清单，抄不到就别硬发。家里那一拍 `speak` 不先过清单（上面那格），挤不挤都认得 id。
+- **要复核一张已经登记过的图，喂 `artifact_id`（`blob-…`）不喂路径**：`vision.py:stored_image` 只做 `artifact_records.get` ＋ `blobs.get`，**不 `put`、不新增行、不动那行的 `created_at`**；同一张画面，喂路径＝多占一格，喂 id＝不占。裁块只能喂路径（它们是新文件），所以这一格管的是「看完成品别再拿路径重看成品」。
+- ⇒ **成品被裁块挤出清单时的补救＝拿盘上同一个文件 `register_imported_image` 再登记一次**（`created_at=now` 排回第 1，见上面「补救不是重画」那格），**不是重画**；**登记那一趟不许再跑裁块**——再裁就是每块一行，刚排回第 1 的成品当场又被挤出去，等于白登记。做法固定两步：先裁完看完，再登记；登记那一趟只把回执里的 `artifact_id` 照抄进交回。
+
+### 同一份字节登记两次＝两枚 id，sha 可以不同（也可以相同）
+- `put()` 不去重（去重只在 `put_once`，上面第二条），同一份字节两次登记＝两条 `artifacts` 行、两枚 `blob-…` id。**两行的 `sha256` 可以一样，也可以不一样**，取决于两件事：**登记走哪条路**（`register_imported_image` 那一支先过 `without_text()`，剥掉 PNG 文字块才入库；`vision.py:path_image`、`outbound_files.py:register` 那一族直接 `BlobStore.put`，不剥）；**那份字节里有没有文字块**（`without_text()` 只删 `tEXt`／`iTXt`／`zTXt`，PNG 本来没带文字块、或字节不是 PNG 就原样返回 ⇒ sha 不变）。
+- ⇒ **别把「登记必剥文字块」当规格，也别拿一枚的差去推另一枚**：两种形状都在库里读得到——一枚走 `integration:` 那一支、库行比盘上少被剥那截文字块（长度＋每块 12 字节开销，算法见上面「代价」那一格）；另一枚库行 sha 与盘上正本逐字节相同（`blob-ea31313ccb834208b3014e1cb86badee`，1,208,778 B，sha 前 12 `49d9a923365f`，与仓库定妆正本一致、`tEXt` 原样）。那份字节在库里是什么 sha，当拍现读那一行。
+- ⇒ **交回成品时报清报的是哪一枚**：盘上文件的 sha（现算）与库里那行的 `sha256`（读 `artifacts` 那一行）**并排写、各标来源**；只给一个数就写明它是哪一本账上的。拿盘上 sha 去核库行、或反过来，会把「剥掉两 KB 文字块」读成「字节被换过」，也会把「本来就没错开」读成「剥过了」。
+
 ### 判据：图发出去没有，账面上可能永远看不见
 - 适配器**等不到自己那声 ack** 那一支会先按 `unknown` 交回就直接 return，**不进 `settle()`**：库里那行留 `delivery_state=UNKNOWN / platform_message_id=null / delivery_basis=unknown`，**`sends.jsonl` 连这一行都不落**。NapCat 事后回的那格（`retcode 1200 / reason=platform_send_timeout`）走的是迟到回执那条：`late_acks.jsonl` 里会留下一条带 publication 与 attempt 的记录，并把库里那行的回执补成 1200，`platform_message_id` 仍然是 null。契约照旧：`unknown` 不重发、不读回。
 - ⇒ 判「图到底进没进平台」只有两条路：**平台侧只读回读**（私聊 `get_friend_msg_history`），或**对方本人看见**。

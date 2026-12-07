@@ -402,7 +402,10 @@ def gen(db, args):
                         "hi": {"$max": "$scene_seq"}}}], limit=500)
         tail = {x["_id"]: {"n": x["n"], "lo": x["lo"], "hi": x["hi"]} for x in ta["rows"]}
     head["tail_after_end_outbound_rows"] = tail
-    # 跑批凭据：这一天前后的自省任务
+    # 跑批凭据：这一天前后的自省任务。左缘＝复盘日 12:00 是有意口径（不是漏）：晨间那一趟复盘前一天，它的 task
+    # 归它所复盘那一天这一行；放宽到当日 00:00 会让同一枚 task 同时出现在相邻两天、把前一天的复盘混进日历当天，
+    # 顶「这一天的跑批凭据」与「缺报告、半截报告、超时都从这一行读」两格。判据正本在技能正文「一、取数」0 那一格；
+    # 改偏移要连正文、随书 CREDENTIAL_WINDOW 组与本文件的 --selftest 一起改。
     t_lo = db.local_window((start + dt.timedelta(hours=12)).strftime(fmt),
                            (midnight + dt.timedelta(hours=30)).strftime(fmt))
     tr = db.find("tasks", {"created_at": t_lo, "title": {"$regex": "自省|daily-review|日省|晨省"}},
@@ -1141,6 +1144,9 @@ def selftest():
     ok.append(len(_trs) == 1 and bool(re.search(_trs[0], "晨省只读：数 12-05 全天"))
               and bool(re.search(_trs[0], "每日自省复盘"))
               and not re.search(_trs[0], "用量读数：近 7 天三张表"))
+    # ---- 跑批凭据窗的两处偏移（左缘＝复盘日 12:00 是有意口径）：从本文件源码抠真，防「顺手放宽」漂移 ----
+    _tw = re.findall(r't_lo = db\.local_window\(\(start \+ dt\.timedelta\(hours=(\d+)\)\).*?\(midnight \+ dt\.timedelta\(hours=(\d+)\)\)', _trsrc, re.S)
+    ok.append(len(_tw) == 1 and _tw[0] == ("12", "30"))
     print("selftest %d/%d" % (sum(ok), len(ok)))
     return 0 if all(ok) else 1
 

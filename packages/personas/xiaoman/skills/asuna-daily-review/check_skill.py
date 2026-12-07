@@ -21,6 +21,7 @@
 2p. 交回那两块的全文（RETURN_PAGE1_FULLTEXT 组）：「最该小满看的三处」与「未决／未核」逐字全文进交回第 1 页，截短／摘句／只留条号／「其余同上」都算没交（RETURN_PAGE1 那组钉字面在不在，这组钉全不全）；
 2q. 闸认列的两把形状（GATE_COLUMN_SHAPES 组）＋拒词聚类量词（READOUT_REFUSE_CLUSTER_DAILY 组）：带「N 行」前缀的新形状与照抄底稿的旧形状都算认到列，只认一种＝整段列校验静默失效不算通过；拒词按「连着三天、每天各 ≥3 发」数，三日合计不算（旧量词原句进了反向名单）；
 2r. 跑批凭据词表认「晨省」（title_re_* 三枚）：anchors.py 圈「跑批凭据」的 tasks.title 正则必须带「晨省」（真字面 "$regex": "自省|daily-review|日省|晨省" 在位）、docstring 词表那一格在位、旧词表收尾形状 自省|daily-review|日省"}}, 不许回来（反向钉）；anchors --selftest 另加一例从 anchors.py 源码抠真正则，验「晨省只读」认、无关标题不认。来路：12-06 08:53 腿实测——旧词表只认 自省|daily-review|日省，12-05 两枚「晨省只读」的腿在窗内漏计。
+2s. 跑批凭据窗的左缘（CREDENTIAL_WINDOW 组四枚＋main() 里 anchors.py 源码四枚）：底稿「跑批凭据」那一行的窗＝复盘日 12:00 → 第三天 06:00，左缘卡在正午是有意口径（晨间那一趟复盘前一天，它的 task 归它所复盘那一天那行）；正文那一格在位、anchors.py 那两处真偏移抠真、旁边那行口径注释与 --selftest 抠真那一例在位，反向一枚拦「t_lo = db.local_window(start.strftime」（悄悄放宽到当日 00:00＝正文没改、两本账打架）。
 2n. 读数清单的条数不再写死：正文写「读数逐条」，条数看编号；正文出现「N 条读数」这类写死的条数就红。
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
@@ -449,6 +450,15 @@ READOUT_REFUSE_CLUSTER_DAILY = [
     ('v3_cluster_no_one_day_mask', '别拿一天 5 发冒充连着三天'),
 ]
 
+# 12-07 加（CREDENTIAL_WINDOW 组）：底稿「跑批凭据」那一行的窗——左缘卡在正午是有意口径（正文「一、取数」0 那一格）。
+# 行为没改（anchors.py 那两处偏移仍是 12／30），这组钉拦的是「下一次又把它当漏、顺手放宽」。
+CREDENTIAL_WINDOW = [
+    ('cred_window_head', '**底稿「跑批凭据」那一行的窗——左缘卡在正午是有意口径，别当漏**'),
+    ('cred_window_morning_filing', '归在**它所复盘那一天**的底稿这一行'),
+    ('cred_window_wrong_day_trap', '**那是读错了日子，不是没跑**'),
+    ('cred_window_no_casual_widen', '**不许顺手放宽**'),
+]
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
@@ -603,7 +613,8 @@ def main():
               RETURN_THIRD_PERSON, READOUT_UNCOVERED, READOUT_REFUSE_LEDGER,
               READOUT_REFUSE_CLUSTER, READOUT_ASKED_NUMBERS,
               FETCH_SECOND_PASS, RETURN_PAGE1_FULLTEXT,
-              GATE_COLUMN_SHAPES, READOUT_REFUSE_CLUSTER_DAILY):
+              GATE_COLUMN_SHAPES, READOUT_REFUSE_CLUSTER_DAILY,
+              CREDENTIAL_WINDOW):
         for name, token in group:
             check(name, token in body, token)
 
@@ -698,6 +709,17 @@ def main():
         check("title_re_chensheng_doc", "跑批凭据按 tasks.title 认自省任务，词表＝自省|daily-review|日省|晨省" in anchors_src,
               "anchors.py docstring 词表那一格不在")
         check("title_re_old_shape_gone", '自省|daily-review|日省"}},' not in anchors_src, "旧词表收尾形状又回来了")
+        # 12-07 加（CREDENTIAL_WINDOW 组的 anchors 侧）：窗的两处真偏移、旁边那行口径注释，反向一枚拦「悄悄放宽」
+        check("cred_window_left_edge_hours_12", "start + dt.timedelta(hours=12)" in anchors_src,
+              "anchors.py 跑批凭据窗左缘不再是复盘日 12:00（正文那一格与这枚钉要同批改）")
+        check("cred_window_right_edge_hours_30", "midnight + dt.timedelta(hours=30)" in anchors_src,
+              "anchors.py 跑批凭据窗右缘不再是第三天 06:00")
+        check("cred_window_comment_present", "随书 CREDENTIAL_WINDOW 组与本文件的 --selftest 一起改" in anchors_src,
+              "anchors.py 那处偏移旁边的有意口径注释不在")
+        check("cred_window_selftest_case", '_tw[0] == ("12", "30")' in anchors_src,
+              "anchors.py --selftest 里抠真跑批凭据窗偏移那一例不在（35 例靠它拦放宽）")
+        check("cred_window_no_silent_widen", "t_lo = db.local_window(start.strftime" not in anchors_src,
+              "左缘被悄悄放宽到复盘日 00:00：正文那一格没改＝两本账打架")
     for script in scripts:
         try:
             with open(os.path.join(HERE, script), "rb") as handle:

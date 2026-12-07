@@ -15,6 +15,7 @@ inpaint 两条已知限制、「身体与特写的措辞」那一节；派图纸
 2026-11-28 D1 改名过渡（正本 intake.json version 1 把 `image_artifacts_from_program` 对我改叫「你能发的图」）：正文首提处并写两名；attach_context_offer 拆两枚（新名＋旧代码名，过渡期都要，过渡关再收）；「清单缺席」那格里 `attach_image` 工具也不出现的半句删（退役已在 active 包证实），钉改钉「清单块不出现＝这一轮不能发图」。
 2026-11-29 过渡关收纯新名（D1 改名过渡收口：此刻我这份通知里所有块名都是新名，并写留着只会误导下次的我）：正文 322 与 364 括号里的旧代码名去掉（那两行只是在称呼这块），437 那格改写成「代码里叫 `session_class`」（那格要拿旧代码名去 `src/` 对东西，所以保留 X）；上面第 5 行的并写跟着去掉；`attach_context_offer` 换成 `attach_context_offer_first_mention_pure_new_name`（钉正文首提处那句纯新名整字面），旧代码名 `image_artifacts_from_program` 与 `session_class` 进 STALE_CLAIMS（不带反引号裸写回散文才红，反引号里的代码引用不算）；断言条数只增不减。
 
+12-07 补两格（「本机已有那张图怎么进可发清单」那一节，REGISTER_SECTION 加六枚字面钉）：① 自检裁块（按盘上路径 `read_image`）每块各占一行登记，会把整张成品挤出「新的在前、一轮最多 6 张」那把尺；`read_image` 读已登记的 `blob-…` 不新增行、不动 `created_at`⇒ 补救＝拿同一个文件 `register_imported_image` 重登记一次、不是重画，且登记那一趟不许再跑裁块；② 同一份字节登记两次＝两枚 id，sha 可同可不同（剥不剥取决于登记走 `register_imported_image` 还是 `BlobStore.put`、以及那份字节里有没有文字块），交回成品把盘上 sha 与库行 sha 并排写、各标来源。
 同目录脚本能不能编译、SKILL.md 与同目录脚本的换行是不是 LF（读字节数 CR，文本模式那把尺看不见 CR）。
 
 2026-10-05 起改口径：QQ 私聊发图是那一轮调用 `attach_image` 工具（DECIDE 阶段与它的 `attach`
@@ -711,7 +712,15 @@ REGISTER_SECTION = [
     # 11-27：read_image 视频取帧那一支（PULLED、存 7 天、不算我画的）
     ("reg_frame_prefix", "frame:<ref>:<ms>"),
     ("reg_frame_not_hers", "也不算我画的"),
+    # 12-07 补两格（自检裁块挤出成品／同一份字节两次登记的两本 sha 账）：只钉列出的这些字面，同格其余字面被删不红。
+    ("reg_crop_blocks_take_slots", "自检裁块每块各占一行登记"),
+    ("reg_path_read_registers_each", "每一块都新登记一行"),
+    ("reg_read_by_id_no_new_row", "不 `put`、不新增行、不动那行的 `created_at`"),
+    ("reg_reregister_no_recrop", "登记那一趟不许再跑裁块"),
+    ("reg_two_ids_sha_may_differ", "两枚 id，sha 可以不同"),
+    ("reg_which_sha_to_report", "并排写、各标来源"),
 ]
+
 
 
 def register_section_slice(body):

@@ -126,3 +126,27 @@ and her data root on 2026-12-07, by `find` on their paths:
 - **References:** RUNTIME_API.md's self-development section says how long a frozen copy lives.
 - **Landing:** with `land.py` and a Host restart (a core JavaScript change). The start's sweep is checked by counting
   the frozen folders after the start.
+
+## 8. Her reading (2026-12-07, delivery 0799)
+
+- **A launcher fallback after the start's sweep.** Could the copy it returns to be gone? No:
+  - the launcher returns only one step, to `projects[id].previous` (`tools/asuna-launch.mjs` from line 211);
+  - the sweep always keeps that copy, and the package file inside it.
+  - Nothing returns further back by itself. Going further back is a new publication, which freezes again from the
+    candidate.
+- **"The newest five" counts by folder time**, so it may not hold the one she wants. It is a margin, not the safety;
+  the safety is the named set above.
+- **A read-only rehearsal on her data** (2026-12-07 14:45):
+
+  | Project | Copies | Kept | Note |
+  |---|---|---|---|
+  | `xiaoman` | 217 | 5 | both named copies among them |
+  | `core` | 44 | 5 | runs from the installed profile |
+  | `napcat-qq` | 15 | 5 | runs from the installed profile |
+
+  261 copies would be removed.
+- **She uses no old frozen copy.** Her runtime reads the one `activation.json` names, and her measuring scripts do not
+  read the frozen folder. She marked her 12-06 measurement of it as history.
+- **She withdrew her ask to move the pictures.** No write path is needed, and nothing is queued after ADR-123.
+- **The owner's concern changed how she sorts her own folders.** She now asks whether she will still recognise and
+  need a thing, not how big it is.

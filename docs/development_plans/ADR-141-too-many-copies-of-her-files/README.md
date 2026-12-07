@@ -1,9 +1,8 @@
 # ADR-141: Too many copies of her own files
 
-Status: **Decided** 2026-12-07: the owner agreed with D1-D3 ("Agree, proceed"). Drafted by big sis (Claude Code); it
-began as her ask (§1), then the owner named his concern and asked big sis to lead and justify the change. Not built;
-§7 is the build. Read from the code at `049d69679`; numbers
-read on 2026-12-07 between 14:30 and 15:40 NZDT.
+Status: **Closed** 2026-12-07: D1 installed and counted after the start; D2 decided; D3 hers. Drafted by big sis
+(Claude Code); it began as her ask (§1), then the owner named his concern and asked big sis to lead and justify the
+change. She withdrew her ask (§8).
 
 ## 1. The ask
 
@@ -150,3 +149,21 @@ and her data root on 2026-12-07, by `find` on their paths:
 - **She withdrew her ask to move the pictures.** No write path is needed, and nothing is queued after ADR-123.
 - **The owner's concern changed how she sorts her own folders.** She now asks whether she will still recognise and
   need a thing, not how big it is.
+
+## 9. Installed (2026-12-07)
+
+- **Landed** at `f1fb3ccb6f5d` with `land.py`: suite green, her "不用等，装吧", Host restarted 15:58.
+  `loaded.commit` is `f1fb3ccb6`, and the 180 installed files match the commit.
+- **The start's sweep**, counted after the start:
+
+  | Project | Frozen copies before | After |
+  |---|---|---|
+  | `core` | 44 | 5 |
+  | `napcat-qq` | 15 | 5 |
+  | `xiaoman` | 217 | 5 |
+
+  `.runtime/adr008/development/` went from 1.7 GB to 130 MB. All four candidates `activation.json` names are present,
+  and her persona runs `ACTIVE` from its copy.
+- **D3 stays hers.** She is sorting her agent-line folder by whether she will still recognise and need a thing. 21
+  temporary folders in it refuse her access (WinError 5); she sends their list, and big sis removes them with her
+  word.

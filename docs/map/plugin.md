@@ -219,6 +219,7 @@ Her web_fetch, underneath (ADR-026 §6): one fetch provider on DSH's web seam. A
 Minimal publication floor, deliberately independent of the business worker. Immutable artifacts run; authorized source candidates remain writable.
 
 - def `name`
+- def `KEEP_FROZEN`
 - def `initialize`
 - def `resolve`
 - def `apply`
@@ -226,6 +227,8 @@ Minimal publication floor, deliberately independent of the business worker. Immu
   - `setCoreProbe` — Core lends the floor a settings check for a core candidate's worker (see prepare).
   - `setPersonaProbe` — Core lends the floor its running worker's reading of a persona package (see prepare).
   - `selected` — The selection record (activation.json): each project's published selection (`projects`) and the one that last ran (`active`).
+  - `sweepFrozen` — A project's frozen copies that nothing needs, removed (ADR-141): kept are those activation.json names (the selected and the active entry, and the previous of each) and the newest KEEP_FROZEN.
+  - `sweepAll` — sweepFrozen for every project that has frozen copies: at each Host start.
   - `effective` — What runs for a project now: its selection once installed (APPLIED or ACTIVE), else the one that last ran.
   - `workerPath` — The worker's Python package: the core selection's, else this package's own.
   - `skillPaths` — The persona package's skill folders, from its selected artifact.

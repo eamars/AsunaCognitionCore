@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Context } from '@deepseek-ai/cordis';
 import LocalSpillStore from '@deepseek-ai/dsh-spill-local';
-import { PublicationFloor } from '../src/floor.js';
+import { KEEP_FROZEN, PublicationFloor } from '../src/floor.js';
 import { CognitionCore } from '../src/index.js';
 import { asunaLogExporter } from '../src/log-sink.js';
 import { readSpill } from '../src/spill.js';
@@ -639,4 +639,50 @@ test('a path the repository ignores is neither published nor committed, and the 
   const refused = await floor.call('development_publish', { reason: '再改' }, {}, her);
   assert.ok(refused.commit_error !== undefined && refused.commit === undefined, JSON.stringify(refused));
   assert.equal(git('diff', '--cached', '--name-only').trim(), '');
+});
+
+// ADR-141: a frozen copy ends when nothing needs it.
+async function frozenCopies(floor, project, count) {
+  const dir = path.join(floor.base, 'development', project, 'frozen');
+  for (let i = 0; i < count; i++) {
+    const folder = path.join(dir, 'f' + i); await fs.mkdir(folder, { recursive: true });
+    await fs.writeFile(path.join(folder, 'package.json'), '{}');
+    const at = new Date(Date.UTC(2026, 9, 1 + i)); await fs.utimes(folder, at, at);     // f0 oldest
+  }
+  return dir;
+}
+
+test('the sweep keeps the frozen copies activation names and the newest five, and removes the rest', async t => {
+  await fs.mkdir(path.resolve('.runtime/adr008'), { recursive: true });
+  const workspace = await fs.mkdtemp(path.resolve('.runtime/adr008/frozen-sweep-probe-'));
+  t.after(() => fs.rm(workspace, { recursive: true, force: true }));
+  const floor = new PublicationFloor({ dataRoot: workspace, defaultProject: 'persona', projects: [] });
+  const dir = await frozenCopies(floor, 'persona', 10);
+  await fs.mkdir(path.dirname(floor.activationFile), { recursive: true });
+  await fs.writeFile(floor.activationFile, JSON.stringify({
+    projects: { persona: { candidate: 'f0', previous: { candidate: 'f1' } } },
+    active: { persona: { candidate: 'f2', previous: { candidate: 'f1' } } } }));
+  assert.equal(KEEP_FROZEN, 5);
+  assert.deepEqual((await floor.sweepFrozen('persona')).sort(), ['f3', 'f4']);
+  assert.deepEqual((await fs.readdir(dir)).sort(), ['f0', 'f1', 'f2', 'f5', 'f6', 'f7', 'f8', 'f9']);
+  assert.deepEqual(await floor.sweepFrozen('persona'), []);                        // a second sweep finds nothing
+  assert.deepEqual(await floor.sweepAll(), { persona: [] });
+});
+
+test('a publication keeps its new frozen copy and sweeps the old ones past the margin', async t => {
+  await fs.mkdir(path.resolve('.runtime/adr008'), { recursive: true });
+  const workspace = await fs.mkdtemp(path.resolve('.runtime/adr008/frozen-publish-probe-'));
+  t.after(() => fs.rm(workspace, { recursive: true, force: true }));
+  const source = path.join(workspace, 'source'); await fs.mkdir(source);
+  await fs.writeFile(path.join(source, 'package.json'), JSON.stringify({ name: '@asuna/probe', version: '0.0.0', files: ['README.md'], type: 'module' }));
+  await fs.writeFile(path.join(source, 'README.md'), 'Before');
+  const floor = new PublicationFloor({ dataRoot: workspace, defaultProject: 'persona', projects: [{ id: 'persona', root: source, format: 'package' }] });
+  await floor.call('development_write', { path: 'README.md', text: 'After', overwrite: true });
+  const dir = await frozenCopies(floor, 'persona', 8);
+  const result = await floor.call('development_publish', { reason: 'frozen sweep probe' });
+  assert.equal(result.state, 'APPLIED', JSON.stringify(result));
+  const left = await fs.readdir(dir);
+  assert.ok(left.includes(result.candidate), 'the new copy stays');
+  assert.equal(left.length, KEEP_FROZEN);
+  assert.deepEqual(left.filter(name => name !== result.candidate).sort(), ['f4', 'f5', 'f6', 'f7']);
 });

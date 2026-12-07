@@ -17,6 +17,8 @@ const hash = data => createHash('sha256').update(data).digest('hex');
 const excluded = new Set(['.runtime', '.venv', '.git', 'node_modules', '__pycache__', '.pytest_cache', 'reports', '.tmp']);
 // The floor and everything it imports (ADR-011 §6.4): persona.js and channel.js for floor.js,
 // settings.js for recovery.js. A publication can never replace what keeps the Host bootable.
+// The frozen copies a project keeps beyond those activation.json names (ADR-141): a margin for going back.
+export const KEEP_FROZEN = 5;
 const FLOOR_FILES = ['floor.js', 'recovery.js', 'persistence.js', 'persona.js', 'channel.js', 'settings.js', 'paths.js'];
 // The launcher runs the packer and installer on every start (owner 2026-10-07), so they are the floor too.
 const protectedPaths = new Set(['start-asuna.cmd', 'start-asuna.sh', 'tools/asuna-launch.mjs',
@@ -250,6 +252,36 @@ export class PublicationFloor {
 
   /** The selection record (activation.json): each project's published selection (`projects`) and the one that last ran (`active`). */
   async selected() { return json(this.activationFile, { projects: {}, active: {} }); }
+
+  /** A project's frozen copies that nothing needs, removed (ADR-141): kept are those activation.json names (the
+   *  selected and the active entry, and the previous of each) and the newest KEEP_FROZEN. A folder that cannot be
+   *  removed stays for the next sweep. Returns the names removed. */
+  async sweepFrozen(projectId) {
+    const dir = path.join(this.base, 'development', projectId, 'frozen');
+    const names = await fs.readdir(dir).catch(() => []);
+    const selected = await this.selected();
+    const named = new Set([selected.projects?.[projectId], selected.active?.[projectId]]
+      .flatMap(entry => entry ? [entry.candidate, entry.previous?.candidate] : []).filter(Boolean));
+    const dated = await Promise.all(names.map(async name =>
+      ({ name, at: (await fs.stat(path.join(dir, name)).catch(() => null))?.mtimeMs ?? Infinity })));
+    const newest = new Set(dated.sort((a, b) => b.at - a.at).slice(0, KEEP_FROZEN).map(entry => entry.name));
+    const removed = [];
+    for (const { name } of dated) {
+      if (named.has(name) || newest.has(name)) continue;
+      const done = await fs.rm(path.join(dir, name), { recursive: true, force: true, maxRetries: 2 })
+        .then(() => true, () => false);
+      if (done) removed.push(name);
+    }
+    return removed;
+  }
+
+  /** sweepFrozen for every project that has frozen copies: at each Host start. */
+  async sweepAll() {
+    const projects = await fs.readdir(path.join(this.base, 'development')).catch(() => []);
+    const removed = {};
+    for (const id of projects) removed[id] = await this.sweepFrozen(id).catch(() => []);
+    return removed;
+  }
 
   /** What runs for a project now: its selection once installed (APPLIED or ACTIVE), else the one that last ran. */
   async effective(id) {
@@ -562,6 +594,7 @@ export class PublicationFloor {
     if (previous) { const { previous: _older, boots: _boots, ...kept } = previous; value.previous = kept; }
     if (same) { value.activated_at = value.published_at; selected.active[project.id] = value; }
     selected.projects[project.id] = value; await atomic(this.activationFile, selected);
+    await this.sweepFrozen(project.id).catch(() => []);      // ADR-141: the new copy is named now, so it stays
     // Updating authorized source does not alter the already loaded artifact.
     for (const name of deleted) await fs.unlink(path.join(project.source, name));
     for (const name of changed) { const target = path.join(project.source, name);
@@ -777,5 +810,6 @@ export function apply(ctx, config = {}) {
   const floor = new PublicationFloor(config, dataRoot(ctx, config));
   // DSH's own sandbox, when the Host mounts one (development_run).
   floor.sandbox = () => { try { return ctx.get('sandbox'); } catch { return undefined; } };
+  floor.sweepAll().catch(() => {});      // ADR-141: the copies nothing needs, cleared at each start, not awaited
   ctx.provide('asunaFloor', floor);
 }

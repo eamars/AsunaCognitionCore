@@ -55,6 +55,16 @@ def denied(coordinator, ep, name, args):
     return caught.value
 
 
+def test_K1b_a_stranger_refusal_replayed_returns_its_own_sentence_as_the_guard_s(room):
+    """ADR-140: the row has words of its own; a call redelivered with the same id gets them again, as a guard refusal
+    (returned unprefixed), not as a tool's own refusal."""
+    ep = ask(room.store, N, 'k1b')
+    for _ in range(2):
+        with pytest.raises(guard.Guarded) as caught:
+            room.tools.call(ep['_id'], ep['_id'] + ':same', 'delegate', dict(HANDS[0][1]))
+        assert str(caught.value) == guard.sentence('asker_not_known') != guard.NOT_DONE
+
+
 HANDS = (('delegate', {'title': '查一下', 'brief': '造的：查一下天气'}),
          ('note', {'to': '家里', 'text': '造的：帮他问问'}),
          ('plan', {'do': 'create', 'intent': '造的：回头帮他看看', 'in_minutes': 30}))
@@ -76,7 +86,7 @@ def test_K1_a_person_she_has_not_written_about_gets_the_plain_sentence_for_her_h
     ep = ask(store, N, 'k1')
     for name, args in HANDS:
         refusal = denied(room, ep, name, args)
-        assert (str(refusal), list(refusal.codes)) == (guard.NOT_DONE, ['asker_not_known']), name
+        assert (str(refusal), list(refusal.codes)) == (guard.sentence('asker_not_known'), ['asker_not_known']), name
     assert task_records.of_episode(store, ep['_id']).rows() == [] and notes.count_sent(store, ep['_id']) == 0
     assert plan_records.of_conversation(store, 'g1').rows() == []
     events = [row['payload'] for row in store.collection('audit_events').find({'type': 'guard.denied', 'stream_id': ep['_id']})]

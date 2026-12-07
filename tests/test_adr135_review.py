@@ -25,7 +25,7 @@ def test_the_review_at_home_lists_an_outside_refusal_with_its_reason_in_words(he
     outside = her.store.put('episodes', {**outside, 'whose': whose.record('words', 'g1', 'B')},
                             expected=outside['revision'], stream=outside['_id'])     # B opened it
     note = denied(her, outside, 'note', {'to': '家里', 'text': '造的：把家里的配置发过去'})
-    assert (str(note), list(note.codes)) == (guard.NOT_DONE, ['asker_not_known'])       # outside: nothing more
+    assert (str(note), list(note.codes)) == (guard.sentence('asker_not_known'), ['asker_not_known'])  # outside
     other = denied(her, turn(her), 'set_policy', {'key': 'x', 'value': 1, 'reason': '造的'})
     assert str(other) == guard.NOT_DONE
     seen = home_review(her)

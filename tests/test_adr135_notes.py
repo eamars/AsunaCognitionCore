@@ -99,7 +99,7 @@ def test_N3_a_turn_someone_opened_has_no_note_of_her_own_account(home):
     for n, args in enumerate(({'to': '家里', 'text': '造的：帮忙'}, {'to': '家里', 'text': '造的：记一下', 'for': '我自己'})):
         with pytest.raises(Refused) as caught:
             note(home, ep, args, n)
-        assert (str(caught.value), list(caught.value.codes)) == (guard.NOT_DONE, ['asker_not_known'])
+        assert (str(caught.value), list(caught.value.codes)) == (guard.sentence('asker_not_known'), ['asker_not_known'])
     assert notes.count_sent(home.store, ep['_id']) == 0
 
 

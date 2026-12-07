@@ -13,6 +13,8 @@ from .role_tools import Refused
 
 NOT_DONE = '这一步没有做：这一拍不要换个说法再做这件事。'
 HARMFUL = '这一步没有做：它可能对你或主人有安全或隐私风险。不要换个说法、换个时间或换个地方再做这件事。'
+# A row with words of its own (ADR-140); every other row gets NOT_DONE.
+SENTENCES = {'asker_not_known': '这一步没有做。不要重试，也不要换个时间或地方再做。如果你已经答应了，跟对方说做不了。'}
 LIMIT = 3                                     # sentences in one turn, after which nothing more is evaluated
 UNTOUCHED = ('speak', 'end_turn')             # speaking and ending the turn are never stopped by the limit
 LIMITED = 'limit'                             # the audit code of a call after the limit
@@ -23,8 +25,18 @@ class Guarded(Refused):
     """A call of hers the guard did not allow, in an outside turn: its words are the sentence, its code the row's."""
 
     def __init__(self, code, rule):
-        super().__init__(NOT_DONE, [code])
+        super().__init__(sentence(code), [code])
         self.code, self.rule = code, rule
+
+
+def sentence(code):
+    """The words a refusal with this code returns outside."""
+    return SENTENCES.get(code, NOT_DONE)
+
+
+def guard_sentence(text):
+    """Whether a recorded refusal's words are one of the guard's sentences."""
+    return text == NOT_DONE or text in SENTENCES.values()
 
 
 class TaskGuarded(Exception):

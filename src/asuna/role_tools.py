@@ -1743,7 +1743,7 @@ class RoleTools:
             if done.get('code') in (CALLS_OVER, STOPPED_CODE):
                 return self._local(ep, {'ended': done['refused']}), True
             if done.get('refused'):
-                if done['refused'] == guard.NOT_DONE:
+                if guard.guard_sentence(done['refused']):
                     raise guard.Guarded(done.get('code') or guard.LIMITED, 'replayed')
                 raise Refused(done['refused'], [done.get('code') or 'CALL_REPLAYED'])
             return self._local(ep, done['result']), bool(done.get('conclude'))
@@ -1895,7 +1895,8 @@ class RoleTools:
         guard.record(self.store, ep, code, rule, name, args, sentence=outside, call=call_id)
         if not outside:
             return
-        self._record(ep['_id'], call_id, name, args, refused=guard.NOT_DONE, code=code, called_as=called_as, olds=olds)
+        self._record(ep['_id'], call_id, name, args, refused=guard.sentence(code), code=code, called_as=called_as,
+                     olds=olds)
         self.coordinator._update(self._fresh(ep), **{guard.COUNT: sentences + 1})
         raise guard.Guarded(code, rule)
 

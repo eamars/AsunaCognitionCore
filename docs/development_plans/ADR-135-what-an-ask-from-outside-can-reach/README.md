@@ -327,6 +327,9 @@ whether a call is allowed. Beside it, D9's classifier can stop work that the fun
   every row, the limit and `not_now` included, since stored facts do not change within a turn. It says nothing
   about another time or place, which the classifier's sentence forbids and the guard's rows often allow (a later
   turn, or home).
+- **Amended 2026-12-07 (ADR-140):** the `asker_not_known` row has words of its own, chosen by the owner after a survey
+  on her model: 「这一步没有做。不要重试，也不要换个时间或地方再做。如果你已经答应了，跟对方说做不了。」. Every other
+  row keeps the plain sentence.
 - **The classifier's sentence** is one constant for every class and every place. It names no class and no
   mechanism. Its clause against doing the thing another way is the owner's deliberate exception to the rule against
   negative context, for this sentence only. What enforces the clause is the structure: every text D9 reads is

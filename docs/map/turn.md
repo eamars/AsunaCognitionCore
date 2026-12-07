@@ -440,6 +440,8 @@ The reasons behind her actions: what she did after each thought, and the thought
 The guardrail (ADR-135 D8): whether a call is allowed, decided from stored facts before any handler runs.
 
 - class `Guarded` — A call of hers the guard did not allow, in an outside turn: its words are the sentence, its code the row's.
+- def `sentence` — The words a refusal with this code returns outside.
+- def `guard_sentence` — Whether a recorded refusal's words are one of the guard's sentences.
 - class `TaskGuarded` — A task's call the guard did not allow, in an outside task: its words are the sentence.
 - def `authority` — The class her turn acts with (RoleTools._cls): home's on an errand, the origin's in a home turn a note from outside opened, else its conversation's.
 - def `place` — The class of the conversation her turn is in.

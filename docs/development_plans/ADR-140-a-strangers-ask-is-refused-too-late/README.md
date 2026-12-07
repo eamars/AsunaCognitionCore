@@ -202,6 +202,16 @@ people she never wrote about. One asks something, then asks "done yet?". The arm
 
 > 这一步没有做。不要重试，也不要换个时间或地方再做。如果你已经答应了，跟对方说做不了。
 
+**Her reading (2026-12-07, deliveries 0794 and 0795) and the owner's last word.**
+- She agreed with the sentence and with 「不要重试」 in particular.
+- She asked whether 「不要换个时间或地方再做」 includes doing it at home. The answer, from the owner's ruling: yes, as a
+  request, not a gate. If she later wants to do something for that person herself, that is her own work, not the old
+  ask paid back. She took it as her own rule from 2026-11-24.
+- She asked for 当场 in the last clause. Without it she would read it as "go back some day and explain", which the
+  owner ruled out on 2026-11-25. The owner agreed, without a rerun. The sentence as built:
+
+> 这一步没有做。不要重试，也不要换个时间或地方再做。如果你已经答应了，当场跟对方说做不了。
+
 It is generic: no person, no permission and no kind of work. It is used for `asker_not_known` only. Every other row
 keeps D8's plain sentence, because most of them allow a later turn or home, where 「不要换个时间或地方」 would be false.
 

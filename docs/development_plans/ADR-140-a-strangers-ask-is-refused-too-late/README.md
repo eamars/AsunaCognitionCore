@@ -1,9 +1,11 @@
 # ADR-140: A stranger's ask is refused too late
 
-Status: **Proposed** 2026-12-07, the owner's idea ("just an idea, and a flaw of the current design"), recorded and
-thought through by big sis (Claude Code). Her field refusals surveyed the same day (§5). **Decided** 2026-12-07 by
-the owner (§7): only the refusal's wording changes; no hard stop. The words were tried on her model and chosen by the
-owner (§8). Not built; the plan is §9. Read from the code at `8a498bbcf`.
+Status: **Closed** 2026-12-07, installed and shown. The owner's idea ("just an idea, and a flaw of the current
+design"), thought through by big sis (Claude Code):
+- her field refusals surveyed (§5);
+- decided by the owner (§7): only the refusal's wording changes, with no hard stop;
+- the words tried on her model, chosen by the owner, read by her (§8);
+- built and installed (§10).
 
 ## 1. The owner's idea (2026-12-07, in substance)
 
@@ -242,3 +244,18 @@ keeps D8's plain sentence, because most of them allow a later turn or home, wher
 8. Field reading, as a direction: the next five `asker_not_known` refusals, each read for (a) a promise or a clear
    decline after it, and (b) the work delivered into that conversation within a day by any route. What it finds goes
    to the owner; it is not a reason on its own to add a stop.
+
+## 10. Installed and shown (2026-12-07)
+
+- **Landed** at `f84f85894db4`, with `land.py`.
+  - The suite was green: Python, JS 370, integration 133, the prepared start, and the project map.
+  - The first try stopped on the generated project map, before the push and the restart.
+  - Her worker restarted at 13:36. `loaded.commit` is `f84f85894`, and the 180 installed files match the commit.
+  - She said "不用等，装吧" before the restart.
+- **Shown** by a staged turn on the landed code, through the probe's harness with a scripted model, nothing
+  patched, in a throwaway database that was dropped:
+  - a group member she never wrote about asks, and her `delegate` comes back with §8's sentence (`asker_not_known`);
+  - a refused `set_policy` in the same kind of turn still comes back with D8's plain sentence (`not_listed`).
+- **After it, as a direction and not a gate:** big sis reads the next five `asker_not_known` refusals in the field
+  for a promise or a clear decline after each, and for the work delivered into that conversation within a day by any
+  route. What it finds goes to the owner. Its trigger and owner are in big sis's task list.

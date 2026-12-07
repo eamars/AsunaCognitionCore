@@ -1,7 +1,8 @@
 # ADR-141: Too many copies of her own files
 
-Status: **Proposed** 2026-12-07, drafted by big sis (Claude Code). It began as her ask (§1). The owner then named
-his concern and asked big sis to lead and justify the change. Not built. Read from the code at `049d69679`; numbers
+Status: **Decided** 2026-12-07: the owner agreed with D1-D3 ("Agree, proceed"). Drafted by big sis (Claude Code); it
+began as her ask (§1), then the owner named his concern and asked big sis to lead and justify the change. Not built;
+§7 is the build. Read from the code at `049d69679`; numbers
 read on 2026-12-07 between 14:30 and 15:40 NZDT.
 
 ## 1. The ask
@@ -102,3 +103,26 @@ and her data root on 2026-12-07, by `find` on their paths:
   package still starts from its copy.
 - After the install, her data root counts about 21 frozen copies.
 - D3 is hers and is not a closing condition.
+
+## 7. The build (D1)
+
+- `packages/cognition-core/src/floor.js`:
+  - `PublicationFloor.sweepFrozen(projectId)` removes the project's folders under
+    `<floor state>/development/<project>/frozen/`. It keeps:
+    - every folder `activation.json` names: `projects[id].candidate`, `active[id].candidate` and the `previous`
+      candidate of each;
+    - the newest `KEEP_FROZEN` = 5 folders by modification time.
+
+    A folder whose removal fails stays for the next sweep. The sweep returns what it removed, and never throws into
+    a publication.
+  - `sweepAll()` runs it for every project folder.
+- **When it runs:**
+  - in `publish`, after the selection is written: the new copy is then named, so it is never removed;
+  - in `apply`, once at every Host start, without waiting: this clears the copies made before the install.
+- **Tests** (`packages/cognition-core/test/publication.test.js`):
+  - folders named by `activation.json` survive however old they are;
+  - of the others, only the newest five survive;
+  - a publication leaves the new copy and the kept set.
+- **References:** RUNTIME_API.md's self-development section says how long a frozen copy lives.
+- **Landing:** with `land.py` and a Host restart (a core JavaScript change). The start's sweep is checked by counting
+  the frozen folders after the start.

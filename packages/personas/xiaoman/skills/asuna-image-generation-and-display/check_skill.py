@@ -16,6 +16,7 @@ inpaint 两条已知限制、「身体与特写的措辞」那一节；派图纸
 2026-11-29 过渡关收纯新名（D1 改名过渡收口：此刻我这份通知里所有块名都是新名，并写留着只会误导下次的我）：正文 322 与 364 括号里的旧代码名去掉（那两行只是在称呼这块），437 那格改写成「代码里叫 `session_class`」（那格要拿旧代码名去 `src/` 对东西，所以保留 X）；上面第 5 行的并写跟着去掉；`attach_context_offer` 换成 `attach_context_offer_first_mention_pure_new_name`（钉正文首提处那句纯新名整字面），旧代码名 `image_artifacts_from_program` 与 `session_class` 进 STALE_CLAIMS（不带反引号裸写回散文才红，反引号里的代码引用不算）；断言条数只增不减。
 
 12-07 补两格（「本机已有那张图怎么进可发清单」那一节，REGISTER_SECTION 加六枚字面钉）：① 自检裁块（按盘上路径 `read_image`）每块各占一行登记，会把整张成品挤出「新的在前、一轮最多 6 张」那把尺；`read_image` 读已登记的 `blob-…` 不新增行、不动 `created_at`⇒ 补救＝拿同一个文件 `register_imported_image` 重登记一次、不是重画，且登记那一趟不许再跑裁块；② 同一份字节登记两次＝两枚 id，sha 可同可不同（剥不剥取决于登记走 `register_imported_image` 还是 `BlobStore.put`、以及那份字节里有没有文字块），交回成品把盘上 sha 与库行 sha 并排写、各标来源。
+12-09 并一格＋收三处旧口（凭据＝12-07 21:36 本机私聊那一发，12-09 当拍从库 `artifacts`／`messages`／`episodes` 三本账现读）：「清单不是穷尽」写进「本机已有那张图…」那一节（发图直接拿登记回执里的 `artifact_id`，不为等清单刷新压图、不加派确认，被拒才回清单）；「清单缺席＝这一轮不能发图」那几处旧口收成只管「外面」与「外面托、家里办」两栏。REGISTER_SECTION 加五枚钉，另开 LIST_GATE_SCOPE 四枚（押 prose）。
 同目录脚本能不能编译、SKILL.md 与同目录脚本的换行是不是 LF（读字节数 CR，文本模式那把尺看不见 CR）。
 
 2026-10-05 起改口径：QQ 私聊发图是那一轮调用 `attach_image` 工具（DECIDE 阶段与它的 `attach`
@@ -719,8 +720,25 @@ REGISTER_SECTION = [
     ("reg_reregister_no_recrop", "登记那一趟不许再跑裁块"),
     ("reg_two_ids_sha_may_differ", "两枚 id，sha 可以不同"),
     ("reg_which_sha_to_report", "并排写、各标来源"),
+    # 12-09 补「清单不是穷尽」那一格（同属「本机已有那张图…」那一节）：只钉列出的这些字面，同格其余字面被删不红。
+    ("reg_list_not_exhaustive", "清单不是穷尽（12-07 21:36 那一发"),
+    ("reg_send_from_register_receipt", "照抄登记回执里那串"),
+    ("reg_no_press_for_list_refresh", "不要为「等清单刷新」压着图不发"),
+    ("reg_first_reject_back_to_list", "才回当拍清单里另挑"),
+    ("reg_outside_id_send_not_tested", "拿回执 id 硬发行不行，这一发没验"),
 ]
 
+
+
+# 12-09：「清单闸只对两栏生效」那一族收窄句（正文三处：判据那一格、已知坑「清单缺席」那一格、「还没实测的」那一格）。
+# 12-07 21:36 本机私聊那一发：登记回执带 id、当拍清单没那块，picture 仍 DELIVERED ⇒ 「不在清单里就被退」只对「外面」成立。
+# 最后一枚是会到期那一类：哪天逐行回读了 agent 线那些出站行，那句就该改写、这枚钉跟着换字面（设计好的提醒，不是自检坏了）。
+LIST_GATE_SCOPE = [
+    ("pin_list_gate_outside_only", "这一句只管「外面」和「外面托、家里办」两栏"),
+    ("pin_home_send_without_list_block", "清单块整块没出现仍发出去了"),
+    ("pin_blanket_claim_is_outside_ruler", "这一句是外面那一栏的尺"),
+    ("pin_agent_line_rows_not_reread", "没逐行回读"),
+]
 
 
 def register_section_slice(body):
@@ -1236,6 +1254,9 @@ def main():
     # 那一节是讲「怎么把已有图送进清单」的，出现盘符开头的绝对路径就是越界（包要发出去）
     check("register_no_absolute_image_path", not ABSOLUTE_IMAGE.search(reg_section),
           "「本机已有那张图…」那一节里有盘符开头的绝对路径")
+    # 12-09：那一族收窄句（押在 prose 上，反引号里的引用不算）。
+    for name, token in LIST_GATE_SCOPE:
+        check(name, token in prose, token)
 
 
     # 官方定妆里的黑发配方（2026-10-27 补）：节标题＋节内五条字面。标题被删 → 切片为空 → 一起红。

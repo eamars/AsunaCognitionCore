@@ -484,7 +484,7 @@ DECIDE 阶段已退役：那一轮发图是 speak 的 picture part（`attach_ima
 适配器用 OneBot `base64://` data URI 发图（私聊和群一样），源码里明写「NOT yet verified
 against a real client」。说「QQ 那边已经能看到图了」要有依据：平台侧回读或对方本人确认，回执本身不算。
 - 家里本机私聊与两条 agent 线那一轮的 picture part：这一版写的只有装完那一行（loaded.commit 816e825ea84f）给的口径，
-  我这一趟没在本机真发过一张图，也没读过那一轮「你能发的图」那块长什么样（未核实）。家里那条道的出站大小
+  12-07 21:36 本机私聊那一发是真发出去了、那一拍清单块整块没出现（两本账读数在「本机已有那张图怎么进可发清单」里「清单不是穷尽」那一格），所以那块长什么样我仍没逐字读过（未核实）；agent 线那一轮我只数到库里有带 `attachment` 的出站行（那一处 4 行），没逐行回读。家里那条道的出站大小
   另走 8 MiB 那一把尺（`MAX_ATTACHMENT_BYTES`，名与数照装的那版那一行抄，本轮没实测）；「实测补格」里「超过约 1 MB 先压小」
   那一格管的是 QQ 那条道，别拿它当本机的线。
 
@@ -985,9 +985,12 @@ outbound_media.register_imported_image(store, scope_key, data, source="integrati
 ### 判据：`read_image` 按路径看过 ≠ 它在可发清单里
 - 按**路径**读盘上的图时，`vision.py` 的 `path_image` 也会登记一条，但来源前缀是 `file:<路径>`、scope 是**那个任务自己的** scope —— 它不算我做的图。
 - **但图那一口确实登记出来了**：按路径读盘上的图走的是 image 那一口（`vision.py:path_image` 把字节按 image 存进去），回执带 `pulled_via: local_file`，图口 id 就在同一条回执的 `blob_artifact`；家里那一拍 `speak` 不先过清单，认的就是这串。对照着看：**`offer_file` 按 `path` 登记的那一份是文件口**（`outbound_files.py:register` 落库写死 kind=`file`），picture 引它会撞 `ATTACHMENT_NOT_AN_IMAGE`；`offer_file` 只有带 `artifact_id` 指一张已登记成 image 的图，才走 picture 那一支（`outbound_files.py:offer_stored` 按那行的 kind 分）。⇒ 派图活的纸第 10 条照这个写死。
-- `read_image` 看过不改变清单：speak 的 picture 引不在「你能发的图」里的 id 会被退（`ATTACH_ARTIFACT_NOT_IN_CONTEXT` 只认**这一轮列出的那些 id**）。
+- `read_image` 看过不改变清单：speak 的 picture 引不在「你能发的图」里的 id 会被退（`ATTACH_ARTIFACT_NOT_IN_CONTEXT` 只认**这一轮列出的那些 id**）。**这一句是外面那一栏的尺**：家里那一拍不先过这道清单闸（12-07 本机私聊那一发就是清单没它仍发出去了，见下面「清单不是穷尽」那一格）。
 - 所以要发哪张，就照抄**这一轮**清单里的 `artifact_id`；「我刚才看过它」不是依据，上一轮的 id 也可能已经掉出那 6 张。
 - **报告里交出去的 `artifact_id` 不能隔拍拿去发**：同一批字节登记两次就是两行两个 id（上面 `put()` 不去重那条），隔拍只剩源文件 sha 能把两个 id 对回同一份（11-19 实测：同一张图两次登记，两个 id 不同、源文件 sha 同一枚）。所以发之前一律照抄**当拍清单**里的那串，别拿上一拍报告里写过的 id 当凭据。
+- **清单不是穷尽（12-07 21:36 那一发，12-09 现读两本账复核）**：腿／行动脑登记出来的图，登记回执里有 `artifact_id`，当拍那份「你能发的图」清单里没有它（那一拍那块整块没出现），`speak` 的 picture 照样发得出去。现场两本账：库里 `artifacts` 那行 `blob-bc135b90a103480a8e164f0daba31e71`（`kind=image / state=DONE / scope_key=scene:local-dm`、911,149 B，登记时刻本地 12-07 21:32:42）；库里 `messages` 那行 `ep-67185a321fb306411cca63fdfd7c089a:speak:0` 引同一枚 id、`delivery_state=DELIVERED`、`delivery_basis=local_sink`；那一拍的 `episodes` 行里没有 `your_pictures_from_program` 那一格（全库另有 5,957 行带着它＝这一格平时会写）。
+  ⇒ **发图直接照抄登记回执里那串 `artifact_id` 发**，不要为「等清单刷新」压着图不发、也别为这个另派一趟确认；**只有第一发真被退（`ATTACH_ARTIFACT_NOT_IN_CONTEXT`）才回当拍清单里另挑**。
+  这一格只验到家里那一拍（那一处本来就不先过清单闸，尺 `role_tools.py:_listed_only`，见「图归哪个对话」）；**外面那一栏（群、别人私聊、出门那一拍）拿回执 id 硬发行不行，这一发没验**，那一栏仍按当拍清单抄。
 - `web_fetch` 带 `save` 存的那张：前缀 `download:`、`scope_key` 是**那个任务绑定的对话**，不算我做的；生命周期同任务文件（`media_life.POLICY['download:']` 是 `OFFERED`）。≤8 MiB 登记成 `kind=image`（当得了 picture），**超 8 MiB 降级成 `file`**——回执里类型词仍写「PNG 图片」，但 `note` 是 file 那一支（「要读就用 received_file」）：**看到 note 是 file 那一支就别当 picture 发**。（11-26 现场量过：一张 8.78 MiB 的公网 JPEG 被存成 `file`，`speak picture` 当场被退。）
 
 ### 自检裁块每块各占一行登记：会把成品挤出那把 6 枚的尺
@@ -1173,7 +1176,8 @@ attach 契约本身的离线用例在 core 侧（`python3 -B tools/outbound_imag
   改别人发的图结果 `produced: false`，只能发回原图所在那个对话（见「改图与 `generate_image`」）。
 - **清单缺席 ≠ 清单为空**：「你能发的图」不出现就是「这一轮不能发图」（清单块不出现＝这一轮不能发图，
   speak 的 picture 没有 id 可抄），别凭记忆报一个 id 上去。
-- **本机那一轮的清单是新事实**：11-13 装的那版（loaded.commit 816e825ea84f）起本机私聊、两条 agent 线、peer 线那一轮都有 `speak`，picture 那一项的 id 也从「你能发的图」抄；这一趟我没在本机真发过一张图，那一轮的清单块长什么样也没读过（未核实）。报告里的相对路径 Markdown 图照旧给人看（正文不进消息库，页面上照样显示）。
+  **这一句只管「外面」和「外面托、家里办」两栏**：家里那一拍不先过这道闸——12-07 本机私聊那一发就是清单块整块没出现仍发出去了（读数见「本机已有那张图怎么进可发清单」里「清单不是穷尽」那一格）。
+- **本机那一轮的清单是新事实**：11-13 装的那版（loaded.commit 816e825ea84f）起本机私聊、两条 agent 线、peer 线那一轮都有 `speak`，picture 那一项的 id 也从「你能发的图」抄；12-07 21:36 本机私聊确实发出去过一张，而且那一拍清单块整块没出现（库里 `messages` 那行 `delivery_state=DELIVERED`、`delivery_basis=local_sink`；两本账读数在「本机已有那张图怎么进可发清单」里「清单不是穷尽」那一格）；清单块真出现时长什么样，我仍没逐字读过（未核实）。报告里的相对路径 Markdown 图照旧给人看（正文不进消息库，页面上照样显示）。
 - **图那一项不对 ≠ 别的话已经出去了**：旧 `attach_image` 那一层「工具错误、文字照发」的形状没有了；
   现在 speak 有一条 part 不对是这一批一条都不排队（回执点名哪条），改对再出声；反过来适配器侧失败是整条不发。
   所以「图没发出去」有好几种形状，看红在哪一层。

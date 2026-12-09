@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""asuna-lan-probe 的零依赖离线自检（只有读头那一格要 PyYAML）。
+
+查五件事：
+1. 头：真 YAML 解析器读（yaml.safe_load，取第一个 --- 到下一个 --- 之间），不用宽容正则；解析抛错、
+   name 与目录名不一致、description 为空／超 1024／带尖括号／缺「只读」字样、值里带 ASCII「冒号＋空格」，各记一条红。
+   这台机没有 PyYAML 记红（没真查不许长得像过了）。
+2. 正本要点：正文按「## 」切节，每组的钉**只在它那一条节里判**（节名找不到 → 那一组全红并写明找不到节）。
+   这样删掉哪一节只红那一组的钉，各组互为反证、不合成一发；节判据的形状与 asuna-daily-backup 那本一致。
+3. 三条反向闸（有判别力的那种，不是装饰）：
+   - `endpoint_table_not_inlined`：正文反引号里不许出现三段以上的示例端点路径——把某台设备的端点表整张搬进这本，
+     就是这本自己反对的那件事（「某一台设备的具体端点表不进这一本」）。
+   - `phrase_absolutism_only_where_banned`：「绝无副作用」只许出现在禁它的那一节（第二节）；别处再出现＝把话说满。
+   - `no_task_prefixed_file`：正文不写 `/task/某个文件.md` 这种绝对写法（文件名给出来就够，路径各人那一拍自己知道）。
+4. 不带别人的个人信息：私密名单命中只报类别与名单行号；名单配不上或 0 条记红；另扫「像 IP 的字面」，设备地址不进技能。
+5. CHANGELOG.md 在、非空，且带这一趟要求的 git 落款两句（没自己跑 git／署名 Xiaoman）；换行是 LF（读字节数 CR）；
+   本目录每份 .py 在内存里 compile（只查语法，不落 .pyc）。
+
+自印读数：`GROUPS <n>`（本脚本分了几组）、`RESULT <通过数>/<总数>`、红时 `RED_GROUPS <组名>`。
+钉数与组数不在 SKILL.md 正文里写死，从这里的输出读。
+
+用法：python3 check_skill.py [SKILL.md 路径]；退出码 0 = 全绿。
+"""
+import os
+import re
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXPECTED_NAME = os.path.basename(HERE)
+
+# (组名, 节名里的定位串, [(钉名, 该节里能照抄的字面)])；节名定位串为 None 表示全文判。
+GROUPS = [
+    ("A_INDEX", "一、端点清单", [
+        ("a_index_is_the_source", "索引自报的 resources／guide／schema／说明书才是清单本体"),
+        ("a_docs_compare_only", "**只作对照，不作依据**"),
+        ("a_index_not_exhaustive", "**索引也不是全集。**"),
+        ("a_404_points_back_to_index", "404 的自报正文里常写着「去哪列一份」"),
+        ("a_count_by_method_not_verb", "**数档位按方法数，不按动词名数。**"),
+        ("a_device_claim_needs_state_diff", "可以当「只读」的依据，但**要配前后状态对照验一遍**"),
+        ("a_device_claim_not_verified", "不许写成我已核实"),
+    ]),
+    ("B_WRITE", "二、POST-only", [
+        ("b_get_for_usage_card", "想知道 POST 收什么参数：拿 GET 打过去"),
+        ("b_usage_card_not_execution", "**不是执行**"),
+        ("b_no_guessing_fields", "用法卡没读到的口就写「没读到」，不许猜字段名填进表"),
+        ("b_bad_json_for_400", "**想探 PATCH 能写哪些字段：发一发故意坏的 JSON**"),
+        ("b_recheck_baseline_now", "**探完必须立刻复照基线**"),
+        ("b_no_trace_not_no_side_effect", "只许报「没有痕迹」，不许报「绝无副作用」"),
+        ("b_unreadable_is_not_absent", "**读不到 ≠ 没有**"),
+        ("b_own_violation_self_named", "越界自己点名"),
+    ]),
+    ("C_STREAM", "三、SSE", [
+        ("c_streams_out_of_batch", "**在批量只读扫里排除**"),
+        ("c_180s_zero_written", "**整批挂住 180 秒、零落盘**"),
+        ("c_longpoll_limit_from_device", "挂读参数先读它自报的上限"),
+        ("c_timeout_is_mine_not_device", "是我自己 8 秒的客户端超时"),
+    ]),
+    ("D_SCREEN", "四、带屏设备", [
+        ("d_frame_is_raw_bitmap", "回**裸位图**"),
+        ("d_size_self_consistency", "**拿尺寸自洽当旁证**"),
+        ("d_byteorder_is_my_assumption", "**我定的假设**"),
+        ("d_read_image_before_citing", "**解出来的图必须 `read_image` 亲眼看再引用。**"),
+        ("d_charset_from_device_schema", "**字符口径以设备 schema 自报为准**"),
+        ("d_text_route_first", "**有这种口就优先读它**"),
+        ("d_read_not_blocked_by_write", "别把「不能写」写成「不能读」"),
+    ]),
+    ("E_PAPER", "五、派活纸", [
+        ("e_zero_post_not_zero_write", "**写「零 POST」不等于零写。**"),
+        ("e_five_methods_listed", "**POST／PUT／PATCH／DELETE／OPTIONS**"),
+        ("e_missing_method_is_not_banned", "**漏写的方法＝没禁。**"),
+        ("e_read_back_is_named_read", "**读回来的方法也要点名放行**"),
+        ("e_method_account_required", "交回必须报**发出过哪些方法、各几发**的账"),
+        ("e_relative_paths_on_paper", "**不带 `/task/` 前缀**"),
+    ]),
+    ("F_REPORT", "六、一趟只读勘察", [
+        ("f_tiers_with_status_and_bytes", "每档逐条带**当拍状态码与字节数**"),
+        ("f_baseline_two_columns", "**基线两列表**"),
+        ("f_identity_only_device_self_report", "**身份证据只写设备自报那几样**"),
+        ("f_inference_marked_as_such", "**推断标推断**"),
+        ("f_anonymous_first", "**匿名先打一遍**"),
+        ("f_unverified_own_section", "**没读到／没核实的单列一节**"),
+    ]),
+    ("G_SPLIT", "七、和另一本的分工", [
+        ("g_two_books_not_swappable", "两本不对换"),
+        ("g_turret_is_that_one_device", "是**那一台设备**的读法"),
+        ("g_not_the_image_book", "这里解的是设备屏上的裸位图"),
+    ]),
+    ("H_UNVERIFIED", "八、还没在第二台设备", [
+        ("h_five_lessons_one_device", "**五条硬经验全部来自 12-09 那一台。**"),
+        ("h_options_single_datapoint", "OPTIONS 那一格只有一台的数据点"),
+        ("h_method_never_run_on_second", "**没对炮台或任何第二台设备跑过一遍方法**"),
+        ("h_no_offsetting_between_books", "不互相抵掉"),
+    ]),
+    ("I_SHAPE", "引子", [
+        ("i_method_not_endpoint_table", "**某一台设备的具体端点表不进这一本**"),
+        ("i_one_shape_is_not_a_rule", "拿一台设备的形状当通用规则"),
+        ("i_ledger_bytes_not_copied_into_prose", "字节数与 sha 见 CHANGELOG 那一笔，正文不抄"),
+    ]),
+]
+
+# 「绝无副作用」只许出现在禁它的那一节。
+ABSOLUTISM_PHRASE = "绝无副作用"
+ABSOLUTISM_SECTION = "二、POST-only"
+
+IP_LIKE = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
+BACKTICK = re.compile(r"`([^`\n]+)`")
+TASK_FILE = re.compile(r"/task/[^\s`]*\.(?:md|py|json|jsonl|png|txt)")
+
+
+def private_list():
+    named = os.environ.get("ASUNA_PRIVATE_WORDS")
+    cands = [named] if named else []
+    data = os.environ.get("ASUNA_DATA_ROOT")
+    if data:
+        cands.append(os.path.join(data, "private", "personal-words.txt"))
+    here = HERE
+    for _ in range(12):
+        here = os.path.dirname(here)
+        if not here:
+            break
+        cands.append(os.path.join(here, ".runtime", "private", "personal-words.txt"))
+    for path in cands:
+        if path and os.path.isfile(path):
+            entries = []
+            with open(path, encoding="utf-8") as h:
+                for n, line in enumerate(h, 1):
+                    parts = line.strip().split("|", 2)
+                    if line.strip() and not line.startswith("#") and len(parts) == 3 and parts[1].strip():
+                        entries.append((n, parts[0].strip(), parts[1].strip()))
+            return path, entries
+    return None, None
+
+
+def listed_hits(entries, text):
+    hits = []
+    for n, cat, word in entries:
+        if all(c.isascii() for c in word):
+            found = re.search(r"(?<![A-Za-z0-9_])" + re.escape(word) + r"(?![A-Za-z0-9_])", text, re.I)
+        else:
+            found = word in text
+        if found:
+            hits.append("%s（名单第 %d 行）" % (cat, n))
+    return hits
+
+
+def head_text(text):
+    """装载侧口径：第一个 --- 到下一个 --- 之间。"""
+    if not text.startswith("---"):
+        return None, text
+    end = text.find("\n---", 3)
+    if end == -1:
+        return None, text
+    return text[3:end].strip("\n"), text[end + 4:]
+
+
+def split_sections(body):
+    """[(节名, 节正文)]；「# 抬头」之前的引子单独一节，标题叫「引子」。"""
+    sections = []
+    title, buf = "引子", []
+    for line in body.splitlines():
+        if line.startswith("## "):
+            sections.append((title, "\n".join(buf)))
+            title, buf = line[3:].strip(), []
+        else:
+            buf.append(line)
+    sections.append((title, "\n".join(buf)))
+    return sections
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "SKILL.md")
+    results, notes = [], []
+
+    def check(name, ok, detail=""):
+        results.append((name, bool(ok), detail))
+
+    with open(path, "rb") as h:
+        raw = h.read()
+    check("line_endings_are_lf", b"\r" not in raw, "有 CR 字节")
+    text = raw.decode("utf-8")
+    head, body = head_text(text)
+    check("frontmatter_delimited", head is not None)
+
+    fields = None
+    try:
+        import yaml
+        try:
+            fields = yaml.safe_load(head or "")
+            check("frontmatter_real_yaml_parses", isinstance(fields, dict),
+                  "解析结果不是映射（YAML %s）" % yaml.__version__)
+        except Exception as exc:  # noqa: BLE001
+            check("frontmatter_real_yaml_parses", False, "%s: %s" % (type(exc).__name__, str(exc)[:200]))
+    except ImportError:
+        check("frontmatter_real_yaml_parses", False, "这台机没有 PyYAML——没真查，不是过了")
+    fields = fields if isinstance(fields, dict) else {}
+    check("name_matches_directory", fields.get("name") == EXPECTED_NAME,
+          "name=%r dir=%r" % (fields.get("name"), EXPECTED_NAME))
+    desc = fields.get("description")
+    check("description_is_nonempty_string", isinstance(desc, str) and len(desc) >= 120,
+          "len=%s" % (len(desc) if isinstance(desc, str) else desc))
+    check("description_within_1024", isinstance(desc, str) and len(desc) <= 1024,
+          "len=%s" % (len(desc) if isinstance(desc, str) else desc))
+    check("description_no_angle_brackets", isinstance(desc, str) and "<" not in desc and ">" not in desc, "带尖括号")
+    check("description_says_read_only", isinstance(desc, str) and "只读" in desc, "头里没写「只读」")
+    raw_values = [ln.split(":", 1)[1] for ln in (head or "").splitlines() if re.match(r"^[A-Za-z_][\w-]*:", ln)]
+    check("no_ascii_colon_space_in_values", not any(": " in v.strip() for v in raw_values), "头里某个值带「冒号＋空格」")
+    check("scene_kinds_present", isinstance(fields.get("scene_kinds"), list), repr(fields.get("scene_kinds")))
+
+    sections = split_sections(body)
+
+    def find_section(key):
+        for title, content in sections:
+            if key in title:
+                return content
+        return None
+
+    for gname, seckey, pins in GROUPS:
+        sec = find_section(seckey) if seckey else body
+        if sec is None:
+            for pin, needle in pins:
+                check(pin, False, "%s：找不到那一节（节名定位串「%s」）" % (gname, seckey))
+            continue
+        for pin, needle in pins:
+            check(pin, needle in sec, "%s：%s" % (gname, needle))
+
+    # E 组那一格还要求五个写方法逐个出现（光有一句罗列不够）。
+    sec_e = find_section("五、派活纸") or ""
+    missing = [m for m in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS") if m not in sec_e]
+    check("e_all_five_method_words_present", not missing, "第五节缺方法名：" + "、".join(missing))
+
+    # 反向闸一：某台设备的端点表不许整张搬进来（反引号里三段以上的路径）。
+    deep = [t for t in BACKTICK.findall(body) if t.count("/") >= 3]
+    check("endpoint_table_not_inlined", not deep, "反引号里出现三段以上的路径：" + "、".join(deep[:5]))
+    # 反向闸二：「绝无副作用」只许出现在禁它的那一节。
+    banned_in = [t for t, c in sections if ABSOLUTISM_PHRASE in c and ABSOLUTISM_SECTION not in t]
+    check("phrase_absolutism_only_where_banned", not banned_in, "别处也出现了那句：" + "、".join(banned_in))
+    # 反向闸三：不写 /task/某文件 这种绝对写法。
+    tf = TASK_FILE.findall(body)
+    check("no_task_prefixed_file", not tf, "写了绝对路径：" + "、".join(tf[:5]))
+
+    check("no_ip_like_literals", not IP_LIKE.search(text), "正文出现像 IP 的字面——设备地址不进技能")
+    check("no_placeholder_markers", not re.search(r"\bTODO\b|\bTBD\b|\bFIXME\b", body))
+    check("no_literal_ids", not re.search(r"#\d", body))
+
+    cl = os.path.join(HERE, "CHANGELOG.md")
+    if not os.path.isfile(cl):
+        check("changelog_present", False, "缺 CHANGELOG.md")
+    else:
+        with open(cl, "rb") as h:
+            craw = h.read()
+        check("changelog_present", len(craw) > 200, "字节数=%d" % len(craw))
+        check("changelog_line_endings_are_lf", b"\r" not in craw, "有 CR 字节")
+        ctext = craw.decode("utf-8")
+        check("changelog_git_provenance_no_self_git", "没自己跑 git" in ctext, "缺「没自己跑 git」那句落款")
+        check("changelog_git_provenance_signed", "Xiaoman" in ctext, "缺署名 Xiaoman 那句落款")
+        lp0, e0 = private_list()
+        if e0:
+            found = listed_hits(e0, ctext)
+            check("changelog_no_listed_words", not found, "、".join(found))
+
+    lp, entries = private_list()
+    if entries is None:
+        check("leak_scan_ran", False, "私密名单没配上——没真查，不是跑过了")
+    elif not entries:
+        check("leak_scan_ran", False, "名单 0 条——没真查")
+    else:
+        found = listed_hits(entries, text)
+        check("no_listed_words", not found, "、".join(found))
+        notes.append("泄露检查扫过（名单 %d 条，命中只报类别与行号）" % len(entries))
+
+    for script in sorted(f for f in os.listdir(HERE) if f.endswith(".py")):
+        try:
+            with open(os.path.join(HERE, script), "rb") as h:
+                src = h.read()
+            compile(src, script, "exec")
+            check("compiles_" + script, b"\r" not in src, "有 CR 字节")
+        except Exception as exc:  # noqa: BLE001
+            check("compiles_" + script, False, "%s: %s" % (type(exc).__name__, exc))
+
+    total = len(results)
+    failed = [n for n, ok, _ in results if not ok]
+    for n, ok, d in results:
+        if not ok and d:
+            print("FAIL %s  <- %s" % (n, d))
+    for line in notes:
+        print("NOTE", line)
+    print("GROUPS %d" % len(GROUPS))
+    if failed:
+        red_groups = sorted({g for g, _s, pins in GROUPS for p, _n in pins if p in failed} | ({"E_PAPER"} if "e_all_five_method_words_present" in failed else set()))
+        print("RED_GROUPS %s" % "、".join(red_groups))
+        print("RESULT %d/%d 通过，失败：%s" % (total - len(failed), total, ", ".join(failed)))
+        return 1
+    print("RESULT %d/%d 通过：头用真 YAML 解析器读过，九组钉各在自己那一节里判到。" % (total, total))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -7,6 +7,8 @@
    这台机没有 PyYAML 记红（没真查不许长得像过了）。
 2. 正本要点：正文按「## 」切节，每组的钉**只在它那一条节里判**（节名找不到 → 那一组全红并写明找不到节）。
    这样删掉哪一节只红那一组的钉，各组互为反证、不合成一发；节判据的形状与 asuna-daily-backup 那本一致。
+   B／E 两组各有一枚「加判」，不只钉一句字面：E 组要求五个写方法名逐个出现在第五节；B 组要求「往设备字段写任何值之前」那一格
+   里 `1–16`、`23 字符`、`400` 与「停下报回」四样同时在场——拆掉案例或把 12-10 那发的数改掉，红的就是 `b_case_bounds_mismatch_must_stop`。
 3. 三条反向闸（有判别力的那种，不是装饰）：
    - `endpoint_table_not_inlined`：正文反引号里不许出现三段以上的示例端点路径——把某台设备的端点表整张搬进这本，
      就是这本自己反对的那件事（「某一台设备的具体端点表不进这一本」）。
@@ -52,6 +54,16 @@ GROUPS = [
         ("b_no_trace_not_no_side_effect", "只许报「没有痕迹」，不许报「绝无副作用」"),
         ("b_unreadable_is_not_absent", "**读不到 ≠ 没有**"),
         ("b_own_violation_self_named", "越界自己点名"),
+        ("b_bounds_read_before_write", "**往设备字段写任何值之前，先现读该字段的边界"),
+        ("b_mismatch_stops_no_hard_400", "不许照原话硬发吃 400"),
+        ("b_bounds_from_precheck_get", "预检的 GET 里通常就有这些数"),
+        ("b_dont_wait_for_post_receipt", "别等 POST 回执才知道"),
+        ("b_case_name_bounds_1_to_16", "自报 `1–16 printable ASCII`"),
+        ("b_case_23_chars_two_400", "23 字符文本两发全 400"),
+        ("b_name_is_identity_not_typing", "**报身份不是打字**"),
+        ("b_bubble_is_device_template", "屏上气泡是设备模板"),
+        ("b_long_sentence_needs_message_port", "先找专门的 message 口"),
+        ("b_case_single_device_only", "只一台设备、一个写口、一个字段，没在第二台上验过"),
     ]),
     ("C_STREAM", "三、SSE", [
         ("c_streams_out_of_batch", "**在批量只读扫里排除**"),
@@ -251,6 +263,22 @@ def main():
     missing = [m for m in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS") if m not in sec_e]
     check("e_all_five_method_words_present", not missing, "第五节缺方法名：" + "、".join(missing))
 
+    # B 组那一格也有一枚加判，不只钉一句字面：拆掉案例或把 12-10 那发的数改掉，红的就是这枚（数不许漂）。
+    sec_b = find_section("二、POST-only") or ""
+    block, keep = [], False
+    for line in sec_b.splitlines():
+        if line.startswith("- "):
+            keep = "往设备字段写任何值之前" in line
+        if keep:
+            block.append(line)
+    cell_b = "\n".join(block)
+    want_b = ("1–16", "23 字符", "400", "停下报回")
+    if not cell_b:
+        check("b_case_bounds_mismatch_must_stop", False, "第二节找不到「往设备字段写任何值之前」那一格")
+    else:
+        lack_b = [w for w in want_b if w not in cell_b]
+        check("b_case_bounds_mismatch_must_stop", not lack_b, "那一格里缺的字面：" + "、".join(lack_b))
+
     # 反向闸一：某台设备的端点表不许整张搬进来（反引号里三段以上的路径）。
     deep = [t for t in BACKTICK.findall(body) if t.count("/") >= 3]
     check("endpoint_table_not_inlined", not deep, "反引号里出现三段以上的路径：" + "、".join(deep[:5]))
@@ -309,7 +337,7 @@ def main():
         print("NOTE", line)
     print("GROUPS %d" % len(GROUPS))
     if failed:
-        red_groups = sorted({g for g, _s, pins in GROUPS for p, _n in pins if p in failed} | ({"E_PAPER"} if "e_all_five_method_words_present" in failed else set()))
+        red_groups = sorted({g for g, _s, pins in GROUPS for p, _n in pins if p in failed} | ({"E_PAPER"} if "e_all_five_method_words_present" in failed else set()) | ({"B_WRITE"} if "b_case_bounds_mismatch_must_stop" in failed else set()))
         print("RED_GROUPS %s" % "、".join(red_groups))
         print("RESULT %d/%d 通过，失败：%s" % (total - len(failed), total, ", ".join(failed)))
         return 1

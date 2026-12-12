@@ -22,6 +22,7 @@
 2q. 闸认列的两把形状（GATE_COLUMN_SHAPES 组）＋拒词聚类量词（READOUT_REFUSE_CLUSTER_DAILY 组）：带「N 行」前缀的新形状与照抄底稿的旧形状都算认到列，只认一种＝整段列校验静默失效不算通过；拒词按「连着三天、每天各 ≥3 发」数，三日合计不算（旧量词原句进了反向名单）；
 2r. 跑批凭据词表认「晨省」（title_re_* 三枚）：anchors.py 圈「跑批凭据」的 tasks.title 正则必须带「晨省」（真字面 "$regex": "自省|daily-review|日省|晨省" 在位）、docstring 词表那一格在位、旧词表收尾形状 自省|daily-review|日省"}}, 不许回来（反向钉）；anchors --selftest 另加一例从 anchors.py 源码抠真正则，验「晨省只读」认、无关标题不认。来路：12-06 08:53 腿实测——旧词表只认 自省|daily-review|日省，12-05 两枚「晨省只读」的腿在窗内漏计。
 2s. 跑批凭据窗的左缘（CREDENTIAL_WINDOW 组四枚＋main() 里 anchors.py 源码四枚）：底稿「跑批凭据」那一行的窗＝复盘日 12:00 → 第三天 06:00，左缘卡在正午是有意口径（晨间那一趟复盘前一天，它的 task 归它所复盘那一天那行）；正文那一格在位、anchors.py 那两处真偏移抠真、旁边那行口径注释与 --selftest 抠真那一例在位，反向一枚拦「t_lo = db.local_window(start.strftime」（悄悄放宽到当日 00:00＝正文没改、两本账打架）。
+2t. 送进群通道的条子不带内部词（FEEDBACK_CHANNEL 组）：喂回走群通道发的条子只送命令句，内部字段名、开关枚号、事件号、通路名不进条子（号只进流水），引用现场状态写「照现读改」「先现读再办」通用说法，行号指针照旧进条子；家→群便条走 classifier 风险判定，判「有风险」当场拒收且不补发，回执字面与「别塞回去」那半句在位。
 2n. 读数清单的条数不再写死：正文写「读数逐条」，条数看编号；正文出现「N 条读数」这类写死的条数就红。
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
@@ -459,6 +460,17 @@ CREDENTIAL_WINDOW = [
     ('cred_window_no_casual_widen', '**不许顺手放宽**'),
 ]
 
+# 12-12 加：送进群通道的条子不带内部词（正文「读数与回流口径（v3）」节「喂回硬格」里紧跟「形状钉死」那一格）。拆掉那一格只红这一组。
+FEEDBACK_CHANNEL = [
+    ('v3_fb_channel_heading', '**送进群通道的条子不带内部词**'),
+    ('v3_fb_channel_no_internal', '内部字段名、开关枚号、事件号、通路名不进条子，号只进流水'),
+    ('v3_fb_channel_generic_words', '写成「照现读改」「先现读再办」这类通用说法'),
+    ('v3_fb_channel_pointer_ok', '被这条管住的是内部词不是行号'),
+    ('v3_fb_channel_reject_final', '**当场拒收且不补发**'),
+    ('v3_fb_channel_reject_no_retry', '别换个说法、换个时间或换个地方把同一条塞回去'),
+    ('v3_fb_channel_reject_literal', '回执字面就是「不要换个说法、换个时间或换个地方再做」'),
+]
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
@@ -614,7 +626,8 @@ def main():
               READOUT_REFUSE_CLUSTER, READOUT_ASKED_NUMBERS,
               FETCH_SECOND_PASS, RETURN_PAGE1_FULLTEXT,
               GATE_COLUMN_SHAPES, READOUT_REFUSE_CLUSTER_DAILY,
-              CREDENTIAL_WINDOW):
+              CREDENTIAL_WINDOW,
+              FEEDBACK_CHANNEL):
         for name, token in group:
             check(name, token in body, token)
 

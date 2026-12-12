@@ -80,6 +80,13 @@ one paired command, while a database living on another machine reports the datab
 one discovery event (`list_database_names` or its equivalent) and which database she reads
 and why, because the file four-piece set is not producible there and demanding it buys an
 invented number or a stuck run.
+
+AM pins the half-sentence this pass added to closing check 1 in this same book: when a pin literal
+carries the backslash family (a `\n` or `\r` quoted out of the body), the pin string in this script
+has to be written raw (`r"..."`) or otherwise escape-free -- markdown keeps a backslash literally while an
+ordinary python string literal turns it into an escape, so a pin that mixes the two accounts makes the
+check compare a literal whose backslash the runtime already ate, and it can never be found. The group
+first needle is itself written raw: drop the `r` prefix and this group reddits alone.
 """
 import hashlib
 import os
@@ -350,6 +357,13 @@ GROUPS = [
         "一发现场事件（`list_database_names` 或等价那发）",
         "你只读哪一本、依据是什么",
         "这一型上四件套在事实层面给不出",
+    ]},
+    # 12-12: 收尾三格第①格新半句——钉的字面带反斜杠时钉串必须 raw 串写，否则钉的是另一本账（markdown 字面 vs 源码转义）
+    {"name": "AM_PIN_LITERAL_ESCAPE_FREE", "section": "发布前自检", "absent": [], "needles": [
+        r"钉的字面带反斜杠那一族（正文里的 `\n`、`\r` 这类）时",
+        "钉串的源码头必须加 `r` 前缀走 raw 串或等价免转义写法",
+        "markdown 正文里反斜杠是字面、源码头里它是转义",
+        "已被吃掉反斜杠的字面，永远找不到",
     ]},
 ]
 

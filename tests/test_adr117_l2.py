@@ -80,6 +80,22 @@ def test_a_reply_delivered_after_a_later_line_was_chunked_is_chunked_and_its_wor
     assert [unit for unit, *_ in indexed].count(chunked(store, 2)['_id']) == 1, 'the later line is indexed once'
 
 
+def test_her_chunks_carry_when_her_line_was_delivered(group):
+    # Her lines carry no `occurred_at`; a chunk that read it had no time, so recall's newest-first lexical pool never
+    # reached her own words (12-14, 24,549 chunks).
+    from asuna.records import receipts as receipt_records
+    store = group
+    line(store, 1, mine=True, state='DELIVERED', receipt_at='2026-11-05T01:00:00+00:00')
+    receipt_records.save_sink(store, {'_id': 'sink-2', 'publication_key': 'line-2', 'scope_key': 'scene:' + GROUP,
+                                      'text': 't', 'content_hash': 'h', 'received_at': '2026-11-05T02:00:00+00:00'},
+                              stream='test')
+    line(store, 2, mine=True, state='DELIVERED', delivery_basis='local_sink', receipt='sink-2')
+    line(store, 3, occurred_at='2026-11-05T03:00:00+00:00')
+    MemoryService(store).chunk(GROUP)
+    assert [chunked(store, seq)['occurred_at'] for seq in (1, 2, 3)] == [
+        '2026-11-05T01:00:00+00:00', '2026-11-05T02:00:00+00:00', '2026-11-05T03:00:00+00:00']
+
+
 def test_a_failed_reply_does_not_hold_the_mark(group):
     store = group
     line(store, 1, mine=True, state='FAILED')

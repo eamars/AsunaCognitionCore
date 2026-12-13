@@ -17,6 +17,7 @@ from . import summary_attribution
 from .records import scenes as scene_records
 from .records import memories as memory_records
 from .records import heads as head_records
+from .records import receipts as receipt_records
 
 # 跨场景只读联动（A2）：关系记录落在哪一份由配置决定
 from . import scene_links
@@ -218,6 +219,7 @@ class MemoryService:
                 held=True;continue
             if not held:reached=row['scene_seq']
             if spoken(row) and row.get('policy_epoch',1)==scene['policy_epoch']:lines.append(row)
+        sinks=sink_times(self.store,lines)
         cut=[]
         for row in lines:
             # Stable per-message segments: adding another turn cannot regroup
@@ -239,7 +241,7 @@ class MemoryService:
             made.append(memory_records.save(self.store,{'_id':key,'scope_key':scene['scope_key'],'policy_epoch':scene['policy_epoch'],
                 'character_id':character_id(self.store.config),'kind':'chat_chunk','body_markdown':body,
                 'epistemic_type':'reported_speech' if row['direction']=='inbound' else 'public_statement',
-                'speaker':row['author'],'scene_seq':row['scene_seq'],'occurred_at':row.get('occurred_at',row.get('received_at')),
+                'speaker':row['author'],'scene_seq':row['scene_seq'],'occurred_at':line_time(row,sinks),
                 'segment_index':index,'segment_count':count,'source_event_ids':[row['_id']],
                 'depends_on':[row['_id']],'status':'active','embedding_status':'PENDING',
                 'chunk_budget_method':'UTF8_bytes_conservative_bound','overlap_tokens':0},stream='chunk:'+scene_id))
@@ -252,8 +254,22 @@ class MemoryService:
 TERMINAL_STATES=('DELIVERED','FAILED','CANCELLED_AFTER_FAILURE','CANCELLED_BY_HER','REDACTED')
 LEFT_SETTLES=timedelta(hours=1)        # her line on its way this long counts as settled (and is not chunked)
 LINE_FIELDS=['text','direction','delivery_state','author','policy_epoch','scene_seq','occurred_at','received_at',
-             'receipt_at','claimed_at','queued_at']
+             'receipt_at','claimed_at','queued_at','delivery_basis','receipt']
 EXISTS_BATCH=500                       # chunk ids looked up per read
+
+
+def sink_times(store,lines):
+    """When each of these lines delivered to the local sink was received there: {receipt id: time}."""
+    ids=[row['receipt'] for row in lines if row.get('delivery_basis')=='local_sink' and row.get('receipt')]
+    return {row['_id']:row.get('received_at') for row in receipt_records.sinks(store,ids).each(fields=['received_at'])} if ids else {}
+
+
+def line_time(row,sinks):
+    """When a line was said: a person's line when it came in; her line when it was delivered (its receipt, or for a
+    line delivered to the local sink the sink's receipt, `sink_times`). None when the line carries none."""
+    if row.get('direction')==message_records.OUTBOUND:
+        return row.get('receipt_at') or (sinks.get(row.get('receipt')) if row.get('delivery_basis')=='local_sink' else None)
+    return row.get('occurred_at') or row.get('received_at')
 
 
 def settled(row,epoch,moment):

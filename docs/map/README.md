@@ -532,6 +532,7 @@ Commands for setup, packing, launching, probes and maintenance.
 - [`memory_fires_report.py`](../../tools/memory_fires_report.py) — ADR-097: the reading of what came back, from the count rows (memory_fires), in counts only (no text, word, heading, query, id or place name).
 - [`mood_probe.py`](../../tools/mood_probe.py) — Mood probe (ADR-086 §9): does the pull sentence of her mood paragraph steer whether she speaks in a group, and how long? Staged, on synthetic group lines, with her real persona package.
 - [`outbound_image_offline_check.py`](../../tools/outbound_image_offline_check.py) — 出站图片附件（QQ 私聊 B 阶段第一步）的离线自检：不需要 Mongo、不需要 pytest、不联网、不发 QQ。
+- [`own_words_time_backfill.py`](../../tools/own_words_time_backfill.py) — One-off: her chat chunks written before the fix carry no time; each gets its line's (memory.line_time).
 - [`p1c_offline_check.py`](../../tools/p1c_offline_check.py) — ADR-005 P1-c 离线自检：不需要 Mongo、不需要 pytest，直接跑同一套整理用例。
 - [`p2_offline_check.py`](../../tools/p2_offline_check.py) — ADR-005 P2 离线自检：不需要 Mongo、不需要 pytest，直接跑摘要闭环那批用例。
 - [`p5_offline_check.py`](../../tools/p5_offline_check.py) — ADR-005 P5 离线自检：不需要 Mongo、不需要 pytest，直接跑话题追踪＋主动参与那批用例。

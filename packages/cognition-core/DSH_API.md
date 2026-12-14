@@ -7,12 +7,13 @@ The DSH services, hooks, events, APIs, UI facilities and file formats the core p
 | DSH thing | What Asuna uses it for | file:name |
 |---|---|---|
 | `agents` (`create`, `resume`, `get`) | open and resume her role sessions, action sessions and the scheduler session | `index.js` `openAgent`; `schedule.js` |
-| `agentPresets` (`mount`) | mount the role, action, summary, appraiser, attend, scheduler and recovery presets | `index.js` `openAgent`; `preset.js` |
+| `agentPresets` (`mount`, `presetForSession`) | mount the role, action, summary, appraiser, attend, scheduler and recovery presets; a session's preset as it stands now | `index.js` `openAgent`; `preset.js`; `roots.js` |
 | `agentDefaultModel` (`currentSelection`) | the model a brain uses when its route is unset | `index.js` `routeFor` |
 | `sessionPersistence` (`stat`, `open`, `create`, `list`) | read and write her conversations' logs without loading an agent | `navigation.js` `recordChannelInput`; `persistence.js` `AsunaPersistence` |
-| `sessions` (`get`, `prepare`, `flush`, `list`, `retain`, `binding`) | write received lines into loaded conversations; client session lists | `navigation.js`; `client.js` |
+| `sessionData` (`create`, `open`) | create a new conversation's stored log from its metadata and seed; open a stored one with the check a resume applies; the service the window check's unstored session binds | `navigation.js` `organizeNativeWorkspaces`; `window-seed.js` |
+| `sessions` (`get`, `flush`, `list`, `retain`, `binding`, `messageProjections`) | write received lines into loaded conversations; client session lists; the message interpreters a new session gets | `navigation.js`; `client.js`; `window-seed.js` |
 | `sessionController` (`list`, `rename`) | announce conversations to the sidebar; titles | `navigation.js`; `carry.js`; `schedule.js` |
-| `sessionProjections` (`snapshot`) | read a loaded session's projection for the API | `api.js` |
+| `sessionProjections` (`snapshot`, `getProjectionsFromCache`) | read a loaded session's projections for the API, and a stored one's from its checkpoint | `api.js` |
 | `sessionProjectionCache` (`coldSnapshot`, `cachedSnapshot`, `write`) | checkpoint a conversation written cold so the sidebar can read it | `navigation.js` `checkpointCold` |
 | `workspaceRegistry` (`create`, `list`, `insertBefore`, `delete`, `archiveSession`, `unarchiveSession`) | her workspaces (Local and one per channel), archiving and unarchiving conversations | `navigation.js` `organizeNativeWorkspaces`; `index.js` `openAgent` |
 | `workspaceController`, `storageDomain`, `subagents` | injected by the core plugin; `subagents` catalogues her action tasks as DSH subagents | `index.js` `inject`; `children.js` |
@@ -40,7 +41,7 @@ The DSH services, hooks, events, APIs, UI facilities and file formats the core p
 | `agent/request` | attribute each request (`asuna/stage`); its model and effort are the ones DSH fixed when it prepared the step, and a route known only then (a stage admitted with its input, 高 after a fall) is selected for the next step | `index.js` `attachPreset` |
 | `agent/pre-step` | deliver the turn's notice and held lines at a step boundary | `index.js` `attachPreset`, `openAgent`; `scheduler.js` |
 | `agent/assistant-stream`, `agent/turn-stopping`, `agent/status`, `agent/error`, `agent/disposed` | follow her turns and end them | `index.js` `attachPreset` |
-| `agent/request-error` | a step whose answer came back broken (`MALFORMED_RESPONSE`, or `CONTENT_REFUSED`: DeepSeek's content review withheld it) requested again once, on her lane and, when the second tier's fallback does not take it, on the action lane (`asuna/retry`); the action brain's second tier falling back; refused pictures offloaded and retried | `index.js` `attachPreset`; `image-refusal.js` |
+| `agent/request-error` | a step whose answer came back broken (`MALFORMED_RESPONSE`, or `CONTENT_REFUSED`: DeepSeek's content review withheld it; `INVALID_TOOL_ARGUMENTS` is retried by DSH's own policy) requested again once, on her lane and, when the second tier's fallback does not take it, on the action lane (`asuna/retry`); the action brain's second tier falling back; refused pictures offloaded and retried | `index.js` `attachPreset`; `image-refusal.js` |
 | `agent/created` | attach the role and action presets to a new agent | `role.js`; `action.js` |
 | `schedule/resolve-agent` | open her scheduler session for a delivery, so the plugin holds it and closes it when it moves on | `index.js`; `schedule.js` `resolve` |
 | `session/event`, `domain/changed` | wait for a session's head and its projection checkpoint | `navigation.js`; `pairing.js` |
@@ -70,7 +71,8 @@ The DSH services, hooks, events, APIs, UI facilities and file formats the core p
 | DSH thing | What Asuna uses it for | file:name |
 |---|---|---|
 | `@deepseek-ai/dsh-llm` (`createUserMessage`, `BlockAssembler`, `LlmError.fromFailure`, `contentHasImage`, `CONTEXT_WINDOW_EXCEEDED_CODE`) | messages she receives; compaction (a summary request's failure raised again with its own code); carrying an overflowing conversation | `navigation.js`; `pairing.js`; `compaction.js`; `carry.js` |
-| `@deepseek-ai/dsh-session/fork` (`buildForkSeed`) | an errand's copy of a conversation | `index.js` `openAgent` |
+| `@deepseek-ai/dsh-session-store` (`Session.fromData`, `foldSurface`) | a new conversation written through a detached session; the window check's fold | `navigation.js`; `window-seed.js` |
+| `@deepseek-ai/dsh-session` (`deriveEventMessage`, `isSurfaceEligibleType`, `checkSessionLog`), `@deepseek-ai/dsh-session-data` (`ArraySessionData`) | the window seed and its check on an unstored session | `window-seed.js` |
 | `@deepseek-ai/dsh-session-persistence`, `@deepseek-ai/dsh-session-persistence-jsonl` | the persistence service Asuna wraps to mark its events | `persistence.js` |
 | `@deepseek-ai/dsh-session-projection-cache` (`projectionCacheDomainSpec`) | the checkpoint a cold write waits for | `navigation.js` |
 | `@deepseek-ai/dsh-compaction-basic` | base of her compaction engine (`floorTokens`, `turnEndTokens`; `compactNow` with `options.keepFrom` at her turn's end, when it takes one; `frameCheckpoint`, the checkpoint message's content, when the engine calls it: her checkpoint is the headed summary alone) | `compaction.js` `RoleCompactionEngine`, `compactAtTurnEnd`, `TurnEnds`; `index.js` `turnEnd` |

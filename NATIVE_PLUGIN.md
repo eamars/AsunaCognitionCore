@@ -1,6 +1,6 @@
 # Native DSH plugins
 
-How Asuna's packages compose inside DSH **0.2.3-alpha.3** (release commit `841f76d3c51966375ebed9b25512ebce4ac02079`): what each package contributes, what the Web page shows, and where execution and state live. Installing and running are in [RUN_ASUNA.md](RUN_ASUNA.md) (from a checkout) and [INSTALL.md](INSTALL.md) (released plugins); the channel and tool contracts are in [RUNTIME_API.md](RUNTIME_API.md).
+How Asuna's packages compose inside DSH **0.3.0-rc.1** (release commit `bb6cdc38265d7e445b9ae6e18ff025cc918a9b87`): what each package contributes, what the Web page shows, and where execution and state live. Installing and running are in [RUN_ASUNA.md](RUN_ASUNA.md) (from a checkout) and [INSTALL.md](INSTALL.md) (released plugins); the channel and tool contracts are in [RUNTIME_API.md](RUNTIME_API.md).
 
 ## The packages
 

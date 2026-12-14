@@ -17,7 +17,7 @@ import Workspace from '@deepseek-ai/dsh-workspace';
 import LlmRuntime, { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm';
 import AgentRegistry from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
-import { start } from './dsh-start.js';
+import { start, systemPromptConfig } from './dsh-start.js';
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
@@ -40,7 +40,7 @@ test('an errand runs in a copy of the conversation and leaves the list when its 
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); new Storage(ctx);
   ctx.sessionProjections.register(titleProjectionDefinition);
-  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
+  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, systemPromptConfig())); new Tools(ctx);
   await ctx.plugin(AgentLoop, { maxParallelToolCalls: 4 });
   await ctx.plugin(NativeToolRegistry);   // DSH runs tool calls only through a mounted root registry
   new Loader(ctx, { baseUrl: import.meta.url });

@@ -147,11 +147,11 @@ export class Roots {
   }
 }
 
-/** A session's preset as it stands now: DSH's `agentPreset` projection (a preset chosen after the session was made
- * moves it), else its header's. */
+/** A session's preset as it stands now: DSH's preset registry (a preset chosen after the session was made moves it),
+ * else its header's. */
 function presetOf(ctx, agent) {
   try {
-    const now = agent && ctx.sessionProjections?.stateOf?.(agent.session, 'agentPreset');
+    const now = agent && ctx.agentPresets?.presetForSession?.(agent.session);
     if (typeof now === 'string') return now;
   } catch { /* a session without the projection keeps its header's preset */ }
   return agent?.session?.header?.agentPreset;

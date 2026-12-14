@@ -24,7 +24,8 @@
  * (navigation.js, the errand's copy): a seed that would make another request, or that DSH would not read, is never
  * used. */
 import { isDeepStrictEqual } from 'node:util';
-import { deriveEventMessage, isSurfaceEligibleType } from '@deepseek-ai/dsh-session';
+import { checkSessionLog, deriveEventMessage, isSurfaceEligibleType } from '@deepseek-ai/dsh-session';
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data';
 import { Session, foldSurface } from '@deepseek-ai/dsh-session-store';
 
 /** Every sequence number an event carries, mapped through `map` (old position -> new), and its turn through `turns`;
@@ -49,13 +50,13 @@ const replacement = event => {
 
 /** The seed of `session`'s log through `boundary` (its last event by default): `seed`, the events of a new session;
  * `same`, whether it gives the same messages and request header as the session does now; `nodes`, how many messages
- * its window holds; `projections`, the message interpreters it needs (the session's own). `price` is the meter's price
- * of one message (`ctx.tokenMeter.estimateMessage`). */
-export function windowSeed(session, price, boundary) {
+ * its window holds; `projections`, the message interpreters it needs (the store's, which every session gets). `price`
+ * is the meter's price of one message (`ctx.tokenMeter.estimateMessage`). */
+export function windowSeed(ctx, session, price, boundary) {
   const all = session.snapshotEvents();
   const through = boundary ?? all.length - 1;
   const events = all.slice(0, through + 1);
-  const projections = session.surface.projections ?? [];
+  const projections = ctx.sessions.messageProjections ?? [];
   const nodes = session.surface.nodes.filter(seq => seq <= through);
   const turnStartAtOrBefore = seq => { for (let i = seq; i >= 0; i--) if (events[i].type === 'turn/start') return i; return 0; };
   const firstTurn = events.findIndex(event => event.type === 'turn/start');
@@ -128,14 +129,15 @@ export function windowSeed(session, price, boundary) {
     const header = { ...session.header, isSeeded: false };
     delete header.parentSession;
     same = got.length === want.length && got.every((message, index) => isDeepStrictEqual(message, want[index]))
-      && JSON.stringify(Session.create(session.id, seed, header, 0, projections).requestHeader())
-        === JSON.stringify(session.requestHeader());
+      && JSON.stringify(Session.fromData(new ArraySessionData(checkSessionLog(session.id, header, seed, 0, 'snapshot'),
+        ctx.sessionData), { mode: 'create', projections }).requestHeader()) === JSON.stringify(session.requestHeader());
   } catch { same = false; }
   return { seed, same, nodes: nodes.length, projections };
 }
 
-/** Whether DSH reads back the session `id` it has stored (its reader checks the log's structure). */
+/** Whether DSH reads back the session `id` it has stored, with the check a resume applies (its log, then its surface). */
 export async function readsBack(ctx, id) {
-  const handle = await ctx.sessionPersistence.open(id, 'read');
-  try { await handle.read(); return true; } finally { await handle.close(); }
+  const data = await ctx.sessionData.open(id, { mode: 'read' });
+  await data.close();
+  return true;
 }

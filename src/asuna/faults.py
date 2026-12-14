@@ -33,7 +33,8 @@ REPORTED = '这条已经记进开发者收件箱'
 UNREAD = '开发者收件箱里还有 %d 条没被读过'
 # The causes her line names: a code is shown only through this table, never as the error's own text (which can carry
 # what the model wrote); one not in it is 「出错类型未辨」.
-CAUSES = {'MALFORMED_RESPONSE': '模型回来的工具参数不成形', 'TRANSPORT': '连不上模型', 'TIMEOUT': '模型超时没回',
+CAUSES = {'MALFORMED_RESPONSE': '模型回来的工具参数不成形', 'INVALID_TOOL_ARGUMENTS': '模型回来的工具参数不成形',
+          'TRANSPORT': '连不上模型', 'TIMEOUT': '模型超时没回',
           'CONTEXT_WINDOW_EXCEEDED': '对话太长，模型装不下', 'PI_AI_ERROR': '模型服务报错',
           'INVALID_REQUEST': '模型拒收了这次请求', 'NO_ADAPTER': '没有能用的模型',
           'CONTENT_REFUSED': '模型那边的内容审核拦下了这次回答',

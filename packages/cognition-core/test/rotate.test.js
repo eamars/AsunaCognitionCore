@@ -20,7 +20,7 @@ import Workspace from '@deepseek-ai/dsh-workspace';
 import LlmRuntime, { LlmAdapter, createUserMessage } from '@deepseek-ai/dsh-llm';
 import AgentRegistry from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
-import { start } from './dsh-start.js';
+import { start, systemPromptConfig } from './dsh-start.js';
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
@@ -40,7 +40,7 @@ test('a conversation past the line continues from its window; the old one is arc
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); new Storage(ctx);
   ctx.sessionProjections.register(titleProjectionDefinition);
-  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
+  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, systemPromptConfig())); new Tools(ctx);
   await ctx.plugin(AgentLoop, { maxParallelToolCalls: 4 });
   await ctx.plugin(NativeToolRegistry);
   new Loader(ctx, { baseUrl: import.meta.url });
@@ -78,7 +78,7 @@ test('a conversation past the line continues from its window; the old one is arc
     await old.agent.whenIdle();
   }
   await ctx.sessions.flush(old.agent.session);
-  const before = windowSeed(old.agent.session, core.price());
+  const before = windowSeed(ctx, old.agent.session, core.price());
   assert.ok(before.same && before.nodes > 0, 'the window checks out');
   const want = old.agent.session.surface.nodes.map(seq => old.agent.session.surface.deriveEventMessage(old.agent.session.snapshotEvents()[seq]));
 

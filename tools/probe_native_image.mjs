@@ -26,7 +26,7 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'asuna-native-image-'));
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGMQSNiAFTEMpAQAtXc2ARPYJ6YAAAAASUVORK5CYII=';
 const ctx = new Context();
 new LlmRuntime(ctx); new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx);
-new AgentRegistry(ctx); new SystemPrompt(ctx, {}); new Tools(ctx);
+new AgentRegistry(ctx); new SystemPrompt(ctx, { personaPrefix: { get: () => '' }, personaSuffix: { get: () => '' } }); new Tools(ctx);
 new AgentLoop(ctx, { maxParallelToolCalls: { get: () => 4 } });
 new Loader(ctx, { baseUrl: import.meta.url });
 new AgentPresetRegistry(ctx, { default: 'asuna-action', selectedDefault: { get: () => undefined } });

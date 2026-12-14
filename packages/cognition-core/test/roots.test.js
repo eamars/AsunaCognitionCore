@@ -48,14 +48,14 @@ async function drain(stream) { const out = []; for await (const item of stream) 
 
 test('a session is hers by its preset as it stands now: switched in it is rewritten, switched out it passes', async () => {
   const root = DOC.hosts.windows.workspace;
-  const now = { 'in': 'asuna', out: 'asuna-action' };           // what DSH's agentPreset projection says now
+  const now = { 'in': 'asuna', out: 'asuna-action' };           // what DSH's preset registry says now
   const made = { 'in': 'asuna-action', out: 'asuna' };          // what each session's header was made with
   let listener;
   const sent = [];
   const ctx = {
     on: (name, fn) => { if (name === 'llm/stream') listener = fn; },
     agents: { get: id => ({ session: { id, header: { agentPreset: made[id] } } }) },
-    sessionProjections: { stateOf: (session, key) => key === 'agentPreset' ? now[session.id] : undefined },
+    agentPresets: { presetForSession: session => now[session.id] },
     llm: { stream: request => { sent.push(request); return chunks('rewritten'); } },
     logger: { warn() {} },
   };

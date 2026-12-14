@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import LlmRuntime, { CONTEXT_WINDOW_EXCEEDED_CODE, LlmAdapter, createAssistantMessage, createSystemMessage, createUserMessage }
   from '@deepseek-ai/dsh-llm';
-import { SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId, buildSessionHeader, checkSessionLog } from '@deepseek-ai/dsh-session';
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data';
 import SessionStore, { Session } from '@deepseek-ai/dsh-session-store';
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
@@ -352,7 +353,9 @@ test('a turn-end compaction keeps her whole last turn and sends the span before 
 
 /** A real DSH session: `turns` closed turns of one line and one reply each, after a system head. */
 function realSession(turns) {
-  const session = Session.create(SessionId('asuna-role-real'));
+  const id = SessionId('asuna-role-real');
+  const session = Session.fromData(new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), [], 0, 'snapshot'),
+    engineContext().sessionData), { mode: 'create' });
   session.append('system/message', { turn: 1, step: 1, message: createSystemMessage('render') }, { surfaceOp: 'append' });
   session.append('request/header', { header: { config: { provider: 'm', model: 'm' } }, reason: 'initial' });
   const starts = [];

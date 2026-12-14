@@ -16,7 +16,7 @@ import Workspace from '@deepseek-ai/dsh-workspace';
 import LlmRuntime, { LlmAdapter, createUserMessage, errorChain } from '@deepseek-ai/dsh-llm';
 import AgentRegistry from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
-import { start } from './dsh-start.js';
+import { start, systemPromptConfig } from './dsh-start.js';
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
@@ -35,7 +35,7 @@ test('native continuation preserves history and task children retain their actua
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); new Storage(ctx);
   ctx.sessionProjections.register(titleProjectionDefinition);
-  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
+  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, systemPromptConfig())); new Tools(ctx);
   await ctx.plugin(AgentLoop, { maxParallelToolCalls: 4 });
   await ctx.plugin(NativeToolRegistry);   // DSH runs tool calls only through a mounted root registry
   new Loader(ctx, { baseUrl: import.meta.url });
@@ -82,17 +82,17 @@ test('native continuation preserves history and task children retain their actua
     entries: [{ session_id: role._id, workspace: 'QQ', binding: role }] };
   await organizeNativeWorkspaces(core, plan);
   const header = (await ctx.sessionPersistence.stat(role._id)).header;
-  assert.equal(ctx.sessionProjectionCache.cachedSnapshot(header).values.title, '群聊 · one');
+  assert.equal(ctx.sessionProjections.getProjectionsFromCache(header).values.title, '群聊 · one');
   role.previous_native_title = role.native_title;
   role.native_title = '群聊 · renamed';
   await organizeNativeWorkspaces(core, { ...plan, first: false });
   await organizeNativeWorkspaces(core, { ...plan, first: false });
-  assert.equal(ctx.sessionProjectionCache.cachedSnapshot(header).values.title, role.native_title);
+  assert.equal(ctx.sessionProjections.getProjectionsFromCache(header).values.title, role.native_title);
   // A group she lets rest is retitled while running (ADR-039), cold, without an Agent.
   role.previous_native_title = role.native_title;
   role.native_title = '💤 renamed';
   await retitleSession(core, { session_id: role._id, binding: role });
-  assert.equal(ctx.sessionProjectionCache.cachedSnapshot(header).values.title, '💤 renamed');
+  assert.equal(ctx.sessionProjections.getProjectionsFromCache(header).values.title, '💤 renamed');
   assert.equal(requests, 1, 'cold migration and title repair must not activate an Agent');
   const continued = await ctx.sessionPersistence.open(role._id, 'read');
   const { events } = await continued.read(); await continued.close();
@@ -130,7 +130,7 @@ test('native continuation preserves history and task children retain their actua
   const readFresh = await ctx.sessionPersistence.open(fresh._id, 'read');
   const freshEvents = (await readFresh.read()).events; await readFresh.close();
   assert.equal(freshEvents.filter(event => event.type === 'user/message').length, 0);
-  const waiting = ctx.sessionProjectionCache.cachedSnapshot(readFresh.header).values.inbox['next-step'];
+  const waiting = ctx.sessionProjections.getProjectionsFromCache(readFresh.header).values.inbox['next-step'];
   assert.deepEqual(waiting.map(message => message.source.receipt),
     Array.from({ length: PENDING_LINES }, (_, index) => 'before-' + (index + 2)), 'the newest lines wait, once each');
   const first = await ctx.agents.resume({ resumeSessionId: fresh._id, agentOptions: route });
@@ -229,7 +229,7 @@ test('native continuation preserves history and task children retain their actua
   const parent = ctx.agents.get(role._id);
   parent.session.append('session/title', { title: 'My QQ name', source: { kind: 'user' }, messageSeqs: [] });
   await organizeNativeWorkspaces(core, { ...plan, first: false });
-  assert.equal(ctx.sessionProjectionCache.cachedSnapshot(parent.session.header).values.title, 'My QQ name',
+  assert.equal(ctx.sessionProjections.getProjectionsFromCache(parent.session.header).values.title, 'My QQ name',
     'native user renaming must survive organization and startup');
   assert.ok(parent.session.snapshotEvents().some(event => event.type === 'subagent/catalog' && event.data.childId === 'action'));
   // ADR-011 §7.1: the thread in her conversation opens on the task, then the work range and the report.
@@ -271,7 +271,7 @@ test('native continuation preserves history and task children retain their actua
   await held.close();
   await organizing;
   const heldHeader = (await ctx.sessionPersistence.stat('original')).header;
-  assert.equal(ctx.sessionProjectionCache.cachedSnapshot(heldHeader).values.title, 'Held');
+  assert.equal(ctx.sessionProjections.getProjectionsFromCache(heldHeader).values.title, 'Held');
   await opened.dispose();
   await core.handles.get(role._id).dispose();
   await ctx.fiber.dispose();
@@ -283,7 +283,7 @@ test('native continuation preserves history and task children retain their actua
   await reopened.plugin(Domain, { backend: 'json' });
   await reopened.plugin(SessionProjectionCache, { writeEveryEvents: 100, writeIntervalMs: 1000 });
   await new Promise(resolve => reopened.inject(['sessionProjectionCache'], () => resolve()));
-  assert.equal(reopened.sessionProjectionCache.cachedSnapshot(header).values.title, 'My QQ name',
+  assert.equal(reopened.sessionProjections.getProjectionsFromCache(header).values.title, 'My QQ name',
     'the cold sidebar must retain its native title after host restart');
 });
 

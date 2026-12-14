@@ -16,7 +16,7 @@ import Workspace from '@deepseek-ai/dsh-workspace';
 import LlmRuntime, { CONTEXT_WINDOW_EXCEEDED_CODE, LlmAdapter, LlmError, createUserMessage } from '@deepseek-ai/dsh-llm';
 import AgentRegistry from '@deepseek-ai/dsh-agent';
 import AgentLoop from '@deepseek-ai/dsh-agent-loop';
-import { start } from './dsh-start.js';
+import { start, systemPromptConfig } from './dsh-start.js';
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native';
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt';
 import Tools from '@deepseek-ai/dsh-tools';
@@ -50,7 +50,7 @@ test('a turn the model refuses for its window reports it, and the Host prepares 
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); new Storage(ctx);
   ctx.sessionProjections.register(titleProjectionDefinition);
-  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
+  new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, systemPromptConfig())); new Tools(ctx);
   await ctx.plugin(AgentLoop, { maxParallelToolCalls: 4 });
   await ctx.plugin(NativeToolRegistry);   // DSH runs tool calls only through a mounted root registry
   new Loader(ctx, { baseUrl: import.meta.url });
@@ -92,7 +92,7 @@ test('a turn the model refuses for its window reports it, and the Host prepares 
   assert.equal(result.session_id, 'carried');
   const header = (await ctx.sessionPersistence.stat('carried')).header;
   assert.equal(header.parentSession, undefined, 'nothing of the old session is seeded');
-  assert.equal(ctx.sessionProjectionCache.cachedSnapshot(header).values.title, 'Local chat');
+  assert.equal(ctx.sessionProjections.getProjectionsFromCache(header).values.title, 'Local chat');
   assert.deepEqual(added, ['carried']);
   for (let i = 0; i < 50 && !ctx.workspaceRegistry.archivedSessionIds.includes('old'); i++)
     await new Promise(resolve => setTimeout(resolve, 20));

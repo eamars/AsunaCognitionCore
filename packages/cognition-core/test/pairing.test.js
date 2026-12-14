@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import LlmRuntime, { createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm';
-import SessionStore from '@deepseek-ai/dsh-session-store';
+import SessionStore, { Session } from '@deepseek-ai/dsh-session-store';
 import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import { compactionOpen, hold, isHeld, mustHold, release, releaseAtBoundary, repair, stepOpen, strayLines } from '../src/pairing.js';
@@ -137,7 +137,7 @@ test('a line already between a call and its result is emptied in place on a real
   new LlmRuntime(ctx); new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx);
   t.after(() => ctx.fiber.dispose());
   await ctx.fiber.ready?.();
-  const session = await ctx.sessions.create('pairing');
+  const session = Session.fromData(await ctx.sessionData.create('pairing'), { mode: 'create' });
   session.append('user/message', line('before'), { surfaceOp: 'append' });
   session.append('tool/call', { turn: 1, step: 1, callId: 'c1', name: 'recall', arguments: {} });
   const stray = session.append('user/message', line('during'), { surfaceOp: 'append' }).seq;

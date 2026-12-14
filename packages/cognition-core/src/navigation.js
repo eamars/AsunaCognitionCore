@@ -236,21 +236,18 @@ export async function organizeNativeWorkspaces(core, plan) {
           if (end >= 0) seed = result.events.slice(0, end + 1);
         } finally { await handle.close(); }
       }
-      // The store validates the id, metadata and seed and builds the header; its prepared session stays read-only
-      // until the store announces it (DSH 0.2.2), so the conversation is written through a detached copy of it.
-      const prepared = ctx.sessions.prepare(id, { meta: { cwd: binding.cwd,
+      // DSH's session data validates the id, metadata and seed, builds the header and creates the stored log; the
+      // conversation is written through a detached Session over it, and its checkpoint taken from that Session.
+      const data = await ctx.sessionData.create(id, { cwd: binding.cwd,
         agentPreset: core.personas.get(core.config.persona).preset,
         ...(seed ? { isSeeded: true, ...(windowed ? {} : { parentSession: source }) } : {}) },
-        ...(seed ? { seed, inheritedEventCount: seed.length } : {}) });
-      session = Session.create(id, prepared.snapshotEvents(), prepared.header, prepared.inheritedEventCount, projections);
-      session.append('session/title', titleData(binding.native_title));
-      const handle = await ctx.sessionPersistence.create(session.header,
-        { inheritedEventCount: session.inheritedEventCount });
+        seed ? { seed, inheritedEventCount: seed.length } : {});
       try {
-        await handle.append(session.snapshotEvents()); await handle.flush();
-        await checkpointCold(ctx, handle.header, handle.inheritedEventCount, session.snapshotEvents());
-      }
-      finally { await handle.close(); }
+        session = Session.fromData(data, { mode: 'create', projections: projections ?? ctx.sessions.messageProjections });
+        session.append('session/title', titleData(binding.native_title));
+        await data.flush();
+        await ctx.sessionProjectionCache.write(session);
+      } finally { await data.close(); }
       // A window seed is used only once DSH reads it back: a stored log it would not read never takes her place.
       if (windowed) await readsBack(ctx, id);
     }

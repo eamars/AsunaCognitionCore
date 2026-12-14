@@ -1190,7 +1190,7 @@ export class CognitionCore {
       const size = (await this.ctx.sessionPersistence.stat(id))?.sizeBytes ?? 0;
       if (size < this.rotateBytes) return;
       // A quick look before asking the worker; the seed itself is built when the new session is made (windowAtMaking).
-      const window = windowSeed(agent.session, this.price());
+      const window = windowSeed(this.ctx, agent.session, this.price());
       if (!window.same) {
         this.notRotated.add(id);
         this.ctx.logger.warn('Asuna: the window of ' + id + ' (' + window.nodes + ' messages) does not give the same'
@@ -1216,7 +1216,7 @@ export class CognitionCore {
     const agent = this.ctx.agents.get(id);
     if (!agent || agent.status !== 'idle' || !this.idle(id) || this.turnEnds.starting.has(id))
       throw new Error('ASUNA_CONVERSATION_BUSY: ' + id + ' is not idle as its window is taken');
-    const window = windowSeed(agent.session, this.price());
+    const window = windowSeed(this.ctx, agent.session, this.price());
     if (!window.same) throw new Error('ASUNA_WINDOW_DIFFERS: the window of ' + id + ' does not give the same request');
     return window;
   }
@@ -1430,7 +1430,7 @@ export class CognitionCore {
     const events = source.session.snapshotEvents();
     const boundary = completedPrefix(events);
     if (boundary === undefined) return { forked: false, reason: 'no_completed_turn' };
-    const window = windowSeed(source.session, this.price(), boundary);
+    const window = windowSeed(this.ctx, source.session, this.price(), boundary);
     if (!window.same) return { forked: false, reason: 'window_differs' };
     const meter = this.ctx.get('tokenMeter');
     const engine = this.ctx.get('agentPresets')?.serviceFor(source, 'compaction');

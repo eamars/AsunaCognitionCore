@@ -6,3 +6,7 @@ export async function start(service) {
   await service[Service.init]?.();
   return service;
 }
+
+/** DSH's system prompt reads its deployment persona text through accessors the Host's config resolution builds; a test
+ * that constructs it directly passes empty ones. */
+export const systemPromptConfig = () => ({ personaPrefix: { get: () => '' }, personaSuffix: { get: () => '' } });

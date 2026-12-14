@@ -29,7 +29,7 @@ const root = await mkdtemp(path.join(os.tmpdir(), 'asuna-schedule-probe-'));
 const ctx = new Context();
 new LlmRuntime(ctx); new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx);
 new Persistence(ctx, { root: path.join(root, 'sessions') });
-new AgentRegistry(ctx); new SystemPrompt(ctx, {}); new Tools(ctx);
+new AgentRegistry(ctx); new SystemPrompt(ctx, { personaPrefix: { get: () => '' }, personaSuffix: { get: () => '' } }); new Tools(ctx);
 new AgentLoop(ctx, { maxParallelToolCalls: 4 });
 new Loader(ctx, { baseUrl: import.meta.url });
 new AgentPresetRegistry(ctx, { default: 'asuna-scheduler', selectedDefault: { get: () => undefined } });

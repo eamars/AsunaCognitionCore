@@ -107,7 +107,7 @@ export class AsunaApi extends TypertRemoteService {
     const hot = ctx.sessions.get(id);
     if (hot) return ctx.sessionProjections.snapshot(hot, keys).values;
     const header = (await ctx.sessionPersistence.stat(id))?.header;
-    return (header && ctx.sessionProjectionCache.cachedSnapshot(header, keys)?.values) ?? null;
+    return (header && ctx.sessionProjections.getProjectionsFromCache(header, keys)?.values) ?? null;
   }
 
   /** Her platform conversations among these sessions, 'group' or 'dm' (the sidebar mark in client.js). */

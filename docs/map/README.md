@@ -449,6 +449,7 @@ The DSH plugin (JavaScript): the worker it starts, her sessions, the action brai
 - [`persona.js`](../../packages/cognition-core/src/persona.js) — Persona contribution v2 (ADR-009 PERSONA_CONTRACT §2): shape checks at registration.
 - [`preset.js`](../../packages/cognition-core/src/preset.js) — An Asuna agent preset row: DSH's own preset row (@deepseek-ai/dsh-agent-preset) with its name and description declared per language.
 - [`private-words.js`](../../packages/cognition-core/src/private-words.js) — The deployment's "keep out" list (src/asuna/private_words.py keeps it; this reads it the same way) and what it finds in a text that will become public: words on the list, and digit runs shaped like a QQ or group number.
+- [`projection-cache.js`](../../packages/cognition-core/src/projection-cache.js) — DSH's session projection cache as the profile installs it: the patched copy (tools/dsh-inline), which has `writeData` (ICD SES-4).
 - [`python-env.js`](../../packages/cognition-core/src/python-env.js) — Builds the worker's Python environment on first start: a venv in the profile's data folder, installed from the package's `requirements.lock` with uv, or with any Python 3.12+ and pip.
 - [`recovery.js`](../../packages/cognition-core/src/recovery.js) — The recovery preset plugin: a repair session limited to the project development tools, which runs through the publication floor even while the cognition worker is down.
 - [`restart-tell.js`](../../packages/cognition-core/src/restart-tell.js) — The worker restarts she is told about afterwards (ADR-113), kept until the worker each one brought up records it.
@@ -519,7 +520,7 @@ Commands for setup, packing, launching, probes and maintenance.
 - [`agent_line.py`](../../tools/agent_line.py) — A coding agent's line to her (ADR-033): post a message, poll her answers.
 - [`asuna-launch.mjs`](../../tools/asuna-launch.mjs) — Stable entry: native Web and repair tools boot without importing Python code.
 - [`asuna-supervisor.mjs`](../../tools/asuna-supervisor.mjs) — The Host supervisor (ADR-034): the launcher stays as DSH's parent, restarts it when she asks or when it exits on its own, and brings it back down a fallback ladder when a start fails.
-- [`build_dsh_inline.mjs`](../../tools/build_dsh_inline.mjs) — Build the reviewed DSH patches from the pinned commit of the Asuna branch on the DSH fork: the native rendering extension (two client packages) and the compaction engine (`dsh-compaction-basic`, whose `compactNow` takes a keep-from point, A
+- [`build_dsh_inline.mjs`](../../tools/build_dsh_inline.mjs) — Build the reviewed DSH patches from the pinned commit of the Asuna branch on the DSH fork: the native rendering extension (two client packages), the compaction engine (`dsh-compaction-basic`, whose `compactNow` takes a keep-from point, ADR-
 - [`carried_check.py`](../../tools/carried_check.py) — ADR-096's install checks, read only: what the turns carry is what carried() says, in numbers only.
 - [`check_dsh_release.py`](../../tools/check_dsh_release.py) — Read the public release tag without changing the project or global runtime.
 - [`check_prepared_start.py`](../../tools/check_prepared_start.py) — Run the launcher's start preparation (rung 0) for one commit in a scratch folder and check what it installed.

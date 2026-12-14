@@ -483,6 +483,13 @@ DSH compatibility seam for informational plugin event envelopes. Session.append 
 
 - def `ASUNA_EVENTS`
 - def `compatibleHandle`
+- class `AsunaPersistence`
+  - `create`
+  - `open`
+  - `flush`
+  - `stat`
+  - `list`
+  - `locate`
 - def `name`
 - def `Config`
 - def `apply`
@@ -515,6 +522,13 @@ The deployment's "keep out" list (src/asuna/private_words.py keeps it; this read
 - def `load` — [{line, category, word}] of the well-formed entries, or null when the deployment has no list.
 - def `findings` — What a text that will be public carries from the list or in number shape: [{line, kind, category?, entry?, digits?}].
 - def `describe` — Her words for what was found: which line of the text, which category and list line, or how many digits.
+
+## `projection-cache.js`
+
+[packages/cognition-core/src/projection-cache.js](../../packages/cognition-core/src/projection-cache.js)
+
+DSH's session projection cache as the profile installs it: the patched copy (tools/dsh-inline), which has `writeData` (ICD SES-4). DSH's loader resolves an in-box package name from the installation first, so a row naming `@deepseek-ai/dsh-session-projection-cache` loads the released copy; this module is imported from the profile, and its import resolves there, as the compaction engine's does.
+
 
 ## `python-env.js`
 
@@ -755,7 +769,7 @@ The language of the names the program gives what DSH shows as plain text: her rh
 A session's window as the seed of another session (ADR-122 §8, §9): what its model reads, without its history.
 
 - def `windowSeed` — The seed of `session`'s log through `boundary` (its last event by default): `seed`, the events of a new session; `same`, whether it gives the same messages and request header as the session does now; `nodes`, how many messages its window ho
-- def `readsBack` — Whether DSH reads back the session `id` it has stored (its reader checks the log's structure).
+- def `readsBack` — Whether DSH reads back the session `id` it has stored, with the check a resume applies (its log, then its surface).
 
 ## `worker.js`
 

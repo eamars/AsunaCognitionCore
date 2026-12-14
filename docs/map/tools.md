@@ -77,7 +77,7 @@ The Host supervisor (ADR-034): the launcher stays as DSH's parent, restarts it w
 
 [tools/build_dsh_inline.mjs](../../tools/build_dsh_inline.mjs)
 
-Build the reviewed DSH patches from the pinned commit of the Asuna branch on the DSH fork: the native rendering extension (two client packages) and the compaction engine (`dsh-compaction-basic`, whose `compactNow` takes a keep-from point, ADR-094, and whose kept tail is counted in the model's own tokens, ADR-114).
+Build the reviewed DSH patches from the pinned commit of the Asuna branch on the DSH fork: the native rendering extension (two client packages), the compaction engine (`dsh-compaction-basic`, whose `compactNow` takes a keep-from point, ADR-094, and whose kept tail is counted in the model's own tokens, ADR-114) and the projection cache (`dsh-session-projection-cache`, whose `writeData` checkpoints a cold write, ICD SES-4).
 
 
 ## `carried_check.py`
@@ -109,6 +109,7 @@ Run the launcher's start preparation (rung 0) for one commit in a scratch folder
 - def `link`
 - def `unlink` — Remove a link made by link() without touching what it points at.
 - def `remove`
+- def `place_patches` — Give the tree the patched DSH packages (tools/dsh-inline) its pin names, which packing requires: the first source checkout holding a build of that commit, copied with the manifest's paths moved to the tree.
 - def `prepare` — Rung 0 as the launcher runs it, for a fresh profile of the tree.
 - def `byte_check` — Problems of the installed core against the commit and the packed artifact, and the counts checked.
 - def `lock_environment` — The worker's environment as the plugin builds it on first start (python-env.js): uv when on PATH, else venv and pip.

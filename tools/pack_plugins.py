@@ -180,9 +180,12 @@ def main():
                         help='channel package directory (e.g. packages/channels/napcat-qq) to pack alongside the core (repeatable)')
     args = parser.parse_args()
     DESTINATION.mkdir(parents=True, exist_ok=True)
-    # The DSH patches (tools/dsh-inline) are optional and built separately; pack only a current build.
+    # The DSH patches (tools/dsh-inline) are built separately and required; pack only a current build.
     built = DESTINATION / 'native-inline-manifest.json'
-    native = json.loads(built.read_text(encoding='utf-8')) if built.exists() else []
+    if not built.exists():
+        raise ValueError('Build the patched DSH packages before packing plugins: node tools/build_dsh_inline.mjs'
+                         ' --source <checkout> (tools/dsh-inline/README.md)')
+    native = json.loads(built.read_text(encoding='utf-8'))
     pinned = json.loads((ROOT / 'tools/dsh-inline/source.json').read_text(encoding='utf-8'))['commit']
     for artifact in native:
         if artifact.get('sourceCommit') != pinned or hashlib.sha256(Path(artifact['path']).read_bytes()).hexdigest() != artifact['sha256']:

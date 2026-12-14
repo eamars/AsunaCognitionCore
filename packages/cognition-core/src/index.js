@@ -2059,6 +2059,10 @@ export class CognitionCore {
 }
 
 export function apply(ctx, config = {}) {
+  // A conversation written while it is not loaded is checkpointed through the fork's projection cache (ICD SES-4).
+  if (typeof ctx.sessionProjectionCache.writeData !== 'function')
+    throw new Error('DSH_PATCHES_NOT_INSTALLED: the patched DSH packages are required; build them with'
+      + ' `node tools/build_dsh_inline.mjs --source <checkout>` (tools/dsh-inline/README.md) and install the profile again');
   const core = new CognitionCore(ctx, config);
   ctx.provide('asuna', core);
   // ADR-122: every long garbage-collection pause of her Host is a line in its log, until the plugin unloads.

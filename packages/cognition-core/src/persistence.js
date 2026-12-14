@@ -22,12 +22,17 @@ export function compatibleHandle(handle) {
   };
 }
 
-class AsunaPersistence extends SessionPersistence {
+export class AsunaPersistence extends SessionPersistence {
   constructor(ctx, backend) {
     super(ctx);
     this.backend = backend;
   }
-  async create(header, options) { return compatibleHandle(await this.backend.create(header, options)); }
+  // A fork's copied history is handed over at creation, not appended: it is marked as an append would be (ICD SES-5).
+  async create(header, options) {
+    const source = options?.parentSource;
+    return compatibleHandle(await this.backend.create(header, source?.events
+      ? { ...options, parentSource: { ...source, events: source.events.map(compatible) } } : options));
+  }
   async open(id, access, options) { return compatibleHandle(await this.backend.open(id, access, options)); }
   flush() { return this.backend.flush(); }
   stat(id, options) { return this.backend.stat(id, options); }

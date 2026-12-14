@@ -11,6 +11,7 @@ import * as Channel from '../../channels/agent-line/src/index.js';
 test('disposing the core plugin runs its teardown', async () => {
   const ctx = new Context();
   ctx.provide('asunaFloor', { dataRoot: '/unused' });
+  ctx.provide('sessionProjectionCache', { writeData: async () => {} });
   let core;
   const fiber = await ctx.plugin({ name: 'core-under-test', apply(scope) {
     applyCore(scope, {});

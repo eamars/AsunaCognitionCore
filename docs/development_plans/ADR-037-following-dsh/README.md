@@ -378,21 +378,22 @@ the tag `dsh-v0.3.0-rc.1` (1,502 commits after 0.2.3-alpha.3) plus the 15 fork c
 | Row | What | Where | Checked by |
 |---|---|---|---|
 | P1 | Pins to `0.3.0-rc.1` (nine `package.json`, `source.json`, the lock, the docs); peers `dsh-session-store` (and `dsh-session`, already imported but never declared) | | `npm install` (done) |
-| P2 | The inline packages from the new branch | `build_dsh_inline.mjs` | built |
+| P2 | The inline packages from the new branch, now four: the projection cache joins them (B3). **Owner 12-14: the patched packages are required**; the core refuses to start without `writeData` (`DSH_PATCHES_NOT_INSTALLED`) and packing refuses without a current build, since without the cache a conversation written cold keeps a stale sidebar row | `build_dsh_inline.mjs`, `index.js` `apply`, `pack_plugins.py`; the references | built at `688caf23a378`; staging: the core starts on the profile's copy |
 | B1 | `Session`, `SessionStore`, `foldSurface` come from `dsh-session-store`; `deriveEventMessage`, `isSurfaceEligibleType` stay in `dsh-session` | `navigation.js`, `window-seed.js`, 10 tests, 3 probes | suite (done) |
 | B1t *(found here)* | Every harness that mounts DSH by hand needs a `sessionData` provider (`PersistedSessionDataService`, in memory without persistence); `AgentLoop` refuses an `agents` option | 11 tests, 2 probes | suite (done) |
 | B2 | A new seeded conversation is created by `sessionData.create` (which creates its stored log when persistence is mounted) and `Session.fromData(data, {mode: 'create'})`; `Session.create` and `sessions.prepare(id, …)` are gone | `navigation.js` `organizeNativeWorkspaces`; `pairing.test.js` (`sessions.create`), `compaction.test.js` (`Session.create`) | suite; staging: a new conversation appears titled and loads |
-| B3 | The cold checkpoint: `coldSnapshot`/`cachedSnapshot` are gone. The ICD's recipe restores a Session, which appends `session/end-seed` unless the log ends in one (session-store `index.ts:279`): every cold write of a channel line would add a marker to her log. Needs a checkpoint written from data without appending (ICD R1, below) | `navigation.js` `checkpointCold` (cold channel lines, titles, `appendCold` from `children.js`, `collab.js`); `api.js:110` | suite; staging: a cold channel line, the sidebar without reload, the log unchanged but for the line |
+| B3 | The cold checkpoint: `coldSnapshot`/`cachedSnapshot` are gone. The ICD's recipe restores a Session, which appends `session/end-seed` unless the log ends in one (session-store `index.ts:279`): every cold write of a channel line would add a marker to her log. The sidebar reads only the checkpoint, never the log's tail (the DSH session). The fork adds `sessionProjectionCache.writeData(data)` (`c7fab3c3dd`, SES-4): after the handle closes, `writeData(await sessionData.open(id, {mode: 'read'}))`; a new conversation's create uses it too. The suite runs on released DSH, where `test/dsh-start.js` stands in the fork's method | `navigation.js` `checkpointCold` (cold channel lines, titles, `appendCold` from `children.js`, `collab.js`); `api.js:110` | suite; staging: a cold channel line, the sidebar without reload, the log unchanged but for the line |
 | W1 *(found here)* | The window seed's check builds an unstored Session from events: now `ArraySessionData(log, ctx.sessionData)` and `Session.fromData`; it reads the private `surface.projections` (now `ctx.sessions.messageProjections`) | `window-seed.js:57`, `:130`; callers in `index.js` | `rotate.test.js`, `errand.test.js` |
 | W2 *(found here)* | The read-back of a window seed reads with the raw handle; `sessionData.open(id, {mode: 'read'})` runs DSH's own load check | `window-seed.js` `readsBack` | test |
-| B6 | Invalid tool arguments fail `INVALID_TOOL_ARGUMENTS` on the DeepSeek Messages route too (pi-ai already did), and DSH retries them up to 5 times; Asuna's broken-step retry and her fault words know `MALFORMED_RESPONSE`/`CONTENT_REFUSED` only | `faults.py` `CAUSES` names it as `MALFORMED_RESPONSE` (in her records since October: 32 `MALFORMED_RESPONSE`, no `INVALID_TOOL_ARGUMENTS`). `BROKEN` stays: DSH's default policy retries this code up to 5 times with backoff (as it did on pi-ai routes at the old pin), where Asuna's R1 asked once | suite; her first such fault after the switch |
+| B6 | Invalid tool arguments fail `INVALID_TOOL_ARGUMENTS` on the DeepSeek Messages route too (pi-ai already did), and DSH retries them up to 5 times; Asuna's broken-step retry and her fault words know `MALFORMED_RESPONSE`/`CONTENT_REFUSED` only. Asuna's listener hears this code once, after DSH's last retry, and `next()` then says stop (LLM-4) | `faults.py` `CAUSES` names it as `MALFORMED_RESPONSE` (in her records since October: 32 `MALFORMED_RESPONSE`, no `INVALID_TOOL_ARGUMENTS`). `BROKEN` stays: DSH's default policy retries this code up to 5 times with backoff (as it did on pi-ai routes at the old pin), where Asuna's R1 asked once | suite; her first such fault after the switch |
 | D1 *(found here)* | `sessionProjections.stateOf(session, 'agentPreset')` is deprecated (warns once): `agentPresets.presetForSession(session)` | `roots.js:154`, `roots.test.js` | suite |
 | U1 *(found here)* | Message feedback now needs a live Session: listing a stored conversation's feedback (hovering a rating control) resumes it, and it stays loaded until the Host exits, holding its writer | DSH's web bundle (`message-feedback`, `ui-message-feedback`); her profile. **Owner 12-14: switched off in her profile** (`setup_native_profile.py`) | staging: no rating control, the page loads |
 | U2 *(found here)* | Every Web profile now has Settings → General → Import DeepSeek chats | her profile | staging |
 | U3 *(found here)* | An older session with no preset in its header gets `agent-preset/selected` appended before its first turn | her older conversations | staging |
 | U4 | The working-directory line is a plugin of its own; her scoped empty shadow still keeps it out (ICD TL-1 runs against the real plugin) | `contexts.js` | staging: no working directory in a character request |
 | U5 *(found here)* | The meter lookup reads a hashed CSS class (`client.js:557`); the component is unchanged between the tags, the hash not checked | `client.js` | staging: both meters |
-| D2 | References naming 0.2.3-alpha.3, `coldSnapshot`, `cachedSnapshot`, the BROKEN set (`DSH_API.md`) | docs | read |
+| D2 | References naming 0.2.3-alpha.3, `coldSnapshot`, `cachedSnapshot`, the BROKEN set (`DSH_API.md`), and the patched packages as optional | docs | read |
+| F1 *(found here)* | A fork's copied history reaches persistence through `create`'s `parentSource.events`, never through append, so Asuna's events in it were written unmarked (R6) | `persistence.js` `AsunaPersistence.create` | `persistence.test.js` |
 | S | Rehearse the switch, `--between` included, on the demo profile before her landing (fifth run's lesson) | | staging |
 
 ### ICD (both sides, with the DSH session)
@@ -413,3 +414,17 @@ the specs and bindings the DSH session's:
 - R6 (SES-5): every write DSH makes to a session, fork creation included, passes through the mounted persistence's
   append, where Asuna marks its own events ignorable (a gap already at the old pin).
 - R7: looking at a stored conversation in the Web UI does not resume its agent or take its writer (U1 breaks it).
+
+Bound by the DSH session on `asuna/0.3.0-rc.1` at `688caf23a378` (rows and specs; ICD 83/83, the patched packages
+with the cache's own tests 1,637/1,637): SES-12 (R0), SES-4 (R1, with the fork's `writeData`), SES-10 (R2), SES-13
+(R3), LLM-4 (R4), SES-14 (R5), SES-5 (R6). Two of Asuna's wordings did not hold and were rewritten there:
+
+- R4: Asuna does not see DSH's decision for each failure. With DSH's retry mounted, an Agent-scoped listener hears
+  `INVALID_TOOL_ARGUMENTS` once, after DSH's last retry; `MALFORMED_RESPONSE` and `CONTENT_REFUSED` reach it on the
+  first failure, and DSH retries neither. Asuna keeps its own retry for those two (B6).
+- R6: DSH never appends a fork's copied history; it hands it to `sessionPersistence.create(header, {parentSource:
+  {events}})`. The row says every stored event passes through the mounted persistence service, by append, the
+  backend's `session/event`, or create's `parentSource.events`; Asuna marks the third too (F1).
+
+R7 has no row yet: DSH's `messageFeedback/list` always resolves a live Session. The owner's choice (U1, ratings off
+in her profile) is a composition, not a behaviour, so its row is a composition condition, asked of the DSH session.

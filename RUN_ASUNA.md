@@ -12,7 +12,7 @@ Asuna runs as plugins in one native DSH **0.3.0-rc.1** Web Host:
 - `@asuna/cognition-core` (`packages/cognition-core`) supplies cognition, task/channel authorization, the business worker, and publication tools. It names no persona and no platform.
 - **One persona package** (`packages/personas/*`) supplies the persona baseline, selected skills and its role preset. Any persona package can replace another; `tests/fixtures/personas/demo` is a synthetic one.
 - **Any number of channel packages** (`packages/channels/*`) supply a platform's id formats and, where the platform needs one, its adapter: `napcat-qq` for QQ through NapCat (with the adapter's skill), `qq-bot` for QQ through the official QQ Bot open platform (either or both), `dsh-peer` for an agent in another DSH, `agent-line` for coding agents' lines (no adapter: an agent posts through the channel API itself).
-- Optionally, the **patched DSH packages** (`tools/dsh-inline`), built locally: two UI packages that show the action brain's work inside the main conversation, and the compaction engine that lets her conversation be compacted at the end of a turn with that turn kept.
+- The **patched DSH packages** (`tools/dsh-inline`), built locally and required: the projection cache that records the sidebar summary of a conversation written while it is not loaded, the compaction engine that lets her conversation be compacted at the end of a turn with that turn kept, and two UI packages that show the action brain's work inside the main conversation.
 
 DSH owns model requests, agents, Chat, Trajectory, attachments, compaction and scheduling. One Python worker owns the Mongo state, queues, memory, summaries, channel receipts and integration supervision. Brain names describe responsibilities; both routes may use one model.
 
@@ -37,7 +37,7 @@ node tools/build_dsh_inline.mjs --source <dedicated-DSH-inline-checkout>
 .\start-asuna.cmd
 ```
 
-This install's `.runtime` grants the owner's account full control, which DSH's Windows sandbox needs. The `build_dsh_inline.mjs` line is optional (see [the extension's README](tools/dsh-inline/README.md)).
+This install's `.runtime` grants the owner's account full control, which DSH's Windows sandbox needs. The `build_dsh_inline.mjs` line builds the patched DSH packages from a dedicated checkout of the fork commit in `tools/dsh-inline/source.json` ([README](tools/dsh-inline/README.md)); packing refuses without that build.
 
 ### Linux or macOS
 
@@ -119,7 +119,7 @@ To adjust an ongoing action, describe the change in the same local conversation.
 
 ## Add or remove an optional package
 
-Optional packages are channel packages, a different persona package, and the inline rendering extension. A profile has exactly one persona and any number of channels. The rule for all of them: **install the package first, configure it second; remove the configuration first, the package second.** A channel package without its configuration is idle; a configured channel without its package stops the worker (`CHANNEL_PLUGIN_NOT_INSTALLED`).
+Optional packages are channel packages and a different persona package. A profile has exactly one persona and any number of channels. The rule for all of them: **install the package first, configure it second; remove the configuration first, the package second.** A channel package without its configuration is idle; a configured channel without its package stops the worker (`CHANNEL_PLUGIN_NOT_INSTALLED`).
 
 ### From a checkout (Windows, Linux, macOS)
 
@@ -132,7 +132,7 @@ To replace the persona, pass the other persona package in step 2. Rather than sw
 
 To remove a channel: delete `channels.<id>` (and its `integration` entries) on the settings card and apply; stop the Host; uninstall the package on DSH's Plugins page (or `dsh plugin --profile <name> remove <package name>`, which forwards to pnpm); run the installer once with the remaining list, so `launch.json` stops packing it.
 
-The inline rendering extension is not in the list: build it once (`node tools/build_dsh_inline.mjs --source <checkout>`), and every later pack and install includes it. Without a build, the action brain's work opens in DSH's own subagent view. To go back to that view, delete `.runtime/adr008/packages/native-inline-manifest.json` and uninstall its two packages on the Plugins page.
+The patched DSH packages are not in the list: build them once (`node tools/build_dsh_inline.mjs --source <checkout>`), and every later pack and install includes them. They are rebuilt when `tools/dsh-inline/source.json` names another commit; packing refuses a missing or older build.
 
 ### In Docker
 

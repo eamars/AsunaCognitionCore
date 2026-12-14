@@ -61,22 +61,22 @@ ends with the sandbox (`Sandbox: DSH sandbox`, or `Sandbox: none (<reason>): run
 Everything the profile writes goes to its data folder, `$DSH_HOME/asuna/<profile>/` by default (the floor's
 `dataRoot` setting moves it). Nothing is written into the installed packages.
 
-## 4. Optional: the patched DSH packages
+## 4. The patched DSH packages
 
-By default the action brain's work opens in DSH's own subagent view (the work row's "Open the full record in the sidebar" button),
-and her conversations are compacted only within a turn. Showing the work inline in the main conversation needs two
-patched DSH UI packages, and compacting at the end of a turn with her last turn kept needs a patched compaction
-engine; all three are built locally — they are not published ([tools/dsh-inline/README.md](tools/dsh-inline/README.md)):
+Asuna needs four patched DSH packages, built locally from the DSH fork; they are not published
+([tools/dsh-inline/README.md](tools/dsh-inline/README.md)). The projection cache records the sidebar summary of a
+conversation written while it is not loaded, the compaction engine compacts at the end of a turn with her last turn
+kept, and two UI packages show the action brain's work inside the main conversation. Without them the core does not
+start (`DSH_PATCHES_NOT_INSTALLED`).
 
 1. Clone the branch and commit named in [`tools/dsh-inline/source.json`](tools/dsh-inline/source.json) (DSH with
    the patch commits) into a dedicated folder.
 2. In a checkout of this repository: `node tools/build_dsh_inline.mjs --source <that folder>`. It refuses any other
-   commit or local changes and writes, to `.runtime/adr008/packages/`, each of the three packages as a `.tgz`
+   commit or local changes and writes, to `.runtime/adr008/packages/`, each of the four packages as a `.tgz`
    and as a copy named with its digest (`…-<sha256 first 12>.tgz`), plus `native-inline-manifest.json`.
-3. `dsh plugin --profile <name> add <the three digest-named .tgz files>`, then restart the profile.
+3. `dsh plugin --profile <name> add <the four digest-named .tgz files>`, then restart the profile.
 
-Check: an action brain's work row expands to its tool calls in place. Asuna detects the patched Chat by itself;
-removing the packages returns it to the subagent view without errors.
+Check: the settings card's status line is `ready`, and an action brain's work row expands to its tool calls in place.
 
 ## 5. Optional: a channel
 

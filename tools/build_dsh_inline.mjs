@@ -1,6 +1,7 @@
 /** Build the reviewed DSH patches from the pinned commit of the Asuna branch on the DSH fork: the native rendering
- * extension (two client packages) and the compaction engine (`dsh-compaction-basic`, whose `compactNow` takes a
- * keep-from point, ADR-094, and whose kept tail is counted in the model's own tokens, ADR-114). */
+ * extension (two client packages), the compaction engine (`dsh-compaction-basic`, whose `compactNow` takes a
+ * keep-from point, ADR-094, and whose kept tail is counted in the model's own tokens, ADR-114) and the projection cache
+ * (`dsh-session-projection-cache`, whose `writeData` checkpoints a cold write, ICD SES-4). */
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -75,13 +76,16 @@ for (const name of ['ui-chat', 'ui-renderer']) {
     kind: 'dsh-inline', sourceRepository: pin.repository, sourceBranch: pin.branch, sourceCommit: pin.commit,
     files: packed.files.map(row => row.path) });
 }
-// The compaction engine: the released package as installed (its manifest, readmes, locale), with the fork's built
-// `lib` in place of the released one. Its DSH dependencies are peers, so the profile's copy uses DSH's own.
-{
-  const packageName = '@deepseek-ai/dsh-compaction-basic';
+// Released packages with the fork's built `lib` in place of the released one, each kept otherwise as installed (its
+// manifest, readmes, locale); their DSH dependencies are peers, so the profile's copy uses DSH's own. The compaction
+// engine (`compactNow`'s keep-from point, ADR-094; its kept tail in the model's own tokens, ADR-114) and the projection
+// cache (`writeData`, a cold write's checkpoint with nothing appended, ICD SES-4).
+for (const [name, dir] of [['dsh-compaction-basic', 'packages/compaction/compaction-basic'],
+  ['dsh-session-projection-cache', 'packages/session/session-projection-cache']]) {
+  const packageName = '@deepseek-ai/' + name;
   const released = path.join(root, 'node_modules', packageName);
-  const built = path.join(source, 'packages/compaction/compaction-basic/lib');
-  const folder = path.join(staging, 'compaction-basic');
+  const built = path.join(source, dir, 'lib');
+  const folder = path.join(staging, name);
   await fs.cp(released, folder, { recursive: true });
   const manifest = JSON.parse(await fs.readFile(path.join(folder, 'package.json'), 'utf8'));
   if (manifest.version !== pin.dsh) throw new Error('Installed DSH differs from the pinned release ' + pin.dsh);
@@ -89,7 +93,7 @@ for (const name of ['ui-chat', 'ui-renderer']) {
   await fs.writeFile(path.join(folder, 'package.json'), JSON.stringify(manifest, null, 2));
   await fs.rm(path.join(folder, 'lib'), { recursive: true });
   await fs.cp(built, path.join(folder, 'lib'), { recursive: true });
-  const packed = JSON.parse(await run('npm', ['pack', '--json', '--pack-destination', destination], folder, 'inline-pack-compaction-basic'))[0];
+  const packed = JSON.parse(await run('npm', ['pack', '--json', '--pack-destination', destination], folder, 'inline-pack-' + name.replace(/^dsh-/, '')))[0];
   const original = path.join(destination, packed.filename);
   const sha256 = digest(await fs.readFile(original));
   const artifact = original.replace(/\.tgz$/, '-' + sha256.slice(0, 12) + '.tgz');

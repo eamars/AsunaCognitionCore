@@ -2,7 +2,6 @@
  * worker plans, and `recordChannelInput` writes a received platform line into its conversation without starting a turn. */
 import { Session } from '@deepseek-ai/dsh-session-store';
 import { readsBack } from './window-seed.js';
-import { projectionCacheDomainSpec } from '@deepseek-ai/dsh-session-projection-cache';
 import { localWorkspace } from './paths.js';
 import { hold, isHeld, mustHold } from './pairing.js';
 
@@ -22,25 +21,18 @@ export async function appendCold(ctx, id, build) {
     const { events } = await handle.read();
     const added = (await build(events)).map((event, index) => ({ ...event, seq: events.length + index, time: Date.now() }));
     if (!added.length) return;
-    await handle.append(added); events.push(...added);
-    await handle.flush(); await checkpointCold(ctx, handle.header, handle.inheritedEventCount, events);
+    await handle.append(added);
+    await handle.flush();
   } finally { await handle.close(); }
+  await checkpointCold(ctx, id);
 }
 
-async function checkpointCold(ctx, header, inheritedEventCount, events) {
-  // coldSnapshot owns the fold and write-back. Await its public durability
-  // event so the first sidebar listing can already read the checkpoint.
-  let dispose, timer;
-  try {
-    await new Promise((resolve, reject) => {
-      dispose = ctx.on('domain/changed', change => {
-        if (change.domain === projectionCacheDomainSpec.name && change.key === header.id
-            && ctx.sessionProjectionCache.cachedSnapshot(header)?.asOfSeq === events.length - 1) resolve();
-      });
-      timer = setTimeout(() => reject(new Error('NATIVE_TITLE_CHECKPOINT_TIMEOUT: ' + header.id)), 10000);
-      ctx.sessionProjectionCache.coldSnapshot(header, inheritedEventCount, events);
-    });
-  } finally { clearTimeout(timer); await dispose?.(); }
+/** The projection checkpoint of a conversation written while it is not loaded, taken from its stored log as DSH reads
+ * it, with nothing appended to that log (ICD SES-4): the sidebar reads only the checkpoint. A conversation loaded since
+ * the write keeps its checkpoint through its own Session. */
+async function checkpointCold(ctx, id) {
+  const data = await ctx.sessionData.open(id, { mode: 'read' });
+  if (ctx.sessions.get(id) === undefined) await ctx.sessionProjectionCache.writeData(data);
 }
 
 /** Lines kept waiting before her first turn in a conversation: the most a catch-up brings (context.py). */
@@ -111,10 +103,11 @@ export async function recordChannelInput(core, receipt) {
         const added = (headed(events) ? [{ type: 'user/message', data: message, surfaceOp: 'append' }]
           : queueing(pendingOf(events), message).map(data => ({ type: 'agent/inbox/spliced', data })))
           .map((event, index) => ({ ...event, seq: events.length + index, time: Date.now() }));
-        await handle.append(added); events.push(...added);
+        await handle.append(added);
       }
-      await handle.flush(); await checkpointCold(ctx, handle.header, handle.inheritedEventCount, events);
+      await handle.flush();
     } finally { await handle.close(); }
+    await checkpointCold(ctx, id);
   }
   const catalog = await ctx.sessionController.list({}, new AbortController().signal);
   const summary = catalog.items.find(row => row.sessionId === id);
@@ -179,11 +172,10 @@ async function titleExisting(ctx, id, binding) {
         const title = { type: 'session/title', seq: events.length, time: Date.now(),
           data: titleData(binding.native_title) };
         await handle.append([title]);
-        events.push(title);
       }
       await handle.flush();
-      await checkpointCold(ctx, handle.header, handle.inheritedEventCount, events);
     } finally { await handle.close(); }
+    await checkpointCold(ctx, id);
     return;
   }
 }
@@ -246,7 +238,7 @@ export async function organizeNativeWorkspaces(core, plan) {
         session = Session.fromData(data, { mode: 'create', projections: projections ?? ctx.sessions.messageProjections });
         session.append('session/title', titleData(binding.native_title));
         await data.flush();
-        await ctx.sessionProjectionCache.write(session);
+        await ctx.sessionProjectionCache.writeData(data);
       } finally { await data.close(); }
       // A window seed is used only once DSH reads it back: a stored log it would not read never takes her place.
       if (windowed) await readsBack(ctx, id);

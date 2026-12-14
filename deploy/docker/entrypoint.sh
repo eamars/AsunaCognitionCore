@@ -31,7 +31,7 @@ uv sync --frozen --quiet
 # 4. LAN access as the owner's existing DSH container has it (ADR-019 §6.1 Q6): no login token.
 node /opt/asuna/lan-login.mjs "$checkout"
 
-# 5. The reviewed native rendering extension (tools/dsh-inline), built once from the pinned commit on the DSH fork.
+# 5. The patched DSH packages (tools/dsh-inline), required, built once from the pinned commit on the DSH fork.
 inline_current() {
   .venv/bin/python - <<'PY'
 import hashlib, json, pathlib, sys

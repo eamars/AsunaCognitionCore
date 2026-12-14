@@ -13,3 +13,18 @@ test('every Asuna event the plugin appends to a session is written ignorable', (
   assert.ok(appended.size >= 3, 'found the appends: ' + [...appended]);
   for (const type of appended) assert.ok(ASUNA_EVENTS.has(type), type + ' is appended but not marked ignorable');
 });
+
+test('a fork\'s copied history, handed over at creation, is marked as an append would be', async () => {
+  // DSH writes a fork's copied events through create's parentSource, never through append (ICD SES-5).
+  const { Context } = await import('@deepseek-ai/cordis');
+  const { AsunaPersistence } = await import('../src/persistence.js');
+  const seen = [];
+  const handle = { id: 'child', header: {}, access: 'write', inheritedEventCount: 2 };
+  const backend = { create: async (header, options) => { seen.push(options); return handle; } };
+  const persistence = new AsunaPersistence(new Context(), backend);
+  await persistence.create({ id: 'child' }, { inheritedEventCount: 2, parentSource: { id: 'parent', events: [
+    { type: 'asuna/stage', data: {} }, { type: 'user/message', data: {} }] } });
+  assert.deepEqual(seen[0].parentSource.events.map(event => event.ignorable), [true, undefined]);
+  await persistence.create({ id: 'plain' }, { inheritedEventCount: 0 });
+  assert.deepEqual(seen[1], { inheritedEventCount: 0 }, 'a creation without a fork is passed as it is');
+});

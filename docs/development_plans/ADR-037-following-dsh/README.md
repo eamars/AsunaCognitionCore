@@ -395,6 +395,7 @@ the tag `dsh-v0.3.0-rc.1` (1,502 commits after 0.2.3-alpha.3) plus the 15 fork c
 | D2 | References naming 0.2.3-alpha.3, `coldSnapshot`, `cachedSnapshot`, the BROKEN set (`DSH_API.md`), and the patched packages as optional | docs | read |
 | P3 *(found in staging)* | DSH's base bundle mounts the projection cache from the installation, so the profile's patched copy never ran: the first staged start refused (`DSH_PATCHES_NOT_INSTALLED`). DSH's loader resolves a plugin name in one project scope, the installation first (`cordis-plugin-loader` `resolve.ts`, `dsh-app-boot` `resolveBundleDir`), so even a row in the core's bundle naming the package loaded the released copy (second staged start). The core's own import of a peer resolves in the profile, as her compaction engine's has all along (her turn-end compaction runs on the patched engine). So the core's bundle disables `session-projection-cache` and mounts `asuna-session-projection-cache` from `@asuna/cognition-core/projection-cache`, a module re-exporting the cache (DSH's settings). No DSH package imports the cache module at runtime, only its type, so the two copies do not meet | `cordis.patch.yml`, `src/projection-cache.js`, the core's `exports` | staging: the core starts |
 | P4 *(found in staging)* | The core reaches `ctx.sessionData` but did not declare it: a real Host refused it and her worker did not start ("cannot get property \"sessionData\" without inject"); the suite's hand-built contexts allow it | `index.js` `inject`; `unload.test.js` checks every service the core's modules reach is declared | test; staging: the worker starts |
+| P5 *(found preparing the landing)* | The landing's prepared-start check packs the commit in a fresh worktree, which holds no patched build, so packing refused | `tools/check_prepared_start.py` takes a build of the pinned commit from the lending checkout or the one whose `node_modules` it lends | run as the landing runs it: PASS |
 | F1 *(found here)* | A fork's copied history reaches persistence through `create`'s `parentSource.events`, never through append, so Asuna's events in it were written unmarked (R6) | `persistence.js` `AsunaPersistence.create` | `persistence.test.js` |
 | S | Rehearse the switch, `--between` included, on the demo profile before her landing (fifth run's lesson) | | staging |
 
@@ -430,3 +431,23 @@ with the cache's own tests 1,637/1,637): SES-12 (R0), SES-4 (R1, with the fork's
 
 R7 has no row yet: DSH's `messageFeedback/list` always resolves a live Session. The owner's choice (U1, ratings off
 in her profile) is a composition, not a behaviour, so its row is a composition condition, asked of the DSH session.
+
+### Landing
+
+Staging on an isolated demo profile (`asuna-demo030`, stub models, synthetic data): data made on 0.2.3 (a local turn, a
+group line), then the switch in the landing's order, then on 0.3.0: both conversations resume; a group line written
+cold after a restart adds one event and no marker, and its sidebar row moves to "now" without a reload; no rating
+control; the settings card ready; no working directory or local path in her request; no preset record appended to
+the older conversations; the inline action view and both meters. Three defects were found there (P3, P4, and the
+launcher's fallback below) and one preparing the landing (P5).
+
+- The launcher's own fallback (a selection unconfirmed after two starts returns to the previous one) cannot undo a
+  DSH switch: every earlier package pins 0.2.3-alpha.3, which 0.3.0 refuses to install. The way back is the whole
+  switch: one revert commit of exactly the landing's range on main (her later commits stay), `npm ci`, and her
+  previous patched packages, saved before the landing (`dsh030_backup.sh`, `dsh030_rollback.sh` in the coding agent's
+  private tools). 0.2.3-alpha.3 reads what 0.3.0 writes (session format v4, additive changes; the DSH session).
+- The patched packages are built before her stop (in the upgrade's worktree) and placed while she is stopped, with
+  `npm ci`, so the stop does not include the build: the landing's step between stop and start is
+  `npm ci && place_inline.py <upgrade worktree> <her checkout>`; her launcher then packs and installs at its start.
+- The landing's suite and prepared start borrow the upgrade worktree's `node_modules` (`land.py --node-modules`).
+

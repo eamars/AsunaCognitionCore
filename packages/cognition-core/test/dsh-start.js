@@ -18,6 +18,8 @@ if (!SessionProjectionCache.prototype.writeData) {
   SessionProjectionCache.prototype.writeData = async function writeData(data) {
     if (this.ctx.sessions.get(data.header.id) !== undefined)
       throw new Error(`session projection cache: "${data.header.id}" is loaded; checkpoint the live Session with write()`);
+    if (data.persistedEventCount !== undefined && data.persistedEventCount !== data.seq)
+      throw new Error(`session projection cache: "${data.header.id}" holds events its stored log lacks; only stored events may be checkpointed`);
     await this.write({ id: data.header.id, header: data.header, inheritedEventCount: data.inheritedEventCount,
       readonlyView: () => data });
   };

@@ -120,6 +120,19 @@ test('native continuation preserves history and task children retain their actua
   assert.equal(quietEvents.filter(event => event.type === 'turn/start').length, prefix.filter(event => event.type === 'turn/start').length);
   assert.equal(requests, 1, 'quiet reception never starts a model turn');
   assert.ok(!ctx.workspaceRegistry.archivedSessionIds.includes(role._id), 'new platform activity reopens the same native conversation');
+  // A Host stopped mid-turn leaves the log in an unfinished turn, which DSH reads with closing events in memory only:
+  // a checkpoint from that read stands past the stored log, and the lines written after it never reach the sidebar.
+  const cut = await ctx.sessionPersistence.open(role._id, 'write');
+  const cutEvents = (await cut.read()).events;
+  const lastTurn = cutEvents.filter(event => event.type === 'turn/start').at(-1);
+  await cut.append([{ ...lastTurn, seq: cutEvents.length, time: Date.now(), data: { ...lastTurn.data, turn: lastTurn.data.turn + 1 } }]);
+  await cut.flush(); await cut.close();
+  await recordChannelInput(core, { session_id: role._id, binding: role,
+    input: { id: 'after-cut', sender: '10001', text: 'a line after the stop', received_at: '2026-10-03' } });
+  const stored = await ctx.sessionPersistence.open(role._id, 'read');
+  const storedCount = (await stored.read()).events.length; await stored.close();
+  const checkpoint = ctx.sessionProjections.getProjectionsFromCache(header);
+  assert.ok(Object.values(checkpoint.meta).every(row => row.seq < storedCount), 'no checkpoint row past the stored log');
   // A brand-new conversation has no system head until its agent's first step; a line placed before it would
   // make DSH refuse to reload the log after that first turn, so it waits in the conversation's inbox.
   const fresh = { _id: 'qq-fresh', cwd: qq, scene_id: 'qq:bot:group:two', native_title: '群聊 · two' };

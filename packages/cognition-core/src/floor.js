@@ -724,9 +724,9 @@ export class PublicationFloor {
       if (!proposed) throw new Error(`PACKAGE_JSON_MISSING_OR_INVALID: 候选里没有 ${at('package.json')}（或它是空的）；恢复它再发布`);
       if (proposed.type !== 'module') throw new Error(`DEVELOPMENT_FLOOR_MODULE_TYPE_PROTECTED: ${at('package.json')} 的 type 是 `
         + `${given(proposed.type)}，必须是 "module"（发布底座靠它加载）；改回 "module" 再发布`);
-      for (const key of ['./floor', './recovery', './persistence']) {
+      for (const key of ['./floor', './recovery', './persistence', './projection-cache']) {
         if (proposed.exports?.[key] !== trusted.exports[key]) throw new Error(`DEVELOPMENT_FLOOR_EXPORT_PROTECTED: ${at('package.json')} `
-          + `的 exports["${key}"] 是 ${given(proposed.exports?.[key])}，必须保持 ${given(trusted.exports[key])}（发布底座的入口）；改回再发布`);
+          + `的 exports["${key}"] 是 ${given(proposed.exports?.[key])}，必须保持 ${given(trusted.exports[key])}（cordis.patch.yml 装它，Host 靠它启动）；改回再发布`);
       }
       const composition = path.join(target, 'cordis.patch.yml');
       if (!await exists(composition) || !(await fs.readFile(composition)).equals(await fs.readFile(path.join(packageRoot, 'cordis.patch.yml'))))

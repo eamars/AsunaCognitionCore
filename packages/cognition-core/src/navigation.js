@@ -29,9 +29,12 @@ export async function appendCold(ctx, id, build) {
 
 /** The projection checkpoint of a conversation written while it is not loaded, taken from its stored log as DSH reads
  * it, with nothing appended to that log (ICD SES-4): the sidebar reads only the checkpoint. A conversation loaded since
- * the write keeps its checkpoint through its own Session. */
+ * the write keeps its checkpoint through its own Session, and so does one whose log ends in an unfinished turn: DSH
+ * reads it with the turn's closing events in memory only, and a checkpoint taken there would stand past the stored log,
+ * so the lines written after it would never reach the sidebar. Its resume closes the turn and checkpoints it. */
 async function checkpointCold(ctx, id) {
   const data = await ctx.sessionData.open(id, { mode: 'read' });
+  if (data.persistedEventCount !== data.seq) return;
   if (ctx.sessions.get(id) === undefined) await ctx.sessionProjectionCache.writeData(data);
 }
 

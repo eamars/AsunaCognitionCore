@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import LlmRuntime, { CONTEXT_WINDOW_EXCEEDED_CODE, LlmAdapter, createAssistantMessage, createSystemMessage, createUserMessage }
   from '@deepseek-ai/dsh-llm';
-import SessionStore, { Session, SessionId } from '@deepseek-ai/dsh-session';
+import { SessionId } from '@deepseek-ai/dsh-session';
+import SessionStore, { Session } from '@deepseek-ai/dsh-session-store';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import TokenMeter from '@deepseek-ai/dsh-token-meter';
 import RoleCompactionEngine, { ROLE_COMPACTION_INSTRUCTION, ROLE_SECTIONS, TurnEnds, compactAtTurnEnd, hasSections, inSteps,
@@ -13,7 +15,7 @@ import { CHECKPOINT_MARK } from '../src/marks.js';
 
 const CHECKPOINT = ROLE_SECTIONS.map(head => head + '\n- （无）').join('\n\n');
 /** A context an engine can be built in: DSH's engine registers a session projection when it is constructed. */
-const engineContext = () => { const ctx = new Context(); new SessionStore(ctx); new SessionProjectionRegistry(ctx); return ctx; };
+const engineContext = () => { const ctx = new Context(); new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); return ctx; };
 
 // The role summary must reuse the replayed prefix byte for byte (provider cache)
 // and differ from DSH's request only in the final, Chinese instruction.
@@ -405,7 +407,7 @@ test('her last turn is found by surface position, past replaced spans and turns 
 /** RoleCompactionEngine on the installed DSH, its model's stream given by `stream`. */
 function realEngine(t, stream) {
   const ctx = new Context();
-  new LlmRuntime(ctx); new SessionStore(ctx); new SessionProjectionRegistry(ctx); new TokenMeter(ctx);
+  new LlmRuntime(ctx); new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); new TokenMeter(ctx);
   ctx.llm.registerAdapter(['m'], new class extends LlmAdapter {
     resolveModel(provider, id) { return Promise.resolve({ provider, id, name: id, context: { contextWindow: 262144 } }); }
     stream(options) { return stream(options); }

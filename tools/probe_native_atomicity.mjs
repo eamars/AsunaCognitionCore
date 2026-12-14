@@ -8,7 +8,7 @@ import { mkdirSync,writeFileSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import LlmRuntime,{createUserMessage,createMessage,createToolResultMessage} from '@deepseek-ai/dsh-llm';
-import { Session } from '@deepseek-ai/dsh-session';
+import { Session } from '@deepseek-ai/dsh-session-store';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import TokenMeter from '@deepseek-ai/dsh-token-meter';
 import BasicCompactionEngine from '@deepseek-ai/dsh-compaction-basic';

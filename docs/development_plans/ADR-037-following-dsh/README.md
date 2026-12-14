@@ -358,3 +358,58 @@ Staging (stub model, the demo profile, the real Web page):
   up before the switch with the rest.
 - Her persona package's `package.json` pins change her package: she is told before the landing. land.py's `--between`
   reinstalls the main checkout's `node_modules` while she is stopped.
+
+## Sixth run (0.3.0-rc.1, 2026-12-14)
+
+The owner's words (12-14): "Upgrade to DSH 0.3.0rc1 once you, and Xiaoman is free. I want you to look into upgrading
+the DSH. Make sure all compatibilities are checked. If there is new ICD needed to be updated, please work with the
+upgrade worker agent to update the ICD from both sides. This is not a small update so please be very careful."
+
+The DSH session's report of 12-14 is the starting map (B1 to B6): fork branch `asuna/0.3.0-rc.1` at `35180287aedd`,
+the tag `dsh-v0.3.0-rc.1` (1,502 commits after 0.2.3-alpha.3) plus the 15 fork commits and 3 new ones; the ICD's
+75 specs pass on it; the session format stays v4 and every persisted change between the tags is additive, so
+0.2.3-alpha.3 reads what 0.3.0 writes. Then every one of the 47 upgrade guides between the tags
+(`docs/upgrade-guide/v0.2.3-alpha.3`, `v0.2.3-alpha.4`, `v0.3.0-alpha.1` in the fork) was read against Asuna's code
+(a read-only survey; the two claims that decide a design checked in DSH's source here). Rows it found are marked
+*(found here)*. Every DSH package Asuna pins exists at 0.3.0-rc.1; none was renamed or removed.
+
+### Map
+
+| Row | What | Where | Checked by |
+|---|---|---|---|
+| P1 | Pins to `0.3.0-rc.1` (nine `package.json`, `source.json`, the lock, the docs); peers `dsh-session-store` (and `dsh-session`, already imported but never declared) | | `npm install` (done) |
+| P2 | The inline packages from the new branch | `build_dsh_inline.mjs` | built |
+| B1 | `Session`, `SessionStore`, `foldSurface` come from `dsh-session-store`; `deriveEventMessage`, `isSurfaceEligibleType` stay in `dsh-session` | `navigation.js`, `window-seed.js`, 10 tests, 3 probes | suite (done) |
+| B1t *(found here)* | Every harness that mounts DSH by hand needs a `sessionData` provider (`PersistedSessionDataService`, in memory without persistence); `AgentLoop` refuses an `agents` option | 11 tests, 2 probes | suite (done) |
+| B2 | A new seeded conversation is created by `sessionData.create` (which creates its stored log when persistence is mounted) and `Session.fromData(data, {mode: 'create'})`; `Session.create` and `sessions.prepare(id, …)` are gone | `navigation.js` `organizeNativeWorkspaces`; `pairing.test.js` (`sessions.create`), `compaction.test.js` (`Session.create`) | suite; staging: a new conversation appears titled and loads |
+| B3 | The cold checkpoint: `coldSnapshot`/`cachedSnapshot` are gone. The ICD's recipe restores a Session, which appends `session/end-seed` unless the log ends in one (session-store `index.ts:279`): every cold write of a channel line would add a marker to her log. Needs a checkpoint written from data without appending (ICD R1, below) | `navigation.js` `checkpointCold` (cold channel lines, titles, `appendCold` from `children.js`, `collab.js`); `api.js:110` | suite; staging: a cold channel line, the sidebar without reload, the log unchanged but for the line |
+| W1 *(found here)* | The window seed's check builds an unstored Session from events: now `ArraySessionData(log, ctx.sessionData)` and `Session.fromData`; it reads the private `surface.projections` (now `ctx.sessions.messageProjections`) | `window-seed.js:57`, `:130`; callers in `index.js` | `rotate.test.js`, `errand.test.js` |
+| W2 *(found here)* | The read-back of a window seed reads with the raw handle; `sessionData.open(id, {mode: 'read'})` runs DSH's own load check | `window-seed.js` `readsBack` | test |
+| B6 | Invalid tool arguments fail `INVALID_TOOL_ARGUMENTS` on the DeepSeek Messages route too (pi-ai already did), and DSH retries them up to 5 times; Asuna's broken-step retry and her fault words know `MALFORMED_RESPONSE`/`CONTENT_REFUSED` only | `index.js` `BROKEN`, `faults.py` `CAUSES`, `stage-order.test.js` | suite |
+| D1 *(found here)* | `sessionProjections.stateOf(session, 'agentPreset')` is deprecated (warns once): `agentPresets.presetForSession(session)` | `roots.js:154`, `roots.test.js` | suite |
+| U1 *(found here)* | Message feedback now needs a live Session: listing a stored conversation's feedback (hovering a rating control) resumes it, and it stays loaded until the Host exits, holding its writer | DSH's web bundle (`message-feedback`, `ui-message-feedback`); her profile | owner's decision; staging |
+| U2 *(found here)* | Every Web profile now has Settings → General → Import DeepSeek chats | her profile | staging |
+| U3 *(found here)* | An older session with no preset in its header gets `agent-preset/selected` appended before its first turn | her older conversations | staging |
+| U4 | The working-directory line is a plugin of its own; her scoped empty shadow still keeps it out (ICD TL-1 runs against the real plugin) | `contexts.js` | staging: no working directory in a character request |
+| U5 *(found here)* | The meter lookup reads a hashed CSS class (`client.js:557`); the component is unchanged between the tags, the hash not checked | `client.js` | staging: both meters |
+| D2 | References naming 0.2.3-alpha.3, `coldSnapshot`, `cachedSnapshot`, the BROKEN set (`DSH_API.md`) | docs | read |
+| S | Rehearse the switch, `--between` included, on the demo profile before her landing (fifth run's lesson) | | staging |
+
+### ICD (both sides, with the DSH session)
+
+Requirements Asuna depends on that no spec covers, or that a spec states wrongly; the requirement text is Asuna's,
+the specs and bindings the DSH session's:
+
+- R0 (SES-1/SES-3): a plugin can create a new conversation cold, seeded with a list of events and with its metadata,
+  and it loads normally in DSH (the DSH session found no spec creates one).
+- R1 (SES-4): after a cold write, a plugin can write the session's projection checkpoint without appending anything
+  to its log.
+- R2 (replaces SES-10's stale `buildForkSeed`): a plugin can build an unstored session from a list of events with the
+  store's message interpreters, and read its request header and folded surface messages.
+- R3: a plugin can check, without loading a session, that DSH reads it back with the check a resume applies.
+- R4 (LLM-4): a model answer that could not be read (a broken stream, invalid tool arguments) and a provider's content
+  refusal each carry a stable code the plugin tells apart, and the plugin sees DSH's own retry decision for them.
+- R5: a session created with a preset in its metadata counts as having that preset recorded.
+- R6 (SES-5): every write DSH makes to a session, fork creation included, passes through the mounted persistence's
+  append, where Asuna marks its own events ignorable (a gap already at the old pin).
+- R7: looking at a stored conversation in the Web UI does not resume its agent or take its writer (U1 breaks it).

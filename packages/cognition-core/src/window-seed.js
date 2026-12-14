@@ -24,7 +24,8 @@
  * (navigation.js, the errand's copy): a seed that would make another request, or that DSH would not read, is never
  * used. */
 import { isDeepStrictEqual } from 'node:util';
-import { Session, deriveEventMessage, foldSurface, isSurfaceEligibleType } from '@deepseek-ai/dsh-session';
+import { deriveEventMessage, isSurfaceEligibleType } from '@deepseek-ai/dsh-session';
+import { Session, foldSurface } from '@deepseek-ai/dsh-session-store';
 
 /** Every sequence number an event carries, mapped through `map` (old position -> new), and its turn through `turns`;
  * a sequence number not kept is dropped: from its list, or with its field (an event must stay lossless JSON). */

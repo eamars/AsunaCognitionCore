@@ -4,7 +4,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
-import SessionStore from '@deepseek-ai/dsh-session';
+import SessionStore from '@deepseek-ai/dsh-session-store';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SessionProjectionCache from '@deepseek-ai/dsh-session-projection-cache';
 import { titleProjectionDefinition } from '@deepseek-ai/dsh-session-title';
@@ -47,10 +48,10 @@ test('a turn the model refuses for its window reports it, and the Host prepares 
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  new SessionStore(ctx); new SessionProjectionRegistry(ctx); new Storage(ctx);
+  new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx); new Storage(ctx);
   ctx.sessionProjections.register(titleProjectionDefinition);
   new LlmRuntime(ctx); await start(new AgentRegistry(ctx)); await start(new SystemPrompt(ctx, {})); new Tools(ctx);
-  await ctx.plugin(AgentLoop, { agents: [], maxParallelToolCalls: 4 });
+  await ctx.plugin(AgentLoop, { maxParallelToolCalls: 4 });
   await ctx.plugin(NativeToolRegistry);   // DSH runs tool calls only through a mounted root registry
   new Loader(ctx, { baseUrl: import.meta.url });
   await start(new AgentPresetRegistry(ctx, { default: 'ordinary', selectedDefault: { get: () => undefined } }));

@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import { createScope, scopeOf } from '@deepseek-ai/dsh-scope';
-import SessionStore from '@deepseek-ai/dsh-session';
+import SessionStore from '@deepseek-ai/dsh-session-store';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import SystemPrompt, { renderContextSections, renderContextSnapshot } from '@deepseek-ai/dsh-system-prompt';
 import { CognitionCore } from '../src/index.js';
@@ -51,7 +52,7 @@ async function snapshot(ctx, scope) {
 test('her requests carry no working directory although DSH keeps it as a required context; the action brain\'s do', async t => {
   const ctx = new Context();
   t.after(() => ctx.fiber.dispose());
-  new SessionStore(ctx); new SessionProjectionRegistry(ctx);   // DSH's system prompt reads session projections
+  new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx);   // DSH's system prompt reads session projections
   await ctx.plugin(SystemPrompt, {});
   const prompt = ctx.systemPrompt;
   prompt.context({ name: 'working-directory:current', order: prompt.getContextOrder('WORKING_DIRECTORY'), required: true,

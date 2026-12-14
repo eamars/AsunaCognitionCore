@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Context } from '@deepseek-ai/cordis';
 import LlmRuntime, { createToolResultMessage, createUserMessage } from '@deepseek-ai/dsh-llm';
-import SessionStore from '@deepseek-ai/dsh-session';
+import SessionStore from '@deepseek-ai/dsh-session-store';
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted';
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection';
 import { compactionOpen, hold, isHeld, mustHold, release, releaseAtBoundary, repair, stepOpen, strayLines } from '../src/pairing.js';
 
@@ -133,7 +134,7 @@ test('a line held when the next step starts before the microtask runs is not wri
 
 test('a line already between a call and its result is emptied in place on a real DSH session', async t => {
   const ctx = new Context();
-  new LlmRuntime(ctx); new SessionStore(ctx); new SessionProjectionRegistry(ctx);
+  new LlmRuntime(ctx); new SessionStore(ctx); new PersistedSessionDataService(ctx); new SessionProjectionRegistry(ctx);
   t.after(() => ctx.fiber.dispose());
   await ctx.fiber.ready?.();
   const session = await ctx.sessions.create('pairing');

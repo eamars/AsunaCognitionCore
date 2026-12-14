@@ -1,6 +1,6 @@
 /** Her conversations as DSH sessions: `organizeNativeWorkspaces` creates and titles the workspaces and sessions the
  * worker plans, and `recordChannelInput` writes a received platform line into its conversation without starting a turn. */
-import { Session } from '@deepseek-ai/dsh-session';
+import { Session } from '@deepseek-ai/dsh-session-store';
 import { readsBack } from './window-seed.js';
 import { projectionCacheDomainSpec } from '@deepseek-ai/dsh-session-projection-cache';
 import { localWorkspace } from './paths.js';

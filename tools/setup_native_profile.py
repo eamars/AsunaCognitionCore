@@ -200,6 +200,10 @@ def profile_patch(config, config_path, persona, profile='asuna-native', channels
         # DSH's More menus (Browse other plugins, Create your plugin): nothing of hers lives there, and Create your plugin
         # would put a Creator session among her conversations (owner, 2026-11-04).
         {'id': 'entry-customization', 'disabled': True},
+        # DSH's message ratings: listing a stored conversation's ratings (hovering a rating control) resumes it and keeps
+        # it loaded until the Host exits; nothing of hers uses them (owner, 2026-12-14, ADR-037 U1).
+        {'id': 'message-feedback', 'disabled': True},
+        {'id': 'ui-message-feedback', 'disabled': True},
         # Her web_search and web_fetch go through the cognition core's providers (search.js, fetch.js).
         {'id': 'web', 'config': {'searchProvider': 'asuna-search', 'fetchProvider': 'asuna-fetch'}},
         {'id': 'agent-preset-registry', 'config': {'default': persona['preset']}},

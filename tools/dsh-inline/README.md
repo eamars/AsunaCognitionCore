@@ -7,7 +7,9 @@ ones; the core does not start without them (`DSH_PATCHES_NOT_INSTALLED`):
   conversation from its stored log while no live Session holds it, appending nothing to the log (ICD SES-4). Asuna
   writes channel lines and titles into conversations that are not loaded (`packages/cognition-core/src/navigation.js`,
   `checkpointCold`); the sidebar reads only that summary. It refuses a conversation that is loaded, whose own write
-  path keeps its summary. Its DSH dependencies are peers.
+  path keeps its summary. The core's bundle mounts it in place of DSH's row (`packages/cognition-core/cordis.patch.yml`):
+  a row loads its package from where its bundle is installed, the profile for Asuna's, the installation for DSH's.
+  Its DSH dependencies are peers.
 - **The native Chat composition extension** (`dsh-client-ui-chat`, `dsh-client-ui-renderer`): shows the action
   brain's original records inside the main conversation instead of DSH's subagent view (below).
 - **The compaction engine** (`dsh-compaction-basic`): its `compactNow` takes an optional keep-from point

@@ -102,7 +102,7 @@ The DSH services, hooks, events, APIs, UI facilities and file formats the core p
 
 | DSH thing | What Asuna uses it for | file:name |
 |---|---|---|
-| `cordis.patch.yml` | mounts the JSONL persistence, spill store, Asuna's persistence wrapper, floor, core plugin and presets; each preset's compaction (`dsh-compaction-basic`, `dsh-command-compact`, `dsh-compaction-tool-result-pruner`) | `packages/cognition-core/cordis.patch.yml` |
+| `cordis.patch.yml` | mounts the JSONL persistence, spill store, Asuna's persistence wrapper, the patched projection cache in place of DSH's `session-projection-cache` row (its package then resolves from the profile), floor, core plugin and presets; each preset's compaction (`dsh-compaction-basic`, `dsh-command-compact`, `dsh-compaction-tool-result-pruner`) | `packages/cognition-core/cordis.patch.yml` |
 | session logs (JSONL, event `seq`, `ignorable`) | written through `sessionPersistence`; read cold by `recordChannelInput` | `persistence.js`; `navigation.js` |
 | credential store records | `asuna-cognition-core/<name>`, kind `grant`, payload `{note, env}` | `index.js` `credentialRecords` |
 | profile data folder (`$DSH_HOME/asuna/<profile>/`) | the default data root | `paths.js` `dataRoot` |

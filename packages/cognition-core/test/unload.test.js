@@ -41,3 +41,20 @@ test('a persona or channel package unregisters when disposed and loads again', a
   }
   await ctx.fiber.dispose();
 });
+
+test('every DSH service the core plugin reaches on its context is in its inject list', async () => {
+  // A real Host refuses an undeclared service ("cannot get property … without inject") and her worker does not start;
+  // the suite's hand-built contexts allow it, so only this check sees a missing name.
+  const { readFileSync } = await import('node:fs');
+  const { inject } = await import('../src/index.js');
+  const context = new Set(['logger', 'get', 'on', 'emit', 'effect', 'inject', 'provide', 'fiber', 'reflect', 'plugin',
+    'isolate', 'extend', 'set', 'root', 'scope']);
+  const reached = new Set();
+  for (const name of ['index', 'navigation', 'window-seed', 'children', 'collab', 'api', 'roots']) {
+    const code = readFileSync(new URL('../src/' + name + '.js', import.meta.url), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    for (const [, member] of code.matchAll(/\b(?:this\.ctx|core\.ctx|ctx)\.([a-zA-Z]+)/g)) reached.add(member);
+  }
+  const undeclared = [...reached].filter(member => !context.has(member) && !inject.includes(member));
+  assert.deepEqual(undeclared, []);
+});

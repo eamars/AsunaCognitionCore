@@ -98,7 +98,7 @@ export function completedPrefix(events) {
 }
 
 export const name = 'asuna-cognition-core';
-export const inject = ['agents', 'agentPresets', 'sessionPersistence', 'sessions',
+export const inject = ['agents', 'agentPresets', 'sessionData', 'sessionPersistence', 'sessions',
   'sessionController', 'sessionProjections', 'sessionProjectionCache', 'workspaceController', 'workspaceRegistry', 'storageDomain', 'tools', 'asunaFloor', 'llm', 'subagents'];
 
 // attendEffort and groupEffort (character route only): the effort of her relevance gate and of her group turns, one of

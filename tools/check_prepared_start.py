@@ -2,7 +2,8 @@
 
 A git worktree of the commit gets a .venv and node_modules linked in (this checkout's, else the main checkout's, found
 through git; the script reruns itself with that .venv's Python), a synthetic config (a database
-name no server is asked for, an unresolvable server, no model endpoint) and a fresh profile's launch record. Then
+name no server is asked for, an unresolvable server, no model endpoint), the patched DSH packages its pin names (from the
+lending checkout, else the checkout whose node_modules it lends) and a fresh profile's launch record. Then
 `asuna-launch.mjs --prepare 0` packs and installs it as a start would. The check passes (exit 0) only when the
 preparation succeeds and installed the checkout, every file the core package ships from src/asuna is installed and
 byte-identical to the commit's blob (none missing, none extra), every file of the packed core matches the installed one
@@ -63,6 +64,27 @@ def remove(path):
         function(name)
     if Path(path).exists():
         shutil.rmtree(path, onexc=writable)
+
+
+def place_patches(tree, sources):
+    """Give the tree the patched DSH packages (tools/dsh-inline) its pin names, which packing requires: the first source
+    checkout holding a build of that commit, copied with the manifest's paths moved to the tree. Returns the source, or
+    None when no source has a current build."""
+    pinned = json.loads((tree / 'tools/dsh-inline/source.json').read_text(encoding='utf-8'))['commit']
+    for root in sources:
+        manifest = root / '.runtime/adr008/packages/native-inline-manifest.json'
+        built = json.loads(manifest.read_text(encoding='utf-8')) if manifest.exists() else []
+        if not built or any(a.get('sourceCommit') != pinned or not Path(a['path']).is_file()
+                            or hashlib.sha256(Path(a['path']).read_bytes()).hexdigest() != a['sha256'] for a in built):
+            continue
+        folder = tree / '.runtime/adr008/packages'
+        folder.mkdir(parents=True, exist_ok=True)
+        for artifact in built:
+            shutil.copyfile(artifact['path'], folder / Path(artifact['path']).name)
+        (folder / 'native-inline-manifest.json').write_text(json.dumps(
+            [{**a, 'path': str(folder / Path(a['path']).name)} for a in built], indent=2), encoding='utf-8')
+        return root
+    return None
 
 
 def prepare(tree, scratch, persona, channels):
@@ -220,6 +242,13 @@ def main():
         for at in links:
             link((lent / at.name).resolve(), at)
         print('prepared tree: %s at %s' % (tree, sha[:12]))
+        # The checkout lending node_modules, then the one those node_modules belong to (a DSH upgrade's worktree).
+        placed = place_patches(tree, dict.fromkeys([lent, (lent / 'node_modules').resolve().parent]))
+        if placed is None:
+            print('FAIL: no checkout holds the patched DSH packages this commit pins; build them first'
+                  ' (node tools/build_dsh_inline.mjs --source <checkout>)')
+            return 1
+        print('patched DSH packages from %s' % placed)
         base, prepared, output = prepare(tree, scratch, args.persona, args.channel)
         if not prepared:
             print(output[-4000:])

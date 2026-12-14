@@ -228,15 +228,6 @@ Mood probe (ADR-086 §9): does the pull sentence of her mood paragraph steer whe
 出站图片附件（QQ 私聊 B 阶段第一步）的离线自检：不需要 Mongo、不需要 pytest、不联网、不发 QQ。
 
 
-## `own_words_time_backfill.py`
-
-[tools/own_words_time_backfill.py](../../tools/own_words_time_backfill.py)
-
-One-off: her chat chunks written before the fix carry no time; each gets its line's (memory.line_time).
-
-- def `run`
-- def `main`
-
 ## `p1c_offline_check.py`
 
 [tools/p1c_offline_check.py](../../tools/p1c_offline_check.py)

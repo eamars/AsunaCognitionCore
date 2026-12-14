@@ -89,7 +89,7 @@ def test_her_chunks_carry_when_her_line_was_delivered(group):
     receipt_records.save_sink(store, {'_id': 'sink-2', 'publication_key': 'line-2', 'scope_key': 'scene:' + GROUP,
                                       'text': 't', 'content_hash': 'h', 'received_at': '2026-11-05T02:00:00+00:00'},
                               stream='test')
-    line(store, 2, mine=True, state='DELIVERED', delivery_basis='local_sink', receipt='sink-2')
+    line(store, 2, mine=True, state='DELIVERED', receipt='sink-2')          # older local lines: no delivery_basis
     line(store, 3, occurred_at='2026-11-05T03:00:00+00:00')
     MemoryService(store).chunk(GROUP)
     assert [chunked(store, seq)['occurred_at'] for seq in (1, 2, 3)] == [

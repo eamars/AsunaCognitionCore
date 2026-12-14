@@ -15,7 +15,7 @@ Her written memory: `commit_understanding` saves the understanding of a person s
   - `rollback` — Append an audited revision; do not erase history or reapply events.
   - `chunk` — Cut a conversation's lines after its mark into memory units for recall.
 - def `sink_times` — When each of these lines delivered to the local sink was received there: {receipt id: time}.
-- def `line_time` — When a line was said: a person's line when it came in; her line when it was delivered (its receipt, or for a line delivered to the local sink the sink's receipt, `sink_times`).
+- def `line_time` — When a line was said: a person's line when it came in; her line when it was delivered (its receipt, or for a line delivered to the local sink the sink's receipt, `sink_times`: older such lines have no `delivery_basis`).
 - def `settled` — Whether nothing can change any more whether this line is chunked, so a chunk round may step past it: a line that came in (a person's, or the program's own moment), a line of another epoch, her line delivered or in a terminal state (TERMINAL
 - def `spoken` — Whether a line is chunked once settled: a person's line, or hers delivered (`message_records.said`, people only); never the program's own line, never a redacted one.
 

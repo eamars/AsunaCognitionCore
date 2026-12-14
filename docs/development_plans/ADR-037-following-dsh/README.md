@@ -455,3 +455,22 @@ launcher's fallback below) and one preparing the landing (P5).
   `npm ci && place_inline.py <upgrade worktree> <her checkout>`; her launcher then packs and installs at its start.
 - The landing's suite and prepared start borrow the upgrade worktree's `node_modules` (`land.py --node-modules`).
 
+
+### Landed (2026-12-14)
+
+Landed at `7a4a6f6d580e` (fork pin `1d97b05ce661`), she free and the owner present: the landing's suite, integration,
+prepared start and map passed; she was stopped, `npm ci` and the four patched packages placed, and her first start
+ran at once (14:44, no fallback); every installed file matched the commit. Two hours of watching after it (owner's
+ask): every turn that started ended, no warning or error in the Host log, no sidebar record past its log over 215
+active conversations, the Host's memory flat. She checked her own side (the engine's version, her package's
+contents, outbound delivery) and found it matching.
+
+Compaction on 0.3.0, at the owner's ask, on the coding agent's agent line: DSH's own `compact` command, 128 items,
+written on her character model at the conversation's level, its events and summary message shaped as the automatic
+one three hours before on 0.2.3, and continuing from that one's summary. Her next turn ran from it, and she found
+her plans, her journal and her open items intact. The first notice after it gave her recent thoughts in full (the
+copies the compaction took were no longer counted as in view), so 0.3.0's surface leaves out what a compaction
+shadows.
+
+The rollback stays ready (her previous patched packages saved, `dsh030_rollback.sh`) until the owner accepts the
+upgrade; the staging worktree, its demo database and the upgrade's worktree are removed. This run is closed.

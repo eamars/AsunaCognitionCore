@@ -1111,6 +1111,34 @@ CFG1_STEP1_POINTER = [
 ]
 
 
+# 12-15 实测三格（吃输入图的产物户口／身份保真两案对照／ipadapter_weight 传不进去）自带的钉，押散文（剥反引号）。
+# 三组各钉各的；STALE 那组钉的是被推翻的旧说法（face-reference 登记前缀与 produced「未量」、「没画过」），回到散文就红。
+# 到期提醒：纯文生图户口一旦量过，「带不带户口未量」那枚会红——那是设计好的，该改正文那句和这枚钉。
+IMG_INPUT_NOT_MINE = [
+    ("pin_input_route_no_own_account", "凡吃输入图的路线，产物都拿不到"),
+    ("pin_input_route_edit_prefix_both", "产物库里登记都带"),
+    ("pin_input_route_sticker_keep_refused", "sticker 货架 keep 会顶回"),
+    ("pin_t2i_account_unmeasured", "带不带户口未量，别写死"),
+]
+IMG_IDENTITY_TWO_CASES = [
+    ("pin_identity_two_cases_header", "身份保真两案对照"),
+    ("pin_identity_n1_label", "本机样本 n=1"),
+    ("pin_identity_qwen_one_mole", "一枪痣一颗"),
+    ("pin_identity_face_ref_three_moles", "痣变三颗"),
+    ("pin_identity_prefer_qwen_edit", "优先走 qwen-edit 路线"),
+]
+IMG_IPADAPTER_WEIGHT_NO_SLOT = [
+    ("pin_ipadapter_weight_not_in_options", "options 白名单里传不进去"),
+    ("pin_ipadapter_weight_default_only", "只能吃默认值"),
+    ("pin_ipadapter_weight_no_slot_idea", "目前没有口子"),
+]
+IMG_FACE_REF_STALE = [
+    "真假未量",
+    "没画过",
+    "产物登记成什么前缀",
+]
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "SKILL.md")
     results, notes = [], []
@@ -1229,6 +1257,12 @@ def main():
         check(name, token in prose, token)
     for name, token in CFG1_STEP1_POINTER:
         check(name, token in prose, token)
+
+    # 12-15 实测三格：三组正钉＋一组旧说法反钉。
+    for name, token in IMG_INPUT_NOT_MINE + IMG_IDENTITY_TWO_CASES + IMG_IPADAPTER_WEIGHT_NO_SLOT:
+        check(name, token in prose, token)
+    stale_face_ref = [item for item in IMG_FACE_REF_STALE if item in prose]
+    check("no_stale_face_reference_unmeasured_claim", not stale_face_ref, ",".join(stale_face_ref))
 
     # 群聊生图上限（2026-10-16 v8）：节标题在 SECTIONS 里查（section_18），这里查节内硬指标与措辞版本。
     # 标题被删 → 切片为空 → 下面几条一起红：切片为空不等于查过，不会绿着放过。

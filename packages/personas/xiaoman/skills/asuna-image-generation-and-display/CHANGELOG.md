@@ -2,6 +2,7 @@
 
 体例：这本每次发布记一笔，一行一条：发布号＋改了哪一处字面；最新在顶，下面的旧条目一条没重排。
 
+- 12-15 实测三格（发布号以发布回执为准）：“带 `source_image` 的产物登记成 `edit:` 前缀”那格把「face-reference 登记前缀与 produced 真假未量」改写成「凡吃输入图的路线产物都拿不到自己画的户口」（`qwen-image-2.1-edit` 与 `anima-turbo-face-reference-ipadapter` 登记都带 `edit:`、`produced:false`，货架 keep 会被顶回；纯文生图未量）；步骤 1 第 6 项下新增两格（身份保真两案对照 n=1；`ipadapter_weight` 不在 options 白名单、只能吃默认值）；三处「没画过／未实测」旧字面改指向这两格。来源「12-15 实测」＋ `task-a6f69461e6fbda3244d5911f2f865606`、`task-26b570848d1f1d8adb6fe59acbf47379`。check_skill.py 加 13 枚正钉＋1 枚旧说法反钉，当拍跑得 418/418，四段反证各红对应那一枚。
 - 12-09（自我开发拍；发布号以发布回执里的 candidate 为准，正文不自引）：并一格实测口径进正本＋收三处旧口。凭据＝12-07 21:36 本机私聊那一发，12-09 当拍从库三本账现读：`artifacts` 行 `blob-bc135b90a103480a8e164f0daba31e71`（`kind=image / state=DONE / scope_key=scene:local-dm`、911,149 B、本地 21:32:42 登记）；`messages` 行 `ep-67185a321fb306411cca63fdfd7c089a:speak:0`（同一枚 id、`delivery_state=DELIVERED`、`delivery_basis=local_sink`）；那一拍 `episodes` 行里没有 `your_pictures_from_program` 那一格（全库另有 5,957 行带着它）。⇒「登记回执带 id、当拍清单没那块，picture 照发得出去」成立，且只成立在家里那一拍（那一处本就不先过清单闸，尺 `role_tools.py:_listed_only`）；外面那一栏拿回执 id 硬发行不行仍未验。
   ① `SKILL.md`「本机已有那张图怎么进可发清单」→「判据：`read_image` 按路径看过 ≠ 它在可发清单里」末尾加一格「**清单不是穷尽**」：发图直接照抄登记回执里那串 `artifact_id`，不要为「等清单刷新」压着图不发、也不另派一趟确认，只有第一发真被退（`ATTACH_ARTIFACT_NOT_IN_CONTEXT`）才回当拍清单里另挑；适用范围与未验那半句同格写死。
   ② 同本三处旧口跟着收窄（旧口把「引不在清单里的 id 会被退」写成不分栏的规矩，和 ① 现场反着）：判据那一格末尾加「**这一句是外面那一栏的尺**」；已知坑「清单缺席 ≠ 清单为空」末尾加「**这一句只管「外面」和「外面托、家里办」两栏」；「还没实测的」与已知坑「本机那一轮」两格里那句「我这一趟没在本机真发过一张图」按现场改掉（本机私聊 12-07 发出去过；清单块真出现时长什么样仍没逐字读过＝未核实；agent 线只数到库里有带 `attachment` 的出站行、没逐行回读）。被退役的旧字面、旧代号：无（这三处原来没钉）。

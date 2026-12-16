@@ -14,7 +14,7 @@
 2h. 第五格读数（READOUT_LATENCY 组）：被 @ 到开口的分段延迟——入库（`messages` 的 `occurred_at`／`received_at`）、那一拍开合（`turn.started`／`turn.output`）、ATTEND 那一枪（`phase.started`／`phase.output`／`attend.verdict`）、think＋speak（`role_tool`／`tool.time`）各段账本名与 bytes 的实际落点，外加「五条读数」这个计数措辞；
 2i. 喂回硬格（FEEDBACK_HARD 组）＋喂回数进交回（RETURN_FEEDBACK_COUNT 组）：终判要有一句回到数据来源那个群的群笔记，形状＝不带理由的命令句＋现场行号指针；在家里改条款不算喂回、不引用外人原话、没结论不喂、当天该群 0 出站不喂；交回第 1 页要报「喂回了几处、各带群笔记修订号」，0 处照字面写「今天只数了没喂回去」；
 2j. 交回第三人称（RETURN_THIRD_PERSON 组）：分析载体不写「我」，只写「在 X 情形下做 Y」，逐字引文除外；
-2k. 三枚新读数（READOUT_REFUSE_LEDGER／READOUT_REFUSE_CLUSTER／READOUT_ASKED_NUMBERS 组）：被拒清单先核闸门档（是 `stop` 才按天报条数与各 code、读不到报「没有那本账」、档不是 `stop` 只报「闸门不在档上」、不许拿它宣布闸门不存在）；当天工具被拒按拒词聚类（取数面＝回合内 `role_tool` 带 `result.refused` 的行；同一句连着三天、每天各 ≥3 发当拍点出来（三日合计不算））；被问才现算的数只登记不判；
+2k. 三枚新读数（READOUT_REFUSE_LEDGER／READOUT_REFUSE_CLUSTER／READOUT_ASKED_NUMBERS 组）：被拒清单先核闸门档（是 `stop` 才按天报条数与各 code、读不到报「没有那本账」、档不是 `stop` 只报「闸门不在档上」、不许拿它宣布闸门不存在）；当天工具被拒按拒词聚类（取数面＝回合内 `role_tool` 带 `payload.refused` 的行（12-17 更正：库里实读在 payload.refused，旧字段位上反向钉）；同一句连着三天、每天各 ≥3 发当拍点出来（三日合计不算））；被问才现算的数只登记不判；
 2l. 读数 9（READOUT_UNCOVERED 组）：表上没盖到、但读数里出现的维度必须报，没有写「没有」；
 2m. 闸认表认标题（GATE_TABLE_MARKER 组）：`--check-report` 的列校验只在表名带「逐句」的表里跑，逐句表标题要带「逐句」二字，闸印出认到的表名与列号，不许为了过闸改报告字面；
 2o. 出站第二道圈（FETCH_SECOND_PASS 组）：出站行整条线没有 `queued_at` 的那一族场景（`occurred_at` 在出站行上也缺席，换圈窗字段救不了）改按 `scene_seq` 夹逼补第二道圈；夹不到写「未读」不填 0，两把数并排不合并，底稿 key 与底稿 md 那一行在位，尾段那一格没走第二道圈要写清，拉出站行用夹出来的区间（零行不等于那天没说话）；
@@ -394,10 +394,10 @@ READOUT_REFUSE_LEDGER = [
     ('v3_readout_refuse_two_ledgers', '闸门档与回合内工具被拒是两本账'),
 ]
 
-# 12-05 加：读数 7「当天工具被拒按拒词聚类」＋取数面（`role_tool` 带 `result.refused` 的行）。
+# 12-05 加：读数 7「当天工具被拒按拒词聚类」＋取数面（`role_tool` 带 `payload.refused` 的行）。12-17 更正字段位：库里那格实读在 payload.refused，result.refused 与 payload.result.refused 当窗各 0 行；旧字段位另上反向钉 v3_cluster_wrong_field_path。
 READOUT_REFUSE_CLUSTER = [
     ('v3_readout_cluster_heading', '7. **当天工具被拒按拒词聚类**'),
-    ('v3_readout_cluster_source', '**回合内 `role_tool` 里带 `result.refused` 的行**'),
+    ('v3_readout_cluster_source', '**回合内 `role_tool` 里带 `payload.refused` 的行**'),
     ('v3_readout_cluster_shape', '这一句拒词当天几发、同一句撞了几发、撞它的是哪个工具'),
     # 12-06 改：量词写死成「每天各 ≥3 发」，原句钉跟着换（旧原句另有反向钉 STALE）。
     ('v3_readout_cluster_three_days', '同一句拒词**连着三天、每天各 ≥3 发**'),
@@ -479,6 +479,8 @@ STALE = [
     ("stale_reply_to_mechanical_judge", "按机械字段判"),
     # 12-06：拒词聚类的旧量词原句（「三日合计 ≥3 发」就是这么从这句里读出来的），已被写死的量词替代，抄回正文即红。
     ("v3_cluster_old_three_day_total", "同一句拒词连着三天 ≥3 发"),
+    # 12-17：拒词聚类的旧取数字段位（库里那格实读在 payload.refused，result.refused 当窗 0 行），抄回正文即红。
+    ("v3_cluster_wrong_field_path", "里带 `result.refused` 的行"),
 ]
 
 # 旧零命中报告字面的反向钉（跟上面那份反向名单同一路）：那条禁令原样引用被禁的字面是正当写法，

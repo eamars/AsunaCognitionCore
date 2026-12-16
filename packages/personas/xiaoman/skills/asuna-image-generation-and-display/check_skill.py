@@ -1113,13 +1113,25 @@ CFG1_STEP1_POINTER = [
 
 # 12-15 实测三格（吃输入图的产物户口／身份保真两案对照／ipadapter_weight 传不进去）自带的钉，押散文（剥反引号）。
 # 三组各钉各的；STALE 那组钉的是被推翻的旧说法（face-reference 登记前缀与 produced「未量」、「没画过」），回到散文就红。
-# 到期提醒：纯文生图户口一旦量过，「带不带户口未量」那枚会红——那是设计好的，该改正文那句和这枚钉。
+# 12-16 到期并已改：「纯文生图户口未量」那一格当天量到了读数，正文那句改成读数，pin_t2i_account_unmeasured 换下，
+# 换成 IMG_T2I_ACCOUNT_MEASURED 七枚正钉；旧说法「带不带户口未量」进 IMG_T2I_ACCOUNT_STALE（裸写回散文才红）。
 IMG_INPUT_NOT_MINE = [
     ("pin_input_route_no_own_account", "凡吃输入图的路线，产物都拿不到"),
     ("pin_input_route_edit_prefix_both", "产物库里登记都带"),
     ("pin_input_route_sticker_keep_refused", "sticker 货架 keep 会顶回"),
-    ("pin_t2i_account_unmeasured", "带不带户口未量，别写死"),
 ]
+# 12-16 专测趟（anima-turbo-v1-1 不给 source_image／pictures）量到的读数：七枚正钉各钉正文那一格里一句话。
+# 到期提醒：别的 t2i 路线（qwen／moss 那一族）哪天也量了，「其余 t2i 路线的户口仍未量」那句要改写，钉跟着换。
+IMG_T2I_ACCOUNT_MEASURED = [
+    ("pin_t2i_account_measured", "纯文生图那一格 12-16 已量"),
+    ("pin_t2i_prefix_integration_no_edit", "库里那一行登记的是 integration: 前缀、没有 edit:"),
+    ("pin_t2i_read_image_produced_true", "read_image 回执里 produced 为真"),
+    ("pin_t2i_generate_registered_true", "generate_image 回执里 artifact.registered 为真"),
+    ("pin_t2i_sticker_keep_accepted", "这张产物在 sticker 货架 keep 收"),
+    ("pin_t2i_own_account_can_shelve", "纯文生图拿得到「我自己画的」户口，能上架"),
+    ("pin_t2i_scope_one_route_only", "其余 t2i 路线的户口仍未量"),
+]
+IMG_T2I_ACCOUNT_STALE = ["带不带户口未量"]
 IMG_IDENTITY_TWO_CASES = [
     ("pin_identity_two_cases_header", "身份保真两案对照"),
     ("pin_identity_n1_label", "本机样本 n=1"),
@@ -1259,10 +1271,12 @@ def main():
         check(name, token in prose, token)
 
     # 12-15 实测三格：三组正钉＋一组旧说法反钉。
-    for name, token in IMG_INPUT_NOT_MINE + IMG_IDENTITY_TWO_CASES + IMG_IPADAPTER_WEIGHT_NO_SLOT:
+    for name, token in IMG_INPUT_NOT_MINE + IMG_IDENTITY_TWO_CASES + IMG_IPADAPTER_WEIGHT_NO_SLOT + IMG_T2I_ACCOUNT_MEASURED:
         check(name, token in prose, token)
     stale_face_ref = [item for item in IMG_FACE_REF_STALE if item in prose]
     check("no_stale_face_reference_unmeasured_claim", not stale_face_ref, ",".join(stale_face_ref))
+    stale_t2i_account = [item for item in IMG_T2I_ACCOUNT_STALE if item in prose]
+    check("no_stale_t2i_account_unmeasured_claim", not stale_t2i_account, ",".join(stale_t2i_account))
 
     # 群聊生图上限（2026-10-16 v8）：节标题在 SECTIONS 里查（section_18），这里查节内硬指标与措辞版本。
     # 标题被删 → 切片为空 → 下面几条一起红：切片为空不等于查过，不会绿着放过。

@@ -72,6 +72,9 @@ BODY_PINS = [
     # 12-06 第二趟：pylibs 格后新增的「/task 字面不重写」通则两枚钉（拆新增段要红在这里；照 BODY_PINS 现成体例整本扫词）
     ("pin_task_literal_sandbox_rule", "沙箱 Python 字符串里 `/task/…` 字面不重写"),
     ("pin_task_glob_relative_rule", "glob.glob(r'/task/_bk*')"),
+    # 12-21 加：NAS/SMB 读文件「每轮重开句柄的迭代器」坑两枚钉（通则＋改法各一枚；拆新增段要红在这里；照 BODY_PINS 现成整本扫词体例，不为这一格新开节内定位体例）
+    ('pin_smb_iter_reopen_never_empty', 'NAS/SMB 读文件别用 `iter(lambda: smb_file.read(n), b"")` 这类每轮重开句柄的迭代器'),
+    ('pin_smb_read_whole_or_size_loop', '一次 read 到底，或按已知 size 循环带字节数上限退出'),
 ]
 SCRIPT_PINS = {
     "backup_push.py": ["require_lan_host", "--verify-only", "SMB 读回"],

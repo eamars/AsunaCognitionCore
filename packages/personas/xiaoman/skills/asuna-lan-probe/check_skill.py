@@ -64,6 +64,10 @@ GROUPS = [
         ("b_bubble_is_device_template", "屏上气泡是设备模板"),
         ("b_long_sentence_needs_message_port", "先找专门的 message 口"),
         ("b_case_single_device_only", "只一台设备、一个写口、一个字段，没在第二台上验过"),
+        # 12-22 新格：这一招的「不是执行」只到 12-09 那一台；动作口上 GET 可能是物理动作。
+        ("b_get_usage_card_scope_one_device", "**这一招的「不是执行」只在 12-09 那一台上验过。**"),
+        ("b_action_port_get_may_be_physical", "GET 万一真执行就是**物理动作**"),
+        ("b_action_port_treated_as_write", "是就当写看待并走复照基线"),
     ]),
     ("C_STREAM", "三、SSE", [
         ("c_streams_out_of_batch", "**在批量只读扫里排除**"),
@@ -113,6 +117,17 @@ GROUPS = [
         ('d_big_frame_paper_no_implicit_default', '**两种都行，不许不写**'),
         ('d_big_frame_report_two_offset_columns', '每一拍报**纸面偏移与实际偏移两列**'),
         ('d_big_frame_report_marks_which_clock', '并标每个实际时刻**从哪一点起算**'),
+        # 12-22 新格：有自报时间窗的写口，先按窗口宽度定密采节奏再开火（现场读数只在 CHANGELOG）。
+        ('d_window_cadence_before_firing', '**发有自报时间窗的写口之前，先按窗口宽度定密采节奏，再开火**'),
+        ('d_window_is_the_only_basis', '窗口宽度是节奏的唯一依据，**固定拍点表不算节奏**'),
+        ('d_window_rtt_distribution_now', '**单帧 rtt 分布——常态值和偶发慢的那一把都要**'),
+        ('d_window_example_rtt_02_03_gt_12', 'rtt 常态 0.2–0.3 s 且偶发 >1.2 s'),
+        ('d_window_interval_60_150ms', '采样间隔取 **60–150 ms**'),
+        ('d_window_fixed_five_points_miss', '**固定「0／0.3／0.8／2／5 s」五拍在 2 s 窗上必漏。**'),
+        ('d_window_one_shot_cadence_first', '**写口只许发一发时，先定好节奏再开火**'),
+        ('d_window_miss_not_recoverable', '**漏了补不回**'),
+        ('d_window_report_cadence_source', '并写明这一趟的节奏是从「窗口宽度＋现读 rtt」算出来的'),
+        ('d_window_report_copied_schedule_marked', '还是照抄上一趟的固定拍点——照抄的要标出来'),
     ]),
     ("E_PAPER", "五、派活纸", [
         ("e_zero_post_not_zero_write", "**写「零 POST」不等于零写。**"),
@@ -142,16 +157,35 @@ GROUPS = [
         ("g_turret_is_that_one_device", "是**那一台设备**的读法"),
         ("g_not_the_image_book", "这里解的是设备屏上的裸位图"),
     ]),
-    ("H_UNVERIFIED", "八、还没在第二台设备", [
-        ("h_five_lessons_one_device", "**五条硬经验全部来自 12-09 那一台。**"),
-        ("h_options_single_datapoint", "OPTIONS 那一格只有一台的数据点"),
-        ("h_method_never_run_on_second", "**没对炮台或任何第二台设备跑过一遍方法**"),
+    ("H_UNVERIFIED", "八、", [
+        # 12-22 在同族第二台的复验状态（第八节改写后钉这些字面；旧那枚「五条硬经验全部来自 12-09 那一台」作废删除）。
+        # 到期会变红的三枚：h_two_tricks_still_single_device／h_two_tricks_names／h_action_ports_listed_in_resources——
+        # 谁真在第二台上打了动作口的 GET 或坏 JSON，就得同时改正文这一节和这些钉，那是设计好的提醒，不是自检坏了。
+        ("h_reverified_on_second_family_member", "**12-22 在同族第二台复验过其中几招。**"),
+        ("h_second_board_is_esp32s3_pico", "board `esp32s3_pico`"),
+        ("h_two_boards_not_same_board", "**不同板**"),
+        ("h_two_boards_frames_match", "两台的裸帧**逐字节对上**"),
+        ("h_reverify_404_literal", "① 404 自报正文逐字 `no such path: GET /api/v1 lists them` 指回索引"),
+        ("h_reverify_index_84_rows", "**84 条、两台同表**"),
+        ("h_reverify_frame_1024", "128×64÷8＝1024 B，帧口真回 1024 B"),
+        ("h_reverify_polarity_before_decode", "④ 解帧前先 GET 设备自报的显示设置口读极性（`invert_display`）、按两面对照解"),
+        ("h_reverify_400_min_max", "参数越界回 400 并带 `min`／`max`（自报 `wait is 1 to 30 s`）"),
+        ("h_two_tricks_still_single_device", "**仍未在第二台复验的两招要写清，别当通用了。**"),
+        ("h_two_tricks_names", "① 「GET 打写口拿用法卡」；② 「故意坏 JSON 换 400」"),
+        ("h_action_ports_listed_in_resources", "也列在 resources 里，GET 万一真执行就是**物理动作**"),
+        ("h_1222_deliberately_not_fired", "12-22 那趟故意没打"),
+        ("h_scope_same_family_only", "复验只在**同族**两台之间做过"),
+        ("h_options_single_datapoint", "OPTIONS 那一格仍只有一台的数据点"),
+        ("h_byteorder_still_assumption", "只是同一套排布的**旁证**，不是设备自报"),
+        ("h_method_never_run_on_second", "**没对炮台那一族跑过一遍方法**"),
         ("h_no_offsetting_between_books", "不互相抵掉"),
     ]),
     ("I_SHAPE", "引子", [
         ("i_method_not_endpoint_table", "**某一台设备的具体端点表不进这一本**"),
         ("i_one_shape_is_not_a_rule", "拿一台设备的形状当通用规则"),
         ("i_ledger_bytes_not_copied_into_prose", "字节数与 sha 见 CHANGELOG 那一笔，正文不抄"),
+        # 12-22 引子与第八节一致：只复验了几招，另有两招仍是单台。
+        ("i_partial_reverify_1222", "12-22 在同族第二台复验了其中几招，另有两招到今天仍只有单台数据点"),
     ]),
 ]
 

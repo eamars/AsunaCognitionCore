@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v1.4（2026-12-23 脚本补「按 Content-Encoding 自动解压」：有一类「站点没给」其实是我没解开）
+
+- **坑**：`http_get` 把响应的 `Content-Encoding` 原样丢回调用方，谁内容谁倒霉。来路两枚：① 12-22 实测同一 URL、同一登录态，手工带 `Accept-Encoding: gzip` 而不解的那趟误判「页面没有 `__INITIAL_STATE__`」，自己解压后才拿到 278,552 字节；② 12-23 本趟实路复现——**这站不请自压**：同一枚视频页 URL 不带 `Accept-Encoding` 也回 `Content-Encoding: gzip`（不解 37,219 字节、解开 110,017 字节，`__INITIAL_STATE__` 只在解开那份里）。这类假阴性长得像「站点没给」，最贵。
+- **改法（最小改动）**：`http_get` 前加两个助手——`_resp_header`（响应头不认大小写）与 `_decode_body`（按头解压：`gzip` → `gzip.decompress`；`deflate` → 先按 zlib 头，`zlib.error` 再按 raw deflate `-15` 那档；没带头／空响应／解压失败／编码认不出 → 原样返回字节，后两种各打一行 `WARN` 字面，不静默也不抛）。`http_get` 两条返回路径（200 与 `HTTPError`）都过这道。请求侧**不**主动带 `Accept-Encoding`：不改变请求面，没压的响应字节一字不变。
+- **调用点全 6 处盘过**（这个 `http_get` 只在本文件内被调；候选根全量 grep 没有别的文件调它，也没有别的脚本带 `Accept-Encoding`）：`get_json`、`ensure_segno`（pypi json ＋ wheel 两处）、`qr_login` 交换 hop、`task_hotcomment` hop1、`task_download` 镜像——都不手工解压、都不带 gzip 请求头，自动解压上线后不会双重解压，**一字未动**；只有 `task_danmaku` 原本自己 `zlib.decompress(raw, -15)`，改成直接用 `http_get` 返回值，那个头留作观测打印（不然自动解压一上就是双重解压，旧代码靠 except 兜回原字节，看着对其实是巧合）。
+- **实路回归**（只发 GET）：同一枚 cid 的弹幕，改前（已发布 ACTIVE 那枚）与改后（候选）各跑一遍，落盘 2,721 字节、sha256 前 12 位 `870c0226c39f`、条数 26 全同 ⇒ 旧调用方没被动坏。
+- **SKILL.md**：「实测坑」在弹幕那格之前加一行事实（自动解压、调用方不必手工处理、不请自压、失败打 `WARN`）；弹幕 raw deflate 那格**原文一字未删**，末尾收窄成「历史说明＋手写请求的备用解法」。frontmatter 未动。
+- **check_skill.py** 照本形状加 17 枚（MUST 两针＋行为 11 枚＋导入 1 枚＋AST 2 枚＋请求面 1 枚）：gzip／deflate 两档／raw `-15`／没带头不许动字节／没带头也不许嗅魔术字猜压缩／空响应／头大小写／认不出的编码原样／坏 gzip 字节原样不抛／`http_get` 两条返回路径各一发／AST 逐条 `Return` 核有没有真调解压／弹幕不许再手工解压／请求头里不许真种 `Accept-Encoding`。行为钉全离线（手搓压缩字节＋假 opener），不联网不碰账号。
+- 自检：改前基线 54/54 rc 0 → 改后 71/71 rc 0。反证 11 发各拆各的、各只红本段该红的（`M1 拆 gzip 分支` 实际红四枚：凡喂 gzip 字的钉一起红，是覆盖重叠不是产品错），每发逐字节还原 sha 一致、还原后复跑 71/71 rc 0。过程中拆掉两枚废尺：`ast_http_get_calls_decode` 先用「数子串」，被 `http_get` 自己 docstring 里那句「见 `_decode_body`」喂绿——删掉一条返回路径不红；换成 AST 逐条 `Return` 才抓住（换尺后 M4／M4b 各红两枚，对上）。
+- 三份：SKILL.md 13820 → 15072 字节（8bf71cd5d5e0）；bili_auto.py 25465 → 27303 字节（a2103eb72382）；check_skill.py 4775 → 9545 字节（7caa99940173）。全 LF、CR 0。不发消息、不写库、不重启宿主。目的：下一趟读 B 站不再把「我没解开」当成「站点没给」，也不再需要每个调用方自己记得解压。
+
 ## v1.3（2026-11-15 脚本补上 `search` 子命令：搜索这一路从「每次现写」变成「一条子命令」）
 
 - `bili_auto.py` 新增 `search`：`search KW --from D --to D [--order pubdate|click] [--limit 20]`。会话与签名全部沿用文件里已有的 `ensure_login`／`wbi_keys`／`mixin_key`／`wbi_sign`／`get_json`／`code_text`／`site_ts`，没另起一套；新增只有 `strip_tags()`（剔标题高亮标记）、`local_ts()`、`date_to_epoch()`（本机钟面日期→epoch 秒，接口不吃日期串）。每条打 `bvid｜标题｜UP主｜时长｜播放｜pubdate`，pubdate 本机钟面与站点侧 UTC+8 同行都打。脚本来历：11-14 深夜主人在那条线找牧羊犬视频，同一份 `bili_search.py` 现写了第四次才跑通——缺的从来不是接口口径（正文早就写着），是脚本入口。

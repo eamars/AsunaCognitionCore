@@ -94,7 +94,8 @@ python3 bili_auto.py hotcomment BVxxxx # 免登录热评链，不读 cookie
 - **playurl 要 Referer**（`https://www.bilibili.com`）。老稿只有 360P 一档（`quality=16`，`accept_quality=[16]`），请求 `qn=64` 也是这样。
 - **主镜像可能回 HTTP 567**（urllib 报 `Unknown Status`）：改走 `durl.backup_url`，一次成功；主镜像一次、备用一次，**不硬试第三次**。下载后字节数应与接口 `size` 完全一致。
 - **抽帧用 PyAV 单遍解码**：`container.decode(video=0)` 顺序走一遍（6600 帧约 2 秒）；PyAV 18 里 `seek()` 之后 `stream.decode()` 是 0 帧。黑帧用平均亮度＋标准差门槛跳过。机器 PATH 上没有 ffmpeg。
-- **弹幕 XML 是 raw deflate**：`comment.bilibili.com/<cid>.xml` 回 `Content-Encoding: deflate`，urllib 不解压，要 `zlib.decompress(raw, -15)`。
+- **`http_get` 按 `Content-Encoding` 自动解压**（12-23 起）：响应头带 `gzip` 或 `deflate`（含 raw deflate，即 `-15` 那档）时，`bili_auto.py` 里的 `http_get` 自己把字节解掉再返回，**调用方不必手工解压**，直接用返回的字节；没带头的响应字节一字不变，请求侧也不主动带 `Accept-Encoding`（不改变请求面）。来路：12-22 实测同一 URL、同一登录态，手工带 `Accept-Encoding: gzip` 而没解压的那趟误判「页面没有 `__INITIAL_STATE__`」，自己解压后才拿到 278,552 字节——这类假阴性长得像「站点没给」，最贵。这站**不请自压**：12-23 实路复现，同一枚视频页 URL 不带 `Accept-Encoding` 也回 `Content-Encoding: gzip`（不解 37,219 字节、解开 110,017 字节，`__INITIAL_STATE__` 只在解开那份里），不是「手贱加了头才会撞」。解压失败或编码认不出：打一行 `WARN` 并按原始字节返回，不静默、不抛。
+- **弹幕 XML 是 raw deflate**：`comment.bilibili.com/<cid>.xml` 回 `Content-Encoding: deflate`，urllib 不解压，要 `zlib.decompress(raw, -15)`。（12-23 起这一格收窄成历史说明＋手写请求的备用解法：`bili_auto.py` 里这件事已由 `http_get` 按 `Content-Encoding` 做掉，`danmaku` 子命令直接用它的返回值；自己另写脚本打这个口才照这句手工解。）
 - **搜索翻页：`page_size` 跨页必须固定**：站点分页是 page × page_size 偏移。`--limit 60` 的早期写法第 2 页把 page_size 换成剩余条数，站点返的是第 11~20 条，整页重打——60 条里 10 条是重复 bvid。现行写法 `page_size` 固定 `min(50, limit)`，另加 bvid 去重与「整页无新条即停」，实测 60 条唯一、跳过重复 0。
 - **pubdate 用站点侧时钟 UTC+8**：接口给的是 UTC 秒，这枚偏移是**站点那侧的公历时钟**，不是这台部署的位置；本机钟面会跨日（同一刻本机已是次日）。对人说「站点侧 UTC+8」，脚本输出带「UTC+8」字样。
 - **cookie 值不落进别的文件**：下载/抓取产物里会带设备 id（`buvid3` 前缀）和公开 uid；落盘前自查一遍 SESSDATA／bili_jct／sid 有没有混进去。

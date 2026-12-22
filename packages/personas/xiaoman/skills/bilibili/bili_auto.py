@@ -20,6 +20,7 @@
 退出码：0 成功；2 要人扫码但没扫成（过期/超时/被拒）；3 探活无法判定（-412、网络等，字面已打印，不重登）；4 取数 HTTP/业务码失败。
 """
 import argparse
+import gzip
 import hashlib
 import http.cookiejar
 import io
@@ -120,7 +121,40 @@ def atomic_write_json(path, obj):
 
 
 # ---------------------------------------------------------------- HTTP
+def _resp_header(hd, name):
+    """响应头不认大小写：urllib 给的是服务器原样发来的键（Content-Encoding 也可能是 content-encoding）。"""
+    want = name.lower()
+    for k, v in (hd or {}).items():
+        if str(k).lower() == want:
+            return v or ""
+    return ""
+
+
+def _decode_body(hd, body):
+    """按响应头 Content-Encoding 解压：gzip → gzip.decompress；deflate → 先按 zlib 头解，解不开再按 raw deflate（-15 那档，弹幕 XML 实测是这一档）。
+    没带头、空响应、解压失败、编码认不出 → 原样返回字节（失败与认不出各打一行 WARN 字面，不静默也不往外抛）。
+    来路 12-22 实测：带 Accept-Encoding 却不解的那趟，把「我这边没解开」印成了「站点没给」——假阴性长得像没内容，最贵。"""
+    enc = (_resp_header(hd, "Content-Encoding") or "").lower().strip()
+    if not enc or not body:
+        return body
+    try:
+        if enc == "gzip":
+            return gzip.decompress(body)
+        if enc == "deflate":
+            try:
+                return zlib.decompress(body)
+            except zlib.error:
+                return zlib.decompress(body, -15)
+    except Exception as e:
+        print("WARN Content-Encoding=%s 解压失败（%s），按原始字节返回" % (enc, type(e).__name__))
+        return body
+    print("WARN 没认得的 Content-Encoding=%r，按原始字节返回（字面）" % enc)
+    return body
+
+
 def http_get(url, cookie="", referer=REF, opener=None, timeout=25, accept="application/json, text/plain, */*"):
+    """返回 (status, headers, body)。body 已按响应的 Content-Encoding 解过压（见 _decode_body），调用方不必再手工解一次。
+    请求侧不主动带 Accept-Encoding：站点自己压了才解，没压的响应字节一字不变。"""
     h = {"User-Agent": UA, "Referer": referer, "Accept": accept}
     if cookie:
         h["Cookie"] = cookie
@@ -128,9 +162,11 @@ def http_get(url, cookie="", referer=REF, opener=None, timeout=25, accept="appli
     op = opener.open if opener else urllib.request.urlopen
     try:
         with op(req, timeout=timeout) as r:
-            return r.status, dict(r.headers), r.read()
+            hd = dict(r.headers)
+            return r.status, hd, _decode_body(hd, r.read())
     except urllib.error.HTTPError as e:
-        return e.code, dict(e.headers), e.read()
+        hd = dict(e.headers)
+        return e.code, hd, _decode_body(hd, e.read())
 
 
 def get_json(url, cookie="", referer=REF, opener=None):
@@ -482,15 +518,12 @@ def task_search(cookie, keyword, begin_s, end_s, order, limit):
 
 
 def task_danmaku(cid):
-    st, hd, raw = http_get("https://comment.bilibili.com/%s.xml" % cid, accept="*/*")
+    st, hd, xml = http_get("https://comment.bilibili.com/%s.xml" % cid, accept="*/*")
     if st != 200:
         print("FAIL danmaku HTTP %s" % st)
         return 4
-    enc = (hd.get("Content-Encoding") or hd.get("content-encoding") or "").lower()
-    try:
-        xml = zlib.decompress(raw, -15) if enc == "deflate" else raw
-    except Exception:
-        xml = raw
+    # 解压由 http_get 按 Content-Encoding 做掉了（12-23 起）；这里读那个头只作观测，别再手工解一次（会双重解压）
+    enc = (_resp_header(hd, "Content-Encoding") or "").lower()
     txt = xml.decode("utf-8", "replace")
     n = len(re.findall(r"<d p=", txt))
     out = os.path.join(work_dir(), "danmaku_%s.xml" % cid)

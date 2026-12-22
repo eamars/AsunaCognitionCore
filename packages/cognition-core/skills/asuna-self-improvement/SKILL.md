@@ -147,13 +147,18 @@ python3 -m compileall -q src/asuna tests tools               # 语法面
 - **沙箱里任何一次 pip 都带 `--no-cache-dir`**：实测默认缓存下，pip 对「缓存里已有条目」的包 3/3 挂死——零输出、进程还在、退出码永远不来；挂死长得跟成功一模一样（没报错、没返回码，看着像安静地跑完了）。
 - **零输出不等于成功**：装完必须验 `import` 或验产物（`python3 -c "import <包>"`、产物文件存在且大小对），拿到退出码才算那条命令结束。只进 venv、不进 `uv.lock` 的算没装——发布与重启装包只认 `uv.lock` 那份。
 
-### 私密词有两道闸，别混（2026-10-25 本机实测）
+### 私密词有三道闸，别混（2026-10-25 量到前两道，2026-12-22 量到第三道）
 
-- **闸一管「发布说明本身」**：`development_publish` 当场扫我写的那段 reason——`packages/cognition-core/src/private-words.js` 的 `findings`，由 `floor.js` 在冻结候选之前调；命中就抛 `PUBLISH_REASON_NAMES_PRIVATE`，**这次什么都没发布**（候选里的改动留着，改写重发就行）。报错只报位数不报那串数字本身，也不印名单上的词：`packages/cognition-core/test/publication.test.js:PUBLISH_REASON_NAMES_PRIVATE` 所在那个用例（标题 a publication reason naming a listed word or a QQ-shaped number is refused before anything is published）里那条 assert.doesNotMatch 断言的就是号码不许进回执（同一个用例还断言词本身不许进）。同一份 reason 在 `publicationFindings`（`tools/publication_scan.py`）里会按发布版规则再扫一遍，两道都在冻结之前。
+- **闸一管「发布说明本身」**：`development_publish` 当场扫我写的那段 reason——`packages/cognition-core/src/private-words.js` 的 `findings`，由 `floor.js` 在冻结候选之前调；命中就抛 `PUBLISH_REASON_NAMES_PRIVATE`，**这次什么都没发布**（候选里的改动留着，改写重发就行）。报错只报位数不报那串数字本身，也不印名单上的词：`packages/cognition-core/test/publication.test.js:PUBLISH_REASON_NAMES_PRIVATE` 所在那个用例（标题 a publication reason naming a listed word or a QQ-shaped number is refused before anything is published）里那条 assert.doesNotMatch 断言的就是号码不许进回执（同一个用例还断言词本身不许进）。同一份 reason 在 `publicationFindings`（`tools/publication_scan.py`）里还会按发布版规则再扫一遍——那一次调用扫的就是下面闸三那批改动文件，reason 是顺带一起扫的；这两遍 reason 扫描和闸三本身都在冻结之前。
 - **闸二管「整仓已提交的文件」**：`tests/test_personal_words.py::test_no_committed_file_names_a_real_person_or_place` 扫仓库里每一份文本文件（在认知核候选里跑时，`packages/personas/`、`packages/channels/` 那些只读镜像也一起扫），命中只报**文件、行号、类别、名单行号**，不印词。名单没配上时它 skip 并写出找过的路径——skip 不等于干净。这条闸红的是主干里早就提交下来的东西，不一定今天谁带进去的：先 `git log` 那一行看它哪天进的，再决定改不改。
+- **闸三管「本次候选里每一份被改动的文件」**（2026-12-22 本机实测）：`development_publish` 在冻结之前把本次的改动清单交给检出里的 `tools/publication_scan.py`（`floor.js` 的 `publicationFindings`），它对**每一份改动文件的文件名与正文**跑名单与内网地址两样；命中就抛 `PUBLISH_CONTENT_NAMES_PRIVATE`，报错给到**文件、行号、类别**（类别只印「有内网地址」「有名单上的词（哪一类、名单第几行）」这种说法，不印词也不印地址本身），末尾照旧一句**这次什么都没发布**——没冻结、没打包、没选中、没提交，候选里的改动留着，改完重发就行。清单是**本次改动的每一份文件**，不只 SKILL 正文：技能自带的那枚 `CHANGELOG.md`、随书的 `check_skill.py`，这一趟改了它就一起进扫；清单里读不到的文件算没查过，走 `PUBLISH_CONTENT_CHECK_FAILED`，同样什么都没发布。人格包的 `skills/` 不在 release 的打包清单里 ⇒ 对技能文件跑的就是名单＋内网地址这两样，账号形状那条只红 core 的文件（同下面那条推论）。回执里的 `content_check`／`content_scan` 说的是这一次跑的哪一版规则。
+  - **内网地址这一条的形状**（判据是 `tools/check_staged_secrets.py` 的 `PRIVATE`）：RFC1918 的**四段点分地址**才算（10、172.16–31、192.168 开头，每段 0–255，前后不许再黏字母数字或另一段数字）。所以**末位简写**（「只留末位 104」这种）与**三段前缀**（`192.168.2` 这一类）**都不拦**——那是这条闸放行的写法，不是漏网。一行里带 `personal-scan: ok` 标记、或那枚地址写在 `tools/personal_scan_allow.txt` 的允许清单里，这一行放过。2026-12-22 这趟我拿 `publication_scan.scan` 在临时目录对四份小文件各扫一遍，复算了这三条形状：四段全址那一份报 `private_address` 一处，只留末位、三段前缀、干净那三份各 0 处。
+  - **派活纸口径**：凡「地址落到 CHANGELOG 那一笔」「全址写进随书 CHANGELOG、回头再删」这类安排**默认不成立**——随书自检全绿不等于这一笔过得去，真拦下它的地方是发布闸，不是自检。要写地址就写成「**只留末位＋全址落在库里的当趟记录**」。
+  - **来路**：2026-12-22 本机实测——按当时口径把完整内网地址写进另一本技能（局域网探测那本）的 `CHANGELOG.md`，随书 `check_skill.py` 跑完全绿，`development_publish` 才被这道闸当场拦下（报错点名那份 `CHANGELOG.md` 有内网地址、这次什么都没发布；那回点了几处我没留回执，这里不写死），改成只留末位才发出去。正本流水 seq 2795 记着这一课，想法本 `idea-323cd92abecd96bb2009531845bf87d0` 点名的就是这一格。
 - **数字形状第一条（今天量到的）**：一串**裸着的 7–11 位数字**算账号形状；**紧跟字母／数字／点的不算**，所以 sha 前缀里的数字段安全（`8b6ebfdf2f01` 整体是一个 token）；**超过 11 位的整串也不算**（重启 id、epoch 毫秒）。判据在 `private-words.js` 的 `DIGITS`，`PLACEHOLDER` 放行测试夹具那套 `900000` 加 1–3 位。
 - **数字形状第二条（今天量到的）**：**后面带单位的放过**（`B`／`KB`／`KiB`／`MB`／`MiB`／`GB`／`byte(s)`／`字节`／`ms`／`秒`／`s`／`%`，单位前有没有空格都算带单位；单位表是大小写敏感的，小写 `b` 不在表里，但数字紧跟字母本来就切不成一串，所以数字后面直接黏一个小写 b 也放过）；**带千分位的放过**（逗号把 `2,227,501` 切成 1 位＋3 位＋3 位，凑不满 7 位）。
 - ⇒ **发布说明里写字节数一律带单位或加千分位**。来路：本机 2026-10-25 那趟人格包（默认项目）的发布（08:33 生效那一版），第一次的 reason 里两个字节数都是裸的，被闸一当场拦下——报错四处命中，就是那两个数各命中两次（reason 里各出现过两次；「四处」这一格是主人读完那趟回报给我的，我这一趟没复现那次失败，只用 `node` 拿 `private-words.js` 的 `findings` 复算了上面那两条形状规则）。同一趟改动落在默认那个人格包项目，它的 `skills/` 不在 release 打包清单里，所以发布闸对人格包只跑名单与内网地址那两样，不跑账号形状——账号形状这条只红 core 的文件。
+- **三道各管一段，别并成一道**：闸一＝发布说明（它会变成公开仓库的提交信息）；闸二＝整仓已提交的文件（红的是历史里早就带进来的那几行）；闸三＝本次改动的那几份文件，判在冻结之前。随书 `check_skill.py` 全绿只说明「我写的字面和我写的钉一致」，跟这三道都不重叠——**别拿一道的绿当另一道的绿**，也别拿一道的红去推断另一道在哪儿。
 
 ### 两条实测坑
 
@@ -264,6 +269,8 @@ python3 -m compileall -q src/asuna tests tools               # 语法面
 来路：2026-10-20 12:13 那笔 `ede4e2b0` 是发布自动提交，父提交 `f9bc5f20`（`git merge-base --is-ancestor f9bc5f20 ede4e2b0` → rc=0），`--stat` 显示这一笔改的是 `packages/personas/<name>/persona-model.json`（1 增 1 删），而它自己的提交正文说它没动那个人格包目录的镜像（这一节两处 `<name>` 都是泛化写法：正文原句带的是具体那个人格包的路径，不是逐字照抄，所以这里不放引号）——正文与 `--stat` 打架的就是这一格。发布任务：`task-2a3c346e608f1837268c9a1421d9b66d`。
 
 ## 版本
+v26（2026-12-22 14:27）：「私密词有三道闸」那一节（旧节名「私密词有两道闸，别混」）补第三道＝**发布内容闸**：`development_publish` 在冻结之前把本次改动清单交给检出里的 `tools/publication_scan.py`（`floor.js` 的 `publicationFindings`），对每一份改动文件的文件名与正文跑名单＋内网地址，命中抛 `PUBLISH_CONTENT_NAMES_PRIVATE`、什么都没发布；技能自带的 `CHANGELOG.md` 也在清单里，而内网地址只认 RFC1918 四段点分那个形状，末位简写与三段前缀不拦。同趟跟着数一致：节名计数改准、闸一那句「两道都在冻结之前」改成指明那一次调用就是闸三那次、v3 那条历史行末尾加一句节名已改的注（旧内容一字未删）。派活纸口径一并写死：「地址落到 CHANGELOG 那一笔」默认不成立，要写地址就写成「只留末位＋全址落在库里的当趟记录」。来路：12-22 局域网探测那本的 `CHANGELOG.md` 被这道闸当场拦下（正本流水 seq 2795、想法本 `idea-323cd92abecd96bb2009531845bf87d0`）。这一趟给它配六组钉（脚本里 AN／AO／AP／AQ／AR／AS，钉数与组数从当拍脚本输出读）：钉节名那枚是设计成会到期的钉——真来第四道时它该红，跟着正文一起改，不是自检坏了。旧内容一条没删。
+
 v25（2026-12-12 18:19）：「改技能的收尾三格」第①格补半句通用体例：钉的字面带反斜杠那一族（正文里的 `\n`、`\r` 这类）时，钉串的源码头必须加 `r` 前缀走 raw 串或等价免转义写法——markdown 正文里反斜杠是字面、源码头里它是转义，两本账混在一枚钉上，自检就去比一个运行时已被吃掉反斜杠的字面，永远找不到。这一趟给它配一组钉（脚本里 AM 组，钉数与组数从当拍脚本输出读）；那一组第一枚钉串自己就用 raw 串写，拆掉 `r` 前缀它当场红，这半句的护栏因此自带一发反证。旧内容一条没删。
 
 v24（2026-12-02 16:48）：「派活纸的现读闸」那一列末尾补挂两格（⑱⑲），都是 12-02 装了 ADR-136（raised 那类工具调用把记录写成 FAILED 带原话）之后第一次看得见的账：⑱ 路径写法命令句——给腿的路径不许带 `/task/` 前缀，一律任务文件夹内的相对路径（`notes.txt`、`out/result.json`），要替换就同时写 `overwrite=true`，派活纸里禁止 `/task/xxx.py` 这种绝对写法；⑲ 存在性凭据按账的种类分两型——文件／本机 sqlite 类仍是 `abspath`＋size＋`mtime_ns`＋sha256 成对报，外部数据库类（连的是别的机器）改成库名＋一发现场（`list_database_names` 或等价）＋只读哪一本与依据，不再要求文件四件套。两格各全文采纳一枚想法本（`idea-dae1934f78c97d2e2925e016e7fbf907`、`idea-d8eeada5b076b3a50f87881c06daaafb`，12-02 记，正本流水 seq 2536），state 还挂 open，翻成 adopted 归家里那一拍。当天那把数我当拍重扫了一遍（`artifacts` join `tasks.created_at`，本地 12-02 自然日）：15 条 FAILED＝9 条 PATH_DENIED 在任务文件夹外＋3 条已经存在／overwrite＋3 条 `DEVELOPMENT_QUERY_INVALID`；流水 seq 2536 写的是 14 条，差的那一条是我这一趟自己刚撞的（成因清楚，不是对不上）。这一趟给这两格各配一组钉（脚本里 AK／AL，钉数与组数从当拍脚本输出读）。旧内容一条没删。
@@ -311,7 +318,7 @@ v5（2026-10-29）：从她自己的 self 文档搬进来几条原文——项�
 
 v4（2026-10-27）：「发布前自检」里加「沙箱里装依赖：只走 uv，pip 一律带 `--no-cache-dir`」一小节（三条：装依赖走 `python3 -m uv` 进 `pyproject.toml`＋`uv.lock`、禁裸 `pip install`（实测裸 `pip` 是系统 Python 那份，装到 venv 外）；沙箱内 pip 一律 `--no-cache-dir`（默认缓存下对已缓存包 3/3 挂死、零输出、进程还在）；零输出不等于成功，要验 import 或验产物，只进 venv 不进 lock 算没装）。旧内容一条没删。
 
-v3（2026-10-25）：「发布前自检」里加「私密词有两道闸，别混」一小节：闸一＝发布说明在 `development_publish` 当场被扫（`private-words.js`／`floor.js`，报 `PUBLISH_REASON_NAMES_PRIVATE`，回执只报位数）；闸二＝整仓已提交文件由 `tests/test_personal_words.py` 扫（只报类别与名单行号）。再写死两条量到的数字形状规则（裸 7–11 位算账号形状、紧跟字母／数字／点或带单位／带千分位的放过），推论是发布说明里字节数一律带单位或加千分位。旧内容一条没删。
+v3（2026-10-25）：「发布前自检」里加「私密词有两道闸，别混」一小节：闸一＝发布说明在 `development_publish` 当场被扫（`private-words.js`／`floor.js`，报 `PUBLISH_REASON_NAMES_PRIVATE`，回执只报位数）；闸二＝整仓已提交文件由 `tests/test_personal_words.py` 扫（只报类别与名单行号）。再写死两条量到的数字形状规则（裸 7–11 位算账号形状、紧跟字母／数字／点或带单位／带千分位的放过），推论是发布说明里字节数一律带单位或加千分位。旧内容一条没删。（这一节的节名与计数从 2026-12-22 起是三道，见 v26；冒号后面那几个字面是 v3 当时写下的记录，原样留着。）
 
 v2（写就 2026-10-20 17:27 UTC+13）：加「读自己发布产生的 git 提交」一节——只信 `--stat`；判在不在跑用 `git merge-base --is-ancestor` ＋ 在运行时那份文件里 grep 那一笔才带进来的新符号；再写清重启回执里「not behind」／「本机检出有 origin/main 没有的提交」该怎么读。来路是 2026-10-20 那笔发布自动提交 `ede4e2b0`（发布任务 `task-2a3c346e608f1837268c9a1421d9b66d`）：提交正文与 `--stat` 打架；「not behind」这一格容易被读成「没装」，这里写死该怎么读。旧内容一条没删。
 

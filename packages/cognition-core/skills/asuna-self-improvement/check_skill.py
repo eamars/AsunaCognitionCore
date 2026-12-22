@@ -87,6 +87,21 @@ has to be written raw (`r"..."`) or otherwise escape-free -- markdown keeps a ba
 ordinary python string literal turns it into an escape, so a pin that mixes the two accounts makes the
 check compare a literal whose backslash the runtime already ate, and it can never be found. The group
 first needle is itself written raw: drop the `r` prefix and this group reddits alone.
+
+AN to AS pin the third gate 2026-12-22 wrote into this book's private-word section, whose heading now
+says three gates (a pin designed to redden when a fourth gate arrives -- see N, and the heading keeps
+the old two-gate wording out of the section on purpose). AO pins gate three: development_publish hands the
+list of files this candidate changed to the checkout's publication_scan.py before anything is frozen, packed,
+selected or committed, so a skill's own CHANGELOG.md is scanned as well, and a hit names file, line and
+category -- never the word or the address -- and publishes nothing; a changed file it cannot read is unchecked
+and refuses too. AP pins the address shape: only an RFC 1918 dotted quad counts, so a last-octet note and a
+three-octet prefix pass (reproduced this pass by running publication_scan.scan over four small files in a
+temp folder: one finding on the full quad, zero on the other three), and the personal-scan marker or the allow
+file exempts a line. AQ pins the paper rule: an arrangement that lands a full address in a CHANGELOG never
+holds, the paper says last octet plus the full address in the run's own database record, with the 2026-12-22
+refusal as its provenance. AR pins the rewritten gate-one sentence that says the second reason scan IS the
+gate-three call. AS pins the closing line: three gates cover three different surfaces, so one gate's green is
+never another gate's green.
 """
 import hashlib
 import os
@@ -364,6 +379,41 @@ GROUPS = [
         "钉串的源码头必须加 `r` 前缀走 raw 串或等价免转义写法",
         "markdown 正文里反斜杠是字面、源码头里它是转义",
         "已被吃掉反斜杠的字面，永远找不到",
+    ]},
+    # 12-22 第三道闸（发布内容闸）：节名计数、改动文件全扫、地址形状、派活纸口径、闸一改句、三道各管一段
+    {"name": "AN_GATE_COUNT_THREE_GATES", "section": "发布前自检",
+     "absent": ["两道闸"], "needles": [
+        "### 私密词有三道闸，别混",
+    ]},
+    {"name": "AO_GATE_THREE_PUBLISH_CONTENT", "section": "发布前自检", "absent": [], "needles": [
+        "闸三管「本次候选里每一份被改动的文件」",
+        "它对**每一份改动文件的文件名与正文**跑名单与内网地址两样",
+        "`PUBLISH_CONTENT_NAMES_PRIVATE`",
+        "没冻结、没打包、没选中、没提交",
+        "技能自带的那枚 `CHANGELOG.md`",
+        "`PUBLISH_CONTENT_CHECK_FAILED`",
+    ]},
+    {"name": "AP_ADDRESS_SHAPE_ONLY_FULL_QUAD", "section": "发布前自检", "absent": [], "needles": [
+        "RFC1918 的**四段点分地址**",
+        "**末位简写**",
+        "**三段前缀**",
+        "`personal-scan: ok` 标记",
+        "只留末位、三段前缀、干净那三份各 0 处",
+    ]},
+    {"name": "AQ_PAPER_ADDRESS_PREMISE", "section": "发布前自检", "absent": [], "needles": [
+        "这类安排**默认不成立**",
+        "只留末位＋全址落在库里的当趟记录",
+        "随书 `check_skill.py` 跑完全绿",
+        "正本流水 seq 2795",
+        "`idea-323cd92abecd96bb2009531845bf87d0`",
+    ]},
+    {"name": "AR_GATE_ONE_RESCAN_POINTER", "section": "发布前自检", "absent": [], "needles": [
+        "里还会按发布版规则再扫一遍",
+        "这两遍 reason 扫描和闸三本身都在冻结之前",
+    ]},
+    {"name": "AS_THREE_GATES_COVERAGE", "section": "发布前自检", "absent": [], "needles": [
+        "**三道各管一段，别并成一道**",
+        "别拿一道的绿当另一道的绿",
     ]},
 ]
 

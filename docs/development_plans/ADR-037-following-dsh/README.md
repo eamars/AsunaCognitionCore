@@ -474,3 +474,60 @@ shadows.
 
 The rollback stays ready (her previous patched packages saved, `dsh030_rollback.sh`) until the owner accepts the
 upgrade; the staging worktree, its demo database and the upgrade's worktree are removed. This run is closed.
+
+## Seventh run (0.4.0-rc.1, 2026-12-28)
+
+The DSH session's handover of 12-28 is the starting map: fork branch `asuna/0.4.0-rc.1` at `0c4d9be7a6d8` (tag
+`dsh-v0.4.0-rc.1`, `a27af8b2726e`), ICD 85/85. Then the 58 new upgrade guides between the tags were listed, and those
+that can touch Asuna read against its code. Rows it found are marked *(found here)*.
+
+### Map
+
+| Row | What | Where | Checked by |
+|---|---|---|---|
+| P1 | Pins to `0.4.0-rc.1`, the lock, the references; peers cordis `~4.3.0`, loader `~1.3.0`, schemastery `~3.21.0` | the package files, `source.json` | `npm ci`; prepared start PASS |
+| E1 | `agent/request-error` is gone; `agent/request-finish` is heard after every attempt, answered ones too. A listener that said retry to an answered one would have it sent again forever, so the three listeners are wrapped in `failedOnly` | `tiers.js`, `index.js`, `image-refusal.js` | `tiers.test.js`; staging: an unreadable answer asked once more, a good one never |
+| E2 | A seeded conversation starts from its session data (`agents.createFromData`) | `index.js` `openAgent` (errand copies) | staging: an errand's copy |
+| E3 | A fork's `parentSource.continuation` holds events too; they are marked like the rest | `persistence.js` | `persistence.test.js` |
+| C1 | Turn-end compaction keeps the last turn only with `retainTail` | `compaction.js` forces it, so persona packages already published work as they are | `compaction.test.js`; staging: automatic and `/compact` |
+| C2 *(found here)* | A summary that does not fit is retried with the oldest messages left out. For her that is forgetting without a word: off (`maxSummaryOmissions: 0`) | `compaction.js` | `compaction.test.js` |
+| C3 *(found here)* | The trigger is now `min(window * ratio, window - headroom)`. Hers (0.80) and the action brain's (0.75) do not move; the summary preset used DSH's defaults and would have gone from 163,840 to 229,376 tokens, so its old point is written down | `compaction.js` `pressure`, `cordis.patch.yml` | computed on both formulas |
+| S1 *(found here)* | Sessions can be deleted for good from the page. Her history is not deletable: the persistence says it cannot, and DSH then does not offer it | `persistence.js` | staging: no Delete in the menu |
+| S2 *(found here)* | Search over conversations' contents indexes every stored one at each start, her thinking included: off | `setup_native_profile.py` | staging: search covers titles, and says so |
+| S3 | Saved environments write a required event (`environment/change`) that 0.3.0 refuses, which would close the way back: off | `setup_native_profile.py` | staging: no such event in any log |
+| S4 | Computer use is on by default: off, for the owner to choose | `setup_native_profile.py` | staging: nothing of it in her request |
+| I1 *(found here)* | Pictures are shrunk to 2,000 px before a request unless the provider says otherwise. Of 2,839 stored ones 203 (7%) would be sent smaller than today (median 0.85 of the side, worst 0.24). A custom provider sets `requestImageMaxDimension` | `docs/MODELS.md`; a live setting | counted |
+| U1 | The meters are coloured by their place in the composer's dock instead of a hashed class. The class did not change in this release; a wrong hash copied in during this upgrade left both grey on the staged page | `client.js` | staging: purple and blue |
+
+The three switches (S2 to S4) are rows of `profile_patch`; her launcher runs that setup at its install and adds the rows
+her profile lacks, so they arrive with the landing. I1 is a value in her own `llm-pi-ai` row and does not.
+
+Unchanged by this release: when 高 fails in a job's first step, the repeated request stays on 高 (docs/MODELS.md), so a
+refused job ends there. The page then reads "ran Low tier" for a job that had no low step.
+
+### Staging
+
+An isolated demo profile, a stub model, synthetic data, each switch in the landing's order with its own `npm ci`:
+
+- **Made on 0.3.0-rc.1**: a chat with a hand-off and a compaction, a group line, the schedule session.
+- **On 0.4.0-rc.1**: the chat opens whole and takes a new turn; a group line written cold adds one event and no marker;
+  the action view and both meters; no local path, working directory or harness text in her requests; no console error.
+- **Back on 0.3.0-rc.1**, with the patched packages, `workspace.json` and `schedule.json` saved before the switch: the
+  chat 0.4.0 wrote to opens and takes a turn, and a group line is recorded.
+- **Forward again**: a group turn, then an errand into that group. Its copy holds the group's last turn and the same 19
+  tools, names its parent, all of Asuna's events in it are marked, and the group's own log did not grow.
+
+Suites: 375 JavaScript and 1,331 Python tests pass; two Python tests need a `config/local.json`, which a worktree does
+not have. Three clock tests had been failing on every checkout since 2026-12-23 (a fixed September date read against
+the machine's clock); fixed in a commit of their own.
+
+Not seen: a real model on 0.4.0, and the integration tests, which run at the landing.
+
+### Landing
+
+Waits for the owner's word, with her engine on for the check after it. While she is stopped: `dsh040_backup.sh` (her
+patched packages and the two stores 0.4.0 rewrites as version 3), the landing with
+`npm ci && place_inline.py <upgrade worktree> <her checkout>` between stop and start, and `requestImageMaxDimension` on
+her two custom providers. The way back is `dsh040_rollback.sh`: the landing reverted in one commit, `npm ci`, the
+saved packages and stores. Sidebar changes and DSH schedules made after the switch are not in the saved stores. The
+new picture setting has not been tried on 0.3.0; take it out on the way back.

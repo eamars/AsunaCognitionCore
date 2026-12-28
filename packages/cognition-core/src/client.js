@@ -551,14 +551,15 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
     body .asuna-access-wider { color: var(--dsw-alias-state-warn-label);
       background: color-mix(in srgb, var(--dsw-alias-state-warn-label) 12%, var(--dsw-alias-bg-base)); }
   `;
-  // Palette only (pinned DSH version's class): DSH's meter is the character-brain purple, the second
-  // instance of the same meter (the action session) the action-brain blue.
+  // Palette only: DSH's meter is the character-brain purple, the second instance of the same meter (the action session)
+  // the action-brain blue. The ring is found by its place in the composer's dock and the readable end of its class,
+  // never by the hash before it.
   const meterPalette = `
-    .XTYppW_fill { stroke: #7e22ce; }
-    body[data-ds-dark-theme] .XTYppW_fill { stroke: #c4b5fd; }
+    [data-composer-dock] circle[class$="_fill"] { stroke: #7e22ce; }
+    body[data-ds-dark-theme] [data-composer-dock] circle[class$="_fill"] { stroke: #c4b5fd; }
     .asuna-action-meter { display: contents; }
-    .asuna-action-meter .XTYppW_fill { stroke: var(--dsw-static-blue-600); }
-    body[data-ds-dark-theme] .asuna-action-meter .XTYppW_fill { stroke: var(--dsw-static-blue-300); }
+    [data-composer-dock] .asuna-action-meter circle[class$="_fill"] { stroke: var(--dsw-static-blue-600); }
+    body[data-ds-dark-theme] [data-composer-dock] .asuna-action-meter circle[class$="_fill"] { stroke: var(--dsw-static-blue-300); }
   `;
   /** DSH's own ContextMeter, read from the meter it already renders next to this dock, with the locale seat and the
    * document portal DSH renders it with. DSH does not export it; when the lookup fails (another DSH revision) the

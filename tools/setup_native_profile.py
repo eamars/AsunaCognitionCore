@@ -204,6 +204,13 @@ def profile_patch(config, config_path, persona, profile='asuna-native', channels
         # it loaded until the Host exits; nothing of hers uses them (owner, 2026-12-14, ADR-037 U1).
         {'id': 'message-feedback', 'disabled': True},
         {'id': 'ui-message-feedback', 'disabled': True},
+        # DSH's computer use (its tools drive this computer's desktop) is on unless a profile says otherwise.
+        {'id': 'ui-cua', 'config': {'enabled': False}},
+        # DSH's search over conversations' contents indexes every stored one at each start, her thinking included.
+        {'id': 'session-search-sqlite', 'disabled': True},
+        # DSH's saved environments (a workspace of several folders) write a required event into each conversation, and an
+        # earlier DSH refuses a log that holds one.
+        {'id': 'session-environment', 'disabled': True},
         # Her web_search and web_fetch go through the cognition core's providers (search.js, fetch.js).
         {'id': 'web', 'config': {'searchProvider': 'asuna-search', 'fetchProvider': 'asuna-fetch'}},
         {'id': 'agent-preset-registry', 'config': {'default': persona['preset']}},

@@ -12,6 +12,12 @@ const CLASSES = {
 // Not a failure of 高: a stop by her or the owner, and a context DSH's compaction handles.
 const NOT_FALLS = new Set(['ABORTED', 'CONTEXT_WINDOW_EXCEEDED']);
 
+/** Wraps a handler of a failed model request for DSH's `agent/request-finish`, which is heard after every request
+ * attempt, answered ones too: only an attempt that failed reaches the handler, with its `failure`. A handler that said
+ * retry to an answered one would have it sent again forever. */
+export const failedOnly = handler => (payload, next) => ['error', 'aborted'].includes(payload.reason?.kind)
+  ? handler({ ...payload, failure: payload.reason.failure }, next) : next();
+
 /** What a failure on 高 was: 'owner', 'busy', 'down', 'refused' (anything else that ended the request), or null. */
 export function failureClass(code) {
   if (NOT_FALLS.has(code)) return null;

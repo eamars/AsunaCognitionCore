@@ -267,7 +267,7 @@ A model that refuses a picture must not end her turn, nor leave the conversation
 
 - def `OWN_SESSION` — A model that refuses a picture must not end her turn, nor leave the conversation resending it (owner 2026-10-06).
 - def `offloadAllImages` — Record one decision omitting every retained input picture of the session's current surface.
-- def `imageRefusalListener` — The `agent/request-error` waterfall listener; `log(text)` notes what was done.
+- def `imageRefusalListener` — The handler of a failed request (`failedOnly` on DSH's `agent/request-finish`); `log(text)` notes what was done.
 
 ## `index.js`
 
@@ -490,6 +490,8 @@ DSH compatibility seam for informational plugin event envelopes. Session.append 
   - `stat`
   - `list`
   - `locate`
+  - `capabilities`
+  - `reserveDeletion`
 - def `name`
 - def `Config`
 - def `apply`
@@ -729,6 +731,7 @@ The Host side of render_svg (ADR-027): resvg renders an SVG the worker has alrea
 
 ADR-075: her action brain's two routes. A job she sent to 高 runs on `routes.actionHigh` until a request there ends in an error DSH's own retries could not cure; then the job falls to the action route for good. What the failure was decides whether 高 rests: a failure of the line rests it for 高's own idle minutes (its cache is gone by then anyway), one that waits on the owner (key, credential, quota) rests it with no clock, and a refusal of this job's content does not rest it at all. Routing goes by DSH's failure codes, never by parsing a message.
 
+- def `failedOnly` — Wraps a handler of a failed model request for DSH's `agent/request-finish`, which is heard after every request attempt, answered ones too: only an attempt that failed reaches the handler, with its `failure`.
 - def `failureClass` — What a failure on 高 was: 'owner', 'busy', 'down', 'refused' (anything else that ended the request), or null.
 - def `restFor` — The rest a failure starts: null for a refusal; no clock when it waits on the owner.
 - def `resting` — Whether 高 is resting now.

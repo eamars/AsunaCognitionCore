@@ -28,6 +28,8 @@ providers on DSH's Models page, where the keys live. `config/local.json` holds n
 | `action` | delegated tasks: tools, web search, files, code | `provider`, `model`, `reasoningEffort`, `maxTokens`, `idleMinutes` |
 | `actionHigh` | optional: the 高 tier of a delegated task | same fields as `action`; an empty provider means no 高 |
 
+- On a custom provider set `requestImageMaxDimension` in its `llm-pi-ai` entry (16384 leaves pictures to the pixel
+  budget): without it DSH shrinks a picture to 2,000 pixels on its longer side, and a long screenshot is unreadable.
 - An empty `reasoningEffort` field uses the model's default. A level the model does not offer is refused.
 - A 高 request that ends in an error DSH's retries did not cure, a refusal included, is retried on `action`. The task
   then stays on `action`.

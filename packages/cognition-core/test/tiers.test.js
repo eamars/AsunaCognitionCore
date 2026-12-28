@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { failureClass, restFor, resting } from '../src/tiers.js';
+import { failedOnly, failureClass, restFor, resting } from '../src/tiers.js';
 
 test('ADR-075: what a failure on 高 was decides whether the job falls and whether 高 rests', () => {
   // a stop and a context DSH compacts are not failures of 高
@@ -53,4 +53,12 @@ test('ADR-075: a job sent to 高 runs on its route until it falls, and 高 resti
   assert.equal(plain.tierRoute(agent('s3'), high), undefined);
   assert.deepEqual(plain.tierStatus(), { configured: false });
   assert.equal(plain.routeFor('actionHigh'), undefined, 'no DSH default for 高');
+});
+
+test('only a failed request reaches a retry handler: an answered one would be sent again forever', async () => {
+  const listener = failedOnly(async ({ failure }) => ({ kind: 'retry', code: failure.code }));
+  const next = async () => 'next';
+  for (const kind of ['stop', 'tool-calls', 'max-tokens']) assert.equal(await listener({ reason: { kind } }, next), 'next');
+  for (const kind of ['error', 'aborted'])
+    assert.deepEqual(await listener({ reason: { kind, failure: { code: 'SERVER' } } }, next), { kind: 'retry', code: 'SERVER' });
 });

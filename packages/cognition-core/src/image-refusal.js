@@ -44,7 +44,7 @@ export function offloadAllImages(session) {
   return omitted;
 }
 
-/** The `agent/request-error` waterfall listener; `log(text)` notes what was done. */
+/** The handler of a failed request (`failedOnly` on DSH's `agent/request-finish`); `log(text)` notes what was done. */
 export function imageRefusalListener(log = () => {}) {
   return ({ agent, failure }, next) => {
     const session = agent?.session;

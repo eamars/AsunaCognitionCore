@@ -8,9 +8,11 @@ export async function start(service) {
   return service;
 }
 
-/** DSH's system prompt reads its deployment persona text through accessors the Host's config resolution builds; a test
- * that constructs it directly passes empty ones. */
-export const systemPromptConfig = () => ({ personaPrefix: { get: () => '' }, personaSuffix: { get: () => '' } });
+/** DSH's system prompt reads its settings through accessors the Host's config resolution builds; a test that constructs
+ * it directly passes DSH's defaults this way. */
+export const systemPromptConfig = () => Object.fromEntries(Object.entries({ includeHarnessIdentity: true,
+  includeRuntimeContext: true, personaPrefix: '', personaSuffix: '', toolOrder: undefined })
+  .map(([key, value]) => [key, { get: () => value }]));
 
 // `writeData` is the fork's (ICD SES-4), installed with her profile from the inline build; the released package the
 // suite runs on lacks it. Here it is the fork's method in the released one's terms: the same rows, read from the data.

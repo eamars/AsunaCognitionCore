@@ -374,7 +374,11 @@ export default class RoleCompactionEngine extends BasicCompactionEngine {
 
   constructor(ctx, config = {}) {
     const { summaryReasoningEffort, turnEndRatio, ...basic } = config;
-    super(ctx, basic);
+    // Two of DSH's choices are this engine's own, whatever a preset says. The messages after a checkpoint stay as they
+    // are: the other form quotes them inside the checkpoint, and hers carries the summary alone (frameCheckpoint). A
+    // summary that does not fit is written in steps over the whole span (inSteps) or not at all, never with the oldest
+    // messages left out.
+    super(ctx, { ...basic, retainTail: true, maxSummaryOmissions: 0 });
     this.summaryReasoningEffort = summaryReasoningEffort;
     this.turnEndRatio = turnEndRatio ?? TURN_END_RATIO;
   }
@@ -530,8 +534,7 @@ export default class RoleCompactionEngine extends BasicCompactionEngine {
     const own = this.config.modelPolicies?.find(policy => policy.provider === target.provider && policy.model === target.model);
     const ratio = own?.thresholdRatio ?? this.config.thresholdRatio;
     const headroom = own?.headroomTokens ?? this.config.headroomTokens ?? 0;
-    const budget = window - (agent.session.requestHeader()?.config.maxTokens ?? info.defaultMaxTokens ?? 0);
-    return { threshold: Math.floor(Math.min(window * ratio, budget - headroom)) };
+    return { threshold: Math.floor(Math.min(window * ratio, window - headroom)) };
   }
 
   /** Half of this engine's compaction threshold for the conversation's model, in DSH's own measure (ADR-049's size

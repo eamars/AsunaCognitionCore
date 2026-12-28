@@ -554,11 +554,11 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
   // Palette only (pinned DSH version's class): DSH's meter is the character-brain purple, the second
   // instance of the same meter (the action session) the action-brain blue.
   const meterPalette = `
-    .JObwrW_fill { stroke: #7e22ce; }
-    body[data-ds-dark-theme] .JObwrW_fill { stroke: #c4b5fd; }
+    .XTYppW_fill { stroke: #7e22ce; }
+    body[data-ds-dark-theme] .XTYppW_fill { stroke: #c4b5fd; }
     .asuna-action-meter { display: contents; }
-    .asuna-action-meter .JObwrW_fill { stroke: var(--dsw-static-blue-600); }
-    body[data-ds-dark-theme] .asuna-action-meter .JObwrW_fill { stroke: var(--dsw-static-blue-300); }
+    .asuna-action-meter .XTYppW_fill { stroke: var(--dsw-static-blue-600); }
+    body[data-ds-dark-theme] .asuna-action-meter .XTYppW_fill { stroke: var(--dsw-static-blue-300); }
   `;
   /** DSH's own ContextMeter, read from the meter it already renders next to this dock, with the locale seat and the
    * document portal DSH renders it with. DSH does not export it; when the lookup fails (another DSH revision) the
@@ -1724,6 +1724,6 @@ window.__ModuleLoader__.load({ id: '@asuna/cognition-core', factory: require => 
   }
   return { apply, isolatedRow, toolRow, stageDefinitions, collabDefinitions, repairDefinitions, speakDefinitions, threadOf, stageIdentity, stageLabel, subscribeInputPolicies, DICTIONARY,
     ACCESS_ROWS, accessEdit,
-    inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'connection', 'remote', 'remote.settings', 'remote.credentials', 'configForms',
+    inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'connection', 'remote', 'remote:settings', 'remote:credentials', 'configForms',
       'sessions', 'conversation', 'uiConversation', 'uiWorkspace'] };
 } });

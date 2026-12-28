@@ -41,7 +41,7 @@ import { TurnEnds, summaryAsNextRequest } from './compaction.js';
 import { Roots, rootsAtTheModel } from './roots.js';
 import { languageWords, savedLanguage } from './ui-language.js';
 import { Collab } from './collab.js';
-import { failureClass, restFor, resting } from './tiers.js';
+import { failedOnly, failureClass, restFor, resting } from './tiers.js';
 import { redactSecrets } from '@deepseek-ai/dsh-settings';
 import { assertSecretReferences, deliberate, nativeRoute, sameSelection, secretReferences, selectFor } from './settings.js';
 import { credentialKey, credentialRef } from '@deepseek-ai/dsh-credentials';
@@ -1337,15 +1337,16 @@ export class CognitionCore {
     // An errand's copy (errandSession): the conversation's window at its last completed turn (ADR-122), so the copy
     // makes the conversation's own request without holding its history.
     const copy = !persisted && stage.copy;
+    const meta = { cwd: stage.binding.cwd, agentPreset: preset,
+      ...(copy ? { parentSession: copy.from, isSeeded: true } : {}),
+      ...(parentAgent ? { parentSession: parentAgent.id, origin: 'subagent',
+        delegationDepth: (parentAgent.session.header.delegationDepth ?? 0) + 1 } : {}) };
+    // DSH starts an empty conversation by its id and one with a history from its session data, which it then owns.
     const handle = persisted
       ? await this.ctx.agents.resume({ resumeSessionId: stage.session_id, agentOptions: options, setup })
-      : await this.ctx.agents.create({ sessionId: stage.session_id,
-        ...(copy ? { seed: copy.seed, inheritedEventCount: copy.seed.length } : {}),
-        meta: { cwd: stage.binding.cwd, agentPreset: preset,
-          ...(copy ? { parentSession: copy.from, isSeeded: true } : {}),
-          ...(parentAgent ? { parentSession: parentAgent.id, origin: 'subagent',
-            delegationDepth: (parentAgent.session.header.delegationDepth ?? 0) + 1 } : {}) },
-        agentOptions: options, setup });
+      : copy ? await this.ctx.agents.createFromData(await this.ctx.sessionData.create(stage.session_id, meta,
+        { seed: copy.seed, inheritedEventCount: copy.seed.length }), { agentOptions: options, setup })
+        : await this.ctx.agents.create({ sessionId: stage.session_id, meta, agentOptions: options, setup });
     this.handles.set(stage.session_id, handle);
     // A line written between a tool call and its result before that was held (pairing.js) is emptied in place.
     if (stage.lane === 'character' && repair(handle.agent.session)) await this.ctx.sessions.flush(handle.agent.session);
@@ -1806,9 +1807,9 @@ export class CognitionCore {
     // ADR-075: a request on 高 that ended in an error DSH's own retries did not cure falls to the action route, once
     // and for the rest of the job; a failure of the line makes 高 rest. Runs after DSH's retry decided.
     // ADR-127 R1: on her lane a broken step is requested again once; on the action lane only when the fallback yields.
-    if (lane === 'character') scope.on('agent/request-error', async (payload, next) =>
-      this.retryBroken(payload, await next()));
-    if (lane === 'executor') scope.on('agent/request-error', async (payload, next) => {
+    if (lane === 'character') scope.on('agent/request-finish', failedOnly(async (payload, next) =>
+      this.retryBroken(payload, await next())));
+    if (lane === 'executor') scope.on('agent/request-finish', failedOnly(async (payload, next) => {
       const decision = await next();
       if (decision?.kind === 'retry' || !payload.agent) return decision;
       const state = this.state(payload.agent.session.id);
@@ -1823,7 +1824,7 @@ export class CognitionCore {
           by: 'fallback' });
       } catch (error) { this.ctx.logger.warn('Asuna: the fallback\'s request was not recorded: ' + String(error)); }
       return { kind: 'retry' };
-    });
+    }));
     scope.on('agent/error', ({ agent, error }) => {
       const state = this.state(agent.session.id);
       const stage = state.current; state.current = null; state.admitted = null; state.claimed = [];
@@ -2110,7 +2111,7 @@ export function apply(ctx, config = {}) {
   ctx.logger.exporter(asunaLogExporter(text => process.stderr.write(text)));
   // A picture the model refuses becomes DSH's offload placeholder in that conversation, and the request is tried
   // once more, instead of ending her turn and every later one there (image-refusal.js).
-  ctx.on('agent/request-error', imageRefusalListener(text => ctx.logger.warn('Asuna: ' + text)));
+  ctx.on('agent/request-finish', failedOnly(imageRefusalListener(text => ctx.logger.warn('Asuna: ' + text))));
   // A delivery to her scheduler session opens it through the plugin, which closes it when it moves on (schedule.js).
   ctx.on('schedule/resolve-agent', (sessionId, next) => core.schedules.resolve(sessionId, next));
   // Platform lines held while a compaction ran on their conversation join it as the compaction ends (pairing.js).

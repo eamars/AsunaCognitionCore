@@ -271,6 +271,12 @@ test('a conversation is compacted at the end of its turn at turnEndRatio of the 
   const other = engineContext();
   t.after(() => other.fiber.dispose());
   assert.equal(new RoleCompactionEngine(other, { turnEndRatio: 0.65, auto: false }).turnEndRatio, 0.65);
+  // Without these DSH moves her newest messages into a quote her checkpoint does not carry, and leaves the oldest ones
+  // out of a summary that does not fit; neither says so.
+  const preset = engineContext();
+  t.after(() => preset.fiber.dispose());
+  const { retainTail, maxSummaryOmissions } = new RoleCompactionEngine(preset, { retainTail: false, auto: false }).config;
+  assert.deepEqual({ retainTail, maxSummaryOmissions }, { retainTail: true, maxSummaryOmissions: 0 });
   engine.ctx = { llm: { resolveModelInfo: async () => ({ context: { contextWindow: 262144 } }) } };
   const agent = { session: { id: 'asuna-role-1', requestHeader: () => ({ config: { provider: 'p', model: 'm' } }) }, options: {} };
   const due = Math.floor(262144 * 0.7);

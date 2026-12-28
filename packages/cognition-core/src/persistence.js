@@ -5,6 +5,7 @@
  * All storage, leases, sequence validation, compression and reads remain native.
  */
 import SessionPersistence from '@deepseek-ai/dsh-session-persistence';
+import { HarnessError } from '@deepseek-ai/dsh-llm';
 import * as Jsonl from '@deepseek-ai/dsh-session-persistence-jsonl';
 
 // asuna/action-linked, asuna/action-range, asuna/model-fault and asuna/model-view are retired but remain in older logs.
@@ -27,17 +28,23 @@ export class AsunaPersistence extends SessionPersistence {
     super(ctx);
     this.backend = backend;
   }
-  // A fork's copied history is handed over at creation, not appended: it is marked as an append would be (ICD SES-5).
+  // A fork's own first events are handed over at creation, not appended: they are marked as an append would be. The
+  // history it shares is copied by the backend from the parent's stored log, marks kept (ICD SES-5).
   async create(header, options) {
     const source = options?.parentSource;
-    return compatibleHandle(await this.backend.create(header, source?.events
-      ? { ...options, parentSource: { ...source, events: source.events.map(compatible) } } : options));
+    return compatibleHandle(await this.backend.create(header, source
+      ? { ...options, parentSource: { ...source, continuation: source.continuation.map(compatible) } } : options));
   }
   async open(id, access, options) { return compatibleHandle(await this.backend.open(id, access, options)); }
   flush() { return this.backend.flush(); }
   stat(id, options) { return this.backend.stat(id, options); }
   list(options) { return this.backend.list(options); }
   locate(meta) { return this.backend.locate(meta); }
+  // Her conversations are her history: DSH's permanent deletion of a stored session is not offered here.
+  capabilities() { return { delete: false }; }
+  async reserveDeletion() {
+    throw new HarnessError('Asuna keeps every stored conversation', 'SESSION_DELETE_UNSUPPORTED');
+  }
 }
 
 export const name = 'asuna-session-persistence';

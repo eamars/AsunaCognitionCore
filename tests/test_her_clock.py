@@ -4,8 +4,9 @@ import itertools
 import json
 from datetime import datetime, timezone
 
+import pytest
 
-from asuna import dbread, schedule_rules
+from asuna import clock, dbread, schedule_rules
 from asuna.records import plans as plan_records
 from asuna.records import scenes as scene_records
 from asuna.store.words import Set
@@ -15,6 +16,12 @@ ROOM_ZONE = 'Etc/GMT-9'           # what a room used to carry
 SENTINEL = 'Pacific/Chatham'      # personal-scan: ok (a distinctive zone: its name must never appear in what she reads)
 NOW = datetime(2026, 9, 24, 5, 0, tzinfo=timezone.utc)      # 07:00 in ZONE on a Thursday
 TURNS = itertools.count(1)
+
+
+@pytest.fixture(autouse=True)
+def her_clock(monkeypatch):
+    """Her clock face reads a near time without its year (local_time.face asks clock.now)."""
+    monkeypatch.setattr(clock, 'now', lambda: NOW)
 
 
 def test_her_zone_is_the_setting_else_the_machines_else_utc(monkeypatch):

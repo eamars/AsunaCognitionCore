@@ -157,7 +157,8 @@ def test_a_moment_and_its_next_fire_read_on_one_face():
     moment = rules.normalize_rule({'intent': 'x', 'at': '2026-09-25T09:00+09:00'})      # 00:00 UTC, 02:00 in ZONE
     row = rules.project({'_id': 'p', 'intent': 'x', 'status': 'ACTIVE', 'rule': moment,
                          'next_fire_at': '2026-09-25T00:00:00+00:00'}, mine, T0)
-    assert row['description'] == '一次性：9/25 02:00', row['description']          # not the UTC face, 9/25 00:00
+    # Not the UTC face, 9/25 00:00; its year is in front once that day is far from the day this runs.
+    assert row['description'] in ('一次性：9/25 02:00', '一次性：2026/9/25 02:00'), row['description']
     assert rules.local_clock(mine, T0) == {'now_local': '2026/9/24 07:00', 'weekday': '周四'}, 'no zone name'
 
 

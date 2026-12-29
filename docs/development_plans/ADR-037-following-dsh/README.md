@@ -521,13 +521,44 @@ Suites: 375 JavaScript and 1,331 Python tests pass; two Python tests need a `con
 not have. Three clock tests had been failing on every checkout since 2026-12-23 (a fixed September date read against
 the machine's clock); fixed in a commit of their own.
 
-Not seen: a real model on 0.4.0, and the integration tests, which run at the landing.
+The integration tests ran on 2026-12-28 against the real database server: 133 passed (the landing changes no database
+code, so its own gate leaves them out). Not seen in staging: a real model on 0.4.0.
 
 ### Landing
 
-Waits for the owner's word, with her engine on for the check after it. While she is stopped: `dsh040_backup.sh` (her
+With the owner's word (2026-12-28) and her engine on for the check after it. While she is stopped: `dsh040_backup.sh` (her
 patched packages and the two stores 0.4.0 rewrites as version 3), the landing with
 `npm ci && place_inline.py <upgrade worktree> <her checkout>` between stop and start, and `requestImageMaxDimension` on
 her two custom providers. The way back is `dsh040_rollback.sh`: the landing reverted in one commit, `npm ci`, the
 saved packages and stores. Sidebar changes and DSH schedules made after the switch are not in the saved stores. The
 new picture setting has not been tried on 0.3.0; take it out on the way back.
+
+### Landed (2026-12-29)
+
+Landed at `218f4937f9fb` (fork pin `0c4d9be7a6d8`), she free and told before: 1,343 Python and 375 JavaScript tests
+passed on that commit with none skipped, prepared start and map passed. Her Host stopped between 16:15:49 (its last
+sign of life) and 16:15:58, and was back at 16:17:07: 69 to 78 seconds, with `npm ci`, the saved copies and the picture
+setting in it. The first start ran at once (no fallback), the 180 installed files matched the commit, and QQ connected
+again by itself.
+
+Seen on her real model in the minutes after:
+
+- a QQ conversation compacted whole (summary, checkpoint, end) and two background summaries;
+- a turn on the coding agent's line that thought, handed a job over and answered. Its first hand-off was refused for a
+  title of 92 characters against our own limit of 80, and she shortened it;
+- that job on her action brain: 102 steps in 19 minutes, three compactions on the way, no refused call, its report
+  delivered;
+- her page: the conversations and their workspaces, the hand-off card, both meters in their colours, 93% read from
+  cache, no Delete in either menu, no console error.
+
+The job was her own check of the install. She found the commit, the package ids, the pins, the three profile switches
+and outbound delivery matching, and corrected the receipt she had been given: the stop has no single time in her
+records, her package's README changed as well as its `package.json`, and permanent deletion has no switch in the
+profile (it is refused in `persistence.js`, unlike the other three).
+
+Computer use stays off; the owner takes it up in the next ADR (2026-12-29).
+
+The rollback stays ready (`dsh040_rollback.sh`, the saved packages and stores) until the owner accepts the upgrade; the
+upgrade's worktree is removed. This run is closed.
+
+Group names that begin with a broken character in the sidebar are older than this upgrade (first written 2026-10-05).

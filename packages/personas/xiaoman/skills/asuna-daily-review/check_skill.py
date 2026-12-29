@@ -23,6 +23,8 @@
 2r. 跑批凭据词表认「晨省」（title_re_* 三枚）：anchors.py 圈「跑批凭据」的 tasks.title 正则必须带「晨省」（真字面 "$regex": "自省|daily-review|日省|晨省" 在位）、docstring 词表那一格在位、旧词表收尾形状 自省|daily-review|日省"}}, 不许回来（反向钉）；anchors --selftest 另加一例从 anchors.py 源码抠真正则，验「晨省只读」认、无关标题不认。来路：12-06 08:53 腿实测——旧词表只认 自省|daily-review|日省，12-05 两枚「晨省只读」的腿在窗内漏计。
 2s. 跑批凭据窗的左缘（CREDENTIAL_WINDOW 组四枚＋main() 里 anchors.py 源码四枚）：底稿「跑批凭据」那一行的窗＝复盘日 12:00 → 第三天 06:00，左缘卡在正午是有意口径（晨间那一趟复盘前一天，它的 task 归它所复盘那一天那行）；正文那一格在位、anchors.py 那两处真偏移抠真、旁边那行口径注释与 --selftest 抠真那一例在位，反向一枚拦「t_lo = db.local_window(start.strftime」（悄悄放宽到当日 00:00＝正文没改、两本账打架）。
 2t. 送进群通道的条子不带内部词（FEEDBACK_CHANNEL 组）：喂回走群通道发的条子只送命令句，内部字段名、开关枚号、事件号、通路名不进条子（号只进流水），引用现场状态写「照现读改」「先现读再办」通用说法，行号指针照旧进条子；家→群便条走 classifier 风险判定，判「有风险」当场拒收且不补发，回执字面与「别塞回去」那半句在位。
+2u. `state_revisions` 的 `revision` 恒 1（STATE_REVISION_NUMBERING 组六枚）：不可当版本号、新旧相接靠 `parent_revision_id`、取某本簿最新快照一律按 `created_at` 倒序、不许按 `revision` 排序（照它排取到的可能是旧快照）、凭据报现读那一行的 `_id`。
+2v. 离线补送日读数（OFFLINE_BACKFILL 组八枚）：停机多日后第一趟自省，先并列报「当日落库量」与「最近三个在线日的总量」两个数；引用当日行数带「补送达」标注；补送未停完时 `anchors.py` 首跑是半截数，报告前数两次核落库已停，未停照字面写「补送未停完，底稿是半截数」、不下判定。
 2n. 读数清单的条数不再写死：正文写「读数逐条」，条数看编号；正文出现「N 条读数」这类写死的条数就红。
 3. 家规：正文无日期、无来历叙述；不带别人的个人信息（禁词表、字面编号、这台机器的私密名单；
    名单配不上或 0 条有效词记红 `leak_scan_ran`，「没跑」不许长得像「过了」）；
@@ -471,6 +473,29 @@ FEEDBACK_CHANNEL = [
     ('v3_fb_channel_reject_literal', '回执字面就是「不要换个说法、换个时间或换个地方再做」'),
 ]
 
+# 12-29 加（自我开发拍）：「读数与回流口径（v3，并自 work_log）」节新增两格，各一组钉（摘掉哪一格只红那一组）。
+# 字面逐枚照抄新格、全取那一段独有字面（别处也有的旧字面不当钉，免得钉成永绿）。
+STATE_REVISION_NUMBERING = [
+    ("v3_state_rev_heading", "**`state_revisions` 的 `revision` 字段恒 1，不可当版本号**"),
+    ("v3_state_rev_chain_by_parent", "新旧相接靠那一行的 `parent_revision_id`"),
+    ("v3_state_rev_latest_by_created_at", "取某本簿的最新快照一律按 `created_at` 倒序取第一行"),
+    ("v3_state_rev_no_revision_sort", "**不许按 `revision` 排序**"),
+    ("v3_state_rev_stale_result", "取到的可能是上一版"),
+    ("v3_state_rev_pointer_field", "要留凭据就报现读那一行的 `_id`"),
+]
+
+OFFLINE_BACKFILL = [
+    ("v3_backfill_heading", "**离线补送日读数规矩（停机多日之后第一趟）**"),
+    ("v3_backfill_two_numbers", "报告进读数之前先并列报两个数"),
+    ("v3_backfill_two_scales_named", "**当日落库量**与**最近三个在线日的总量**"),
+    ("v3_backfill_label_rows", "必须带「补送达」标注"),
+    ("v3_backfill_half_draft", "首跑是**半截数**"),
+    ("v3_backfill_stop_two_counts", "同一口径隔一会儿数两次，两次相同才算停"),
+    ("v3_backfill_half_literal", "照字面写「补送未停完，底稿是半截数」"),
+    ("v3_backfill_no_verdict", "**不拿首跑那份下判定**"),
+]
+
+
 # 旧口径的原句钉在这里。正向名单只查「新字面在不在」，旧句子被顺手抄回正文时它照样绿，
 # 所以另立一份反向名单（同族先例：另一份技能为一句旧口径补出来的 old_sandbox_blind_* 那种条目）。
 STALE = [
@@ -629,7 +654,8 @@ def main():
               FETCH_SECOND_PASS, RETURN_PAGE1_FULLTEXT,
               GATE_COLUMN_SHAPES, READOUT_REFUSE_CLUSTER_DAILY,
               CREDENTIAL_WINDOW,
-              FEEDBACK_CHANNEL):
+              FEEDBACK_CHANNEL,
+              STATE_REVISION_NUMBERING, OFFLINE_BACKFILL):
         for name, token in group:
             check(name, token in body, token)
 

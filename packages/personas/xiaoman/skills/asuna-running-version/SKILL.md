@@ -1,6 +1,6 @@
 ---
 name: asuna-running-version
-description: 我想知道「现在跑的是哪一版」「我改的那个东西进没进这一回合」「要不要为这个重排闹钟」时读这一份。判据：先看这一回合「重启」里的 loaded（commit＋各包 sha＋selections）；缺 loaded 那一格不等于没装，先问一句；比内容别只比包 sha（重启会重新打包、号会变）；主仓合了不等于我这边在跑，跑的是发布过的快照，不 publish 重启也只装程序那半边；查 .runtime/adr008/activation.json 的 state／candidate／published_at／changed_files；回执说「本机检出有 origin/main 没有的提交」＝本机比远端新，不是没装；启动器遇脏工作区是跳过快进不报错，本机可能长期落后一格，这不是故障；新参数进没进看这一回合的工具表。附零依赖探针 version_probe.py 与自检 check_skill.py。
+description: 我想知道「现在跑的是哪一版」「我改的那个东西进没进这一回合」「要不要为这个重排闹钟」时读这一份。判据：先看这一回合「重启」里的 loaded（commit＋各包 sha＋selections）；缺 loaded 那一格不等于没装，先问一句；比内容别只比包 sha（重启会重新打包、号会变）；主仓合了不等于我这边在跑，跑的是发布过的快照，不 publish 重启也只装程序那半边；查 .runtime/adr008/activation.json 的 state／candidate／published_at／changed_files；回执说「本机检出有 origin/main 没有的提交」＝本机比远端新，不是没装；启动器遇脏工作区是跳过快进不报错，本机可能长期落后一格，这不是故障；新参数进没进看这一回合的工具表。新形状一条：activation 里可能根本没有 `candidate` 键（receipt_id 是 `native-install-` 前缀那一族），那时判「跑的是哪一版」只认 loaded.packages 的 artifact sha256 与 packageRoot，而 `candidate` 为空不等于身份留底被删；数某天的出站一律按 `queued_at`（outbound 行没有 `created_at`）。附零依赖探针 version_probe.py 与自检 check_skill.py。
 scene_kinds: [home, group]
 ---
 
@@ -174,3 +174,13 @@ python3 skills/asuna-running-version/version_probe.py --receipt --package core -
 ## 十一、技能里引用代码只写「文件＋名字」，不写行号
 
 行号每次有人改那个文件就漂，名字不会。「文件在＋行数够」只能抓文件被删或被砍短，抓不到漂移——行数一直够，指的却已经不是那几行了。所以锚点写成 `src/asuna/restarts.py:SHOWN_HOURS`、`tools/asuna-launch.mjs:fastForwardCheckout` 这样：自检能真去文件里找那个名字，找不到就红；正文里再出现行号锚点也直接红。核不到真名字的，宁可不写锚点，也别留个假行号。
+
+
+## 十二、native-install 装载形状：activation 里可能根本没有 `candidate` 键
+
+主人完整启动一次宿主之后，`activation.json` 里那个 project 会被启动器改写成**装载形状**——`projects.<项目>` 那一格只剩 `state`／`artifact`／`sha256`／`packageRoot`／`receipt_id`／`activated_at`／`previous`，**`candidate` 键整个不在**，`receipt_id` 形如 `native-install-<sha256>`（12-29 现读：xiaoman 与 core 两格都是这一形状，`candidate` 键各 0）。碰到这一形状：
+
+- 判「跑的是哪一版」不走 `candidate`，只认两样——`loaded.packages` 里那个包的 artifact sha256（与 `projects.<项目>.sha256` 同一枚），加从那一格的 `packageRoot` 往下逐文件读内容（第三节的尺）。`native-install-` 前缀那串是装载号，不是 self-publish 回执，别拿它去对发布回执里的 `candidate`。
+- **`candidate` 为空不等于身份留底被删**：装载那一次把上一次 self-publish 的整格降级进了 `previous`（12-29 现读：`previous` 里 `candidate`、`changed_files`、`published_at`、`receipt_id`、`reason` 全在，而 `previous.packageRoot` 那枚 frozen 快照目录 `isdir` 为真）。⇒ 上面「判这次发布生效没」那三样里的第一样在这一档要改读 `previous`，不许因为 selection 里没 `candidate` 就写「身份留底没了」或「这一版没装」。
+
+**数某天的出站一律按 `queued_at`**：`messages` 里 `direction: outbound` 的行没有 `created_at`（12-29 现读：`direction`＝outbound 且 `created_at` 存在的行全库 0 行；取样三行带的都是 `queued_at`／`receipt_at`）。拿 `created_at` 圈那一天就数出 0——12-29 那一趟实测：这么数出 0，同一时窗改按 `queued_at` 数到 5（那两个数是那一趟的读数，本趟现读到的是形状本身）。出站时刻照日省那本同一口径：`receipt_at`；没有就用 `queued_at`。

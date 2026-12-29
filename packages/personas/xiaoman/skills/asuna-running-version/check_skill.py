@@ -7,6 +7,9 @@
 2. 判据齐全：八条判据（先看 loaded、缺 loaded ≠ 没装、比内容不比包 sha、主仓合了 ≠ 在跑、
    activation.json、diverged 的读法、脏工作区跳过快进、看工具表）加两条顺手（git 只读命令、
    import 到的是检出那份）的字面要点都在；
+2u. 12-29 新增第十二节（native-install 装载形状）：activation 里可能根本没有 `candidate` 键（receipt_id 形如 `native-install-<sha256>`），
+   那时判「跑的是哪一版」只认 loaded.packages 的 artifact sha256 与 packageRoot；`candidate` 为空不等于身份留底被删（旧枚降级进 `previous`、frozen 目录仍在盘）；
+   另钉一格「数某天的出站一律按 `queued_at`，outbound 行没有 `created_at`」。
 2b. 过渡关收纯新名（11-29 收口）：第一节标题与 frontmatter description 收成纯新名「重启」；旧并写「重启」（restart_from_program）回到正文或 description 才红（STALE_CLAIMS 一枚）。正向那两枚不合一、各咬各的：criterion_loaded_first_pure_new_name 钉第一节标题那一句是纯新名整字面，criterion_loaded_first 钉那行代码符号 src/asuna/restarts.py:restart_from_program 还在（程序对代码的说法没改，收了它我去代码里对不上东西）。
 3. 引用的代码位置不烂：正文反引号里形如 `src/asuna/restarts.py:SHOWN_HOURS`、`tools/asuna-launch.mjs:fastForwardCheckout`
    的锚点逐个查——文件在、且那个名字在文件里找得到（字节级读）。行号每次有人改那个文件就漂，
@@ -51,6 +54,8 @@ SECTIONS = [
     "## 九、顺手：git 事实怎么读",
     "## 十、怎么算查清楚了",
     "## 十一、技能里引用代码只写「文件＋名字」，不写行号",
+    # 12-29 加：native-install 装载形状那一节（activation 里根本没有 candidate 键）
+    "## 十二、native-install 装载形状",
 ]
 
 # 八条判据 + 两条顺手：每条查一个只有写全了才会出现的字面
@@ -101,6 +106,16 @@ CRITERIA = [
     ("pin_cross_beat_reread_phenomenon", "跨拍再读有效"),
     ("criterion_revert_not_in_audit", "不进 `audit_events`，只落 `activation.json`"),
     ("criterion_installed_at_only_previous", "`installed_at` 不在 `active.*` 块里，只在 `previous` 里"),
+    # 12-29 加（自我开发拍）：第十二节 native-install 装载形状七枚＋出站数法两枚。钉的是判据字面，不是数值；
+    # 拆整段只红这九枚＋SECTIONS 那一枚，拆里面单格各红各的。
+    ("criterion_native_install_no_candidate_key", "`candidate` 键整个不在"),
+    ("criterion_native_install_receipt_shape", "`native-install-<sha256>`"),
+    ("criterion_native_install_two_reads", "只认两样——`loaded.packages` 里那个包的 artifact sha256"),
+    ("criterion_native_install_not_self_publish_receipt", "不是 self-publish 回执"),
+    ("criterion_candidate_empty_not_identity_gone", "**`candidate` 为空不等于身份留底被删**"),
+    ("criterion_candidate_empty_read_previous", "第一样在这一档要改读 `previous`"),
+    ("criterion_outbound_count_by_queued", "**数某天的出站一律按 `queued_at`**"),
+    ("criterion_outbound_no_created_at", "的行没有 `created_at`"),
 ]
 
 # 过渡关收纯新名（11-29 收口）的旧形状：并写「新名」（旧代码名）写回正文或 frontmatter description 才红——

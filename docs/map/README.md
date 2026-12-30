@@ -430,6 +430,7 @@ The DSH plugin (JavaScript): the worker it starts, her sessions, the action brai
 - [`classify.js`](../../packages/cognition-core/src/classify.js) — The safety classifier's preset plugin (ADR-135 D9): a small tool-free session for each question, judging one text against the owner's policy (classifier.py), never speaking itself.
 - [`client.js`](../../packages/cognition-core/src/client.js) — The Web page's Asuna parts in DSH's browser client: the memory tab, the settings card, the two brains' thread, her tool rows, conversation marks and turn titles.
 - [`collab.js`](../../packages/cognition-core/src/collab.js) — The two brains' collaboration thread in her conversation (ADR-011 §7.1).
+- [`compaction-engine.js`](../../packages/cognition-core/src/compaction-engine.js) — DSH's basic compaction engine as the profile installs it: the patched copy (tools/dsh-inline), whose kept tail is counted in the model's own tokens.
 - [`compaction.js`](../../packages/cognition-core/src/compaction.js) — Character-brain compaction: DSH's basic engine with a Chinese role-play checkpoint.
 - [`context-delivery.js`](../../packages/cognition-core/src/context-delivery.js) — Per-turn context delivery for the character brain: of the whole context the worker prepares every turn, only what her session does not still show is sent.
 - [`contexts.js`](../../packages/cognition-core/src/contexts.js) — What the host adds to her requests that is deployment detail and not hers (ADR-108 A11).

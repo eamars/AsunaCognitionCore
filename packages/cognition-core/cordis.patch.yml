@@ -1,7 +1,8 @@
 - id: session-persistence-jsonl
   disabled: true
 # The projection cache from the profile's patched copy (tools/dsh-inline, src/projection-cache.js); its settings are
-# DSH's base row's.
+# DSH's base row's. The presets below mount the patched compaction engine the same way (src/compaction-engine.js): a row
+# naming a patched package itself would load DSH's released copy.
 - id: session-projection-cache
   disabled: true
 - id: spill-local
@@ -41,7 +42,7 @@
               toolResultPruner: true
             config:
               - id: compaction-basic
-                name: '@deepseek-ai/dsh-compaction-basic'
+                name: '@asuna/cognition-core/compaction-engine'
                 config:
                   # Compact at 75% of the window (ADR-011 §8): the ratio binds once the headroom
                   # beyond the request's own output reservation is small, and leaves room for one
@@ -82,7 +83,7 @@
               toolResultPruner: true
             config:
               - id: compaction-basic
-                name: '@deepseek-ai/dsh-compaction-basic'
+                name: '@asuna/cognition-core/compaction-engine'
                 config:
                   # The headroom holds this lane's own answer (32768) and the summary's thinking and text (65536).
                   thresholdRatio: 0.8
@@ -176,7 +177,7 @@
               toolResultPruner: true
             config:
               - id: compaction-basic
-                name: '@deepseek-ai/dsh-compaction-basic'
+                name: '@asuna/cognition-core/compaction-engine'
                 config:
                   # Compact at 75% of the window (ADR-011 §8): the ratio binds once the headroom
                   # beyond the request's own output reservation is small, and leaves room for one

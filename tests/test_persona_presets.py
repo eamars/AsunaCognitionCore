@@ -2,9 +2,11 @@
 
 A persona's compaction group must carry DSH's `/compact` command: the program condenses a quiet group through it, and
 without it the attempt answers `no_compact_command`. Each DSH plugin a preset mounts must be a peer dependency of its
-package, so installing the persona brings it.
+package, so installing the persona brings it. No row of any bundle names a DSH package Asuna patches (tools/dsh-inline):
+DSH's loader answers such a name with its released copy, so the patch would be installed and never run (ADR-114 §11).
 """
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PRESETS = sorted([*ROOT.glob('packages/personas/*/cordis.patch.yml'), *ROOT.glob('tests/fixtures/personas/*/cordis.patch.yml')])
+BUNDLES = sorted([*PRESETS, *ROOT.glob('packages/cognition-core/cordis.patch.yml'), *ROOT.glob('packages/channels/*/cordis.patch.yml')])
 
 
 def plugins(node):
@@ -54,3 +57,20 @@ def test_every_dsh_plugin_a_preset_mounts_is_declared(patch):
             if row['name'].startswith('@deepseek-ai/')}
     declared = set((json.loads((patch.parent / 'package.json').read_text(encoding='utf-8')).get('peerDependencies') or {}))
     assert used <= declared, '%s: declare %s in peerDependencies' % (patch.parent / 'package.json', sorted(used - declared))
+
+
+def patched_packages():
+    """The host packages `tools/build_dsh_inline.mjs` builds from the fork, read from its own list."""
+    text = (ROOT / 'tools/build_dsh_inline.mjs').read_text(encoding='utf-8')
+    return {'@deepseek-ai/' + name for name in re.findall(r"\['(dsh-[a-z-]+)', 'packages/", text)}
+
+
+@pytest.mark.parametrize('patch', BUNDLES, ids=lambda p: p.parent.name)
+def test_no_row_names_a_patched_dsh_package(patch):
+    patched = patched_packages()
+    assert '@deepseek-ai/dsh-compaction-basic' in patched, 'the list of patched packages was not found in the builder'
+    rows = list(plugins(yaml.safe_load(patch.read_text(encoding='utf-8').replace('!!js ', ''))))
+    assert rows, '%s mounts nothing' % patch
+    named = sorted({row['name'] for row in rows} & patched)
+    assert not named, ('%s names %s: DSH loads its released copy for that name; mount it through a module of the core '
+                       '(packages/cognition-core/src/compaction-engine.js)' % (patch, named))

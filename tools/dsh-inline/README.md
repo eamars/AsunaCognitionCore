@@ -18,7 +18,9 @@ ones; the core does not start without them (`DSH_PATCHES_NOT_INSTALLED`):
   (`packages/cognition-core/src/compaction.js`, `compactTurnEnd`). Without it nothing is compacted at a turn's end;
   DSH's in-turn compaction works either way. With no options it behaves as the released package. And the recent
   history a compaction inside a turn keeps (`retainRatio`, `retainTokens`) is counted in the model's own tokens, the
-  unit its threshold is checked in, not in DSH's estimate of them. It also has the `frameCheckpoint` hook, the
+  unit its threshold is checked in, not in DSH's estimate of them. The action, summary and recovery presets mount it
+  through `@asuna/cognition-core/compaction-engine`, for the same reason as the projection cache; a preset row that
+  names a patched package itself fails `tests/test_persona_presets.py`. It also has the `frameCheckpoint` hook, the
   checkpoint message's content, which her engine overrides to send the headed summary alone (ICD CMP-7). Its DSH
   dependencies are peers, so the profile's copy uses DSH's own.
 

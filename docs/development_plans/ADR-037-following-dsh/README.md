@@ -562,3 +562,7 @@ The rollback stays ready (`dsh040_rollback.sh`, the saved packages and stores) u
 upgrade's worktree is removed. This run is closed.
 
 Group names that begin with a broken character in the sidebar are older than this upgrade (first written 2026-10-05).
+
+Found 2026-12-31, from the fifth run on: a preset row that names a patched package loads DSH's released copy, so her action
+brain had run without the kept-tail fix since 0.2.3-alpha.3. P3 fixed the projection cache alone. ADR-114 §11 has the
+cause, the fix and the check that fails on such a row. The three compactions in the job above were its sign, read as normal.

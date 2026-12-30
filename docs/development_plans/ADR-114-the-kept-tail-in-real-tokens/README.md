@@ -210,3 +210,49 @@ slot Xiaoman gives. Then, from the live Host:
 
 - Pushed `asuna/0.2.1-rc.2-realtail` to the fork at his word (2026-11-01 00:44); the fork's next upgrade is his, by
   another agent.
+
+## 11. Installed and not run (2026-12-31)
+
+The owner, 2026-12-31: "I have seem multiple compactions with very small compaction ratios under your agent line for her
+action brain and that doesn't seem normal." And, on the fix below: "Yes please, build it and land it when she's free".
+
+**What happened.** Since DSH 0.2.3-alpha.3 (landed 2026-11-30, 18:45) her action brain ran DSH's released engine, which
+has no D1. From `asuna-cache-readout compactions --brain action`, read 2026-12-31 11:11:
+
+| | 11-09 to 11-30 | 12-01 to 12-31 |
+|---|---|---|
+| Compactions | 71 | 152 |
+| Next request after one, mean (range) | 95k (84k to 113k) | 166k (122k to 201k) |
+| Within 5 minutes of the one before | 3 | 102 |
+| Failed | 2 | 14 |
+
+Replayed through DSH's own meter: the 18 compactions of 12-29 to 12-31 in five sessions kept 74,723 to 83,939
+*estimated* tokens, never under the 73,400 of the released rule; 12 of 11-20 to 11-23 kept 34,369 to 57,147, as D1 does.
+
+**Root cause.** The patched engine is installed in the profile, and a preset row that names `@deepseek-ai/dsh-compaction-basic`
+no longer reaches it. Before, a row loaded the nearest package of its name from the profile; since then DSH's own bundle,
+which declares the package and comes first, decides the copy for every row of that name (DSH's upgrade guide
+`bundle-row-package-selection`). An import made by one of our modules still resolves in the profile, so her character brain,
+whose engine extends the patched one in `compaction.js`, kept D1 and the turn-end compaction. The rule was found on
+2026-12-14 for the projection cache (ADR-037, P3) and only that package was fixed. The class: **a row that names a package
+we patch.** Of the four patched packages only the engine was still named by a row, in three presets: action, summary and
+recovery. Not the same cause as 11-05 to 11-08, when the fork's new branch did not have the patch yet (CMP-6 guards that).
+
+**Fix.** The three rows name `@asuna/cognition-core/compaction-engine`, a module that re-exports the engine from the
+profile, as `projection-cache` does. No setting changes. `tests/test_persona_presets.py` fails when a row of any bundle
+names a package `tools/build_dsh_inline.mjs` patches (seen failing on the old row).
+
+**Staged** on an isolated profile: a stub model reporting twice DSH's estimate, a 128,000 window, one job of 50 steps that
+write and read 7,000-character files.
+
+| The rows name | Compactions | Next request after one |
+|---|---|---|
+| DSH's package | 12 | 87k to 90k (it compacts at 96k) |
+| the core's module | 4 | 50k |
+
+A load trace showed the module and the profile's engine loaded. The first staged run of the fix showed no change, because
+the staging borrowed the main checkout's `node_modules`: DSH reads a bundle's rows from the installation, whose
+`@asuna/cognition-core` is a link to that checkout's package, so it still composed the old rows. A staging of a changed
+`cordis.patch.yml` needs its own `npm ci`, and `--dump-config` says what DSH composed.
+
+**To check after the landing:** her action brain's first compactions land near 95k, with none in the next few steps.

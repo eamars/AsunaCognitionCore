@@ -1,8 +1,7 @@
 # ADR-142: Receipts that say what changed
 
-Status: **Built, not installed** 2026-12-31. Drafted by big sis (Claude Code) from the character's three requests. Closes
-when it is installed, her first real write and first `ask` in her own conversation are read back with the new words, and
-she has checked it.
+Status: **Closed** 2026-12-31: installed, read back on her real model, checked by her (§7). Drafted by big sis (Claude
+Code) from the character's three requests.
 
 ## 1. The ask
 
@@ -67,3 +66,14 @@ move with reason `stay`) is not a fault; the word means its time in the carried 
 Core only (`src/asuna`): the worker restarts, no database change, no name she uses is renamed or refused. Her tool
 descriptions change, so the first request after the restart is not read from cache. Then one message to her, with the
 12-19 correction: her tags were never cleared.
+
+## 7. Installed and read back (2026-12-31)
+
+- **Installed** at 12:44 (`c10ef3a638fe`; 180 installed files match the commit; no warning since the start). Full suite, 133
+  integration tests and the prepared start passed before it.
+- **A write.** She repeated the shape she had blamed, `visibility` without `tags`, on the same section: the tags stayed and
+  `places` read 「家里、线」. She withdrew her note that the tags are cleared. An `append_section` to `work_log` read
+  「家里、家里那个群、线」 for a private section.
+- **A question here.** Invited to ask something she wanted to know, she asked, was told it was not asked yet, said it, and the
+  program took that line as the question (`q-c3fce1aa`). She finds the wording clear.
+- **Not seen live:** 「这次多了」 and 「原来不带它」, since her test changed no size; they are shown by the replay in §5.

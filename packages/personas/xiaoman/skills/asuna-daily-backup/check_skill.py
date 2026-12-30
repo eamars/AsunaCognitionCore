@@ -92,6 +92,9 @@ BODY_PINS = [
     # 12-29 加：第三节新格「每日驱动定式」两枚
     ('pin_driver_one_log_per_step', '每步日志一枚一名'),
     ('pin_driver_nas_host_bare_handoff_file', 'NAS 地址单独裸落一枚'),
+    # 12-30 加：第三节新写的两行各一枚钉（① smbclient 入口名；② 取证枚统一命名＋旧样不追溯，合并一枚不硬拆）；照 BODY_PINS 现成整本扫词体例，不为这两格新开节内定位——局限同 12-06 那条：整本扫词不认节，挪段不红
+    ('pin_smbclient_entry_is_open_file', '读远端文件的入口是 `smbclient.open_file`，没有 `smbclient.open`'),
+    ('pin_gate_evidence_log_unified_name_no_backfill', '并入统一命名 `_bkMMDD_gate_log.txt`，旧样不追溯改名'),
 ]
 SCRIPT_PINS = {
     "backup_push.py": ["require_lan_host", "--verify-only", "SMB 读回"],

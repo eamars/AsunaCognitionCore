@@ -62,6 +62,7 @@ scene_kinds: [home]
 - 第 3 步的 `--pylibs` 默认是当前目录下的 `pylibs`（装着 `smbprotocol`、`pyspnego`）；包数和版本现读，不抄旧值。
 - **沙箱 Python 字符串里 `/task/…` 字面不重写（12-06 定；由上面 `--pylibs` 那一格扩出来的通则）**：`/task` 只有站在 argv 位才被程序换成任务工作区，写进 Python 字符串它就不换——派活纸与脚本里凡出现 `/task/…` 字面，在沙箱 Python 字符串里都不作数。推论两条：判存在性一律 argv 传绝对根路径再判（当拍再验 12-06：沙箱一发里 `os.path.isdir('/task')` 印 False，同一发 `os.getcwd()` 印的正是任务工作区本身；「`/task/pylibs` 判 False 不等于目录没了」是这条通则的 pylibs 实例，判依赖目录在不在按这两条来）；列目录用相对 glob，别拿 `glob.glob(r'/task/_bk*')` 这种绝对字面（12-03 那趟它三发全空，改相对 glob 才找到当时那几枚 `_bk*`）。同一族（12-26 实测）：**占位符（`{CWD}`／`{NAS}` 这一族）只在整参数等于它时才被替换**，拼进路径中段就原样传下去——同一趟 `--snapshot "{CWD}\xxx.jsonl"` 得 FileNotFoundError，而同一趟 `--out "{CWD}"` 正常。派活纸与驱动统一写成「要么整参数、要么直接给相对文件名」两选一，别写中段拼接。驱动里再加一道闸：**参数里残留占位符字面就拒跑（非零退出）**，别让脚本先打 Mongo／SMB 再撞墙——撞在导出之后等于先烧掉一趟只读。
 - **NAS/SMB 读文件别用 `iter(lambda: smb_file.read(n), b"")` 这类每轮重开句柄的迭代器——SMB 上它永不为空、会跑到超时（12-21 实测：备份腿自写的删前取证探针 `_bk1221_pre_delete.py` 第一版这么写，挂满 600 s 被停、rc 缺失也没落日志——驱动只在结束时写日志；纯只读期间零写入零删除，事后现读本机 12-18 与 NAS 12-12 都在）。改法：一次 read 到底，或按已知 size 循环带字节数上限退出。**凭据：12-21 备份腿 `task-640e8046f093b93c0f6e0b6a86136635` 自报段（`_bk1221_report.md` 第十节第 7 条，本趟现读）与流水 seq 2783。
+- **`smbclient` 读远端文件的入口是 `smbclient.open_file`，没有 `smbclient.open`**（12-30 实测：拿 `smbclient.open` 当 opener 报 `AttributeError: module 'smbclient' has no attribute 'open'`，只读探针当场栽过一发）。本趟复算（在 12-30 那批 `pylibs` 里 import 后逐项 `hasattr`）：`open` False、`open_file` True，`read`／`write` 同样不存在；真有的名字是 `open_file`／`stat`／`lstat`／`listdir`／`scandir`／`remove`／`rename`／`mkdir`／`register_session`——随书的 `backup_push.py` 与 `backup_retain.py` 用的正是这一族，别顺手写 `smbclient.open` 或 `smbclient.read`。
 
 **NAS stat 字段口径（12-28 实测 AttributeError）**
 
@@ -72,7 +73,7 @@ scene_kinds: [home]
 
 **每日驱动定式（12-25 实测两对日志撞名覆盖）**
 
-1. **每步日志一枚一名**：push／push 复核／retain 只读清单／retain 带 `--do` 各用自己的文件名，别按脚本名同名复用——同一趟两个进程写同名文件，就是后跑的覆盖先跑的。现成名字：push 落 `_bkMMDD_push_log.txt`，复核落 `_bkMMDD_push_verify_log.txt`，retain 不带 `--do` 落 `_retain_dry_log` 家族、带 `--do` 那趟另落一枚。凭据：12-25 那趟两对撞名覆盖过。
+1. **每步日志一枚一名**：push／push 复核／retain 只读清单／retain 带 `--do` 各用自己的文件名，别按脚本名同名复用——同一趟两个进程写同名文件，就是后跑的覆盖先跑的。现成名字：push 落 `_bkMMDD_push_log.txt`，复核落 `_bkMMDD_push_verify_log.txt`，retain 不带 `--do` 落 `_retain_dry_log` 家族、带 `--do` 那趟另落一枚。凭据：12-25 那趟两对撞名覆盖过。12-30 起这一家再收一类：**只读取证枚（占位符闸这一类——跑一遍闸、把判定与 stdout 落盘）并入统一命名 `_bkMMDD_gate_log.txt`，旧样不追溯改名**（盘上 12-30 那枚 `_bk1230_gate_proof.txt`＝401 B／6 行的占位符闸存证，是定名之前的旧样，留着不动；新的取证枚一律走 `gate_log` 这个名字，别再自造 `_gate_proof` 这一族后缀）。
 2. **NAS 地址单独裸落一枚 `_bkMMDD_nas_host.txt`**：第 3 步之前把当次 `--nas-host` 的值单独落一份（内容＝裸那一枚私网 IPv4，不带 UNC、不带标签），供本趟各进程与下一趟现取（第一节「NAS 主机地址从哪读」首选就是它）。别只靠日志里的 UNC 行——那一行在 `--verify-only` 与 retain 的日志里都没有，而 12-28 那趟连写入日志都只剩占位符。
 
 **删除段的报法（11-23 定，替掉派活纸上「被删 sidecar 的 sha 当场抓」那种前提不成立的说法）**

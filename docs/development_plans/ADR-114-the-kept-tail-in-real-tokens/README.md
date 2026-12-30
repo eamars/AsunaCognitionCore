@@ -255,4 +255,13 @@ the staging borrowed the main checkout's `node_modules`: DSH reads a bundle's ro
 `@asuna/cognition-core` is a link to that checkout's package, so it still composed the old rows. A staging of a changed
 `cordis.patch.yml` needs its own `npm ci`, and `--dump-config` says what DSH composed.
 
-**To check after the landing:** her action brain's first compactions land near 95k, with none in the next few steps.
+**Installed** 2026-12-31 11:40 (`89ce5fca0726`; 180 installed files match the commit, first start, no fallback).
+
+**Read on her real model.** Her action brain's first compaction after it, 11:56, in her own check of the install: from 192k
+to a next request of 100k, with 41,777 estimated tokens kept (D1's budget for it is 40,983; the released rule's is 73,400).
+The job went on for 11 steps, to 118k, and ended without another. One compaction, in the range of November's (84k to
+113k), where December's landed at 122k or more: closed on it. `asuna-cache-readout compactions --brain action` shows a
+return of the fault as a next request far above 100k.
+
+A rollback of DSH 0.4.0 by a plain `git revert` of its range conflicted in ADR-037's page, written on since the landing; the
+coding agent's rollback script now takes the range back without the ADR pages (rehearsed on a copy: 36 files, this fix kept).

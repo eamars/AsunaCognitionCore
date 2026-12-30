@@ -49,7 +49,10 @@ SCOPE_WORDS = '程序的开头说明、persona、voice、self、core'
 ROOM_LINE = '这节约 %s。%s'
 ROOM_PAIR, ROOM_LEFT, ROOM_OVER, ROOM_SEPARATOR = '%s %s（%s）', '剩 %s', '超 %s', '｜'
 ROOM_NOWHERE = '带它的地方：无'
-ROOM_FREED = '（原本带在 %d 处，每处腾出约 %s token）'    # her ask (2026-10-25): what a let_go freed, not only where it is now
+# What this write changed in each place: her asks (what a let_go freed, 2026-10-25; what a rewrite took, 2026-12-29).
+ROOM_MORE, ROOM_LESS, ROOM_STARTS, ROOM_STOPS = '，这次多了 %s', '，这次少了 %s', '，原来不带它', '。不再带它：%s'
+ROOM_FREED = '%s（腾出 %s）'
+READ_NOWHERE = '没有一处读得到'    # a visibility and place tags that exclude each other
 TIER_LINE = '这一节的真带是 %s；你写的 when_shown 是 %s'      # her inject, by the name she is shown
 TIER_LAST = '上一次挪档：%s · %s · %s'
 TIER_NONE = '挪档史：无记录'
@@ -249,23 +252,38 @@ def carrying(store, persona, slug, sid, laid=None):
     return [pair for pair in ordered(laid) if any(s['sid'] == sid for s in laid[pair][0][slug])]
 
 
-def room_line(store, persona, slug, section, was=0):
+def readers(config, section):
+    """Where a section can be read, in her words: the pairs its visibility and its `place:` tags admit, carried or not."""
+    alone = {'sections': [{**section, 'inject': 'always'}]}
+    return '、'.join(PAIR_WORDS[pair] for pair in ordered(pairs(config))
+                    if sections(alone, pair[1], pair[0])) or READ_NOWHERE
+
+
+def room_line(store, persona, slug, section, before=None):
     """What a write to her identity, or a let_go, returns: the section's weight and, for each pair that carries it, the
-    room left (or how far over), from the number the gate uses; None when nothing bounds it. `was`: how many pairs
-    carried it before a let_go, so a section carried nowhere now says what it freed."""
+    room left (or how far over), from the number the gate uses; None when nothing bounds it. `before` (`laid_out` before
+    the change): what the change added to or took from each pair, which pairs carry the section that did not, and which
+    no longer do."""
     ceiling = limit(store, persona)
     if not ceiling or slug not in IDENTITY or not section:
         return None
     laid = laid_out(store, persona)
+    held = carrying(store, persona, slug, section['sid'], before) if before else []
+    here = carrying(store, persona, slug, section['sid'], laid)
     parts = []
-    for pair in carrying(store, persona, slug, section['sid'], laid):
+    for pair in here:
         size = laid[pair][1]
         left = ceiling - size
-        parts.append(ROOM_PAIR % (PAIR_WORDS[pair], number(size),
-                                  (ROOM_LEFT if left >= 0 else ROOM_OVER) % number(abs(left))))
-    heavy = number(weight(slug, section))
-    nowhere = ROOM_NOWHERE + (ROOM_FREED % (was, heavy) if was else '')
-    return ROOM_LINE % (heavy, ROOM_SEPARATOR.join(parts) or nowhere)
+        said = (ROOM_LEFT if left >= 0 else ROOM_OVER) % number(abs(left))
+        if before:
+            change = size - before[pair][1]
+            said += (ROOM_MORE if change > 0 else ROOM_LESS) % number(abs(change)) if change else ''
+            said += ROOM_STARTS if pair not in held else ''
+        parts.append(ROOM_PAIR % (PAIR_WORDS[pair], number(size), said))
+    gone = [ROOM_FREED % (PAIR_WORDS[pair], number(before[pair][1] - laid[pair][1]))
+            for pair in held if pair not in here]
+    return (ROOM_LINE % (number(weight(slug, section)), ROOM_SEPARATOR.join(parts) or ROOM_NOWHERE)
+            + (ROOM_STOPS % ROOM_SEPARATOR.join(gone) if gone else ''))
 
 
 def room_word(size, ceiling):

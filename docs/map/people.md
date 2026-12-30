@@ -416,6 +416,7 @@ Her questions (ADR-061): one question, or a problem report, to one or more of he
 - def `until`
 - def `developer_place` — The home line of the agent that changes her program: a home route marked `developer`, else the route named `claude-code` (the route for Claude Code).
 - def `record` — The question as asked (idempotent by its id).
+- def `asked_note` — What an ask returns, by where it went: only a question that has left says so.
 - def `ask_in_group` — Her reply's question in this group, opened like any other (idempotent per turn).
 - def `wants_look` — Whether this person's unaddressed line gets her a look: a question of hers here waits, within LOOK_MINUTES of being asked, and this person has not had a look for it yet.
 - def `told_many` — Many questions the program closed at once, in one line: how many, and how each lot ended.

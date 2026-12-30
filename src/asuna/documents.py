@@ -201,7 +201,7 @@ def _checked_tags(tags):
     for tag in tags:
         if str(tag).startswith(PLACE_TAG) and str(tag)[len(PLACE_TAG):] not in PLACES:
             raise DocumentError('DOC_TAGS_INVALID', '「%s」不是地方：place: 后面只能写 %s（home 家里、peer 旧居那类桥接线、'
-                                'group 群里、dm 别人的私聊）；不写 place: 就是到处都带' % (tag, '、'.join(PLACES)))
+                                'group 群里、dm 别人的私聊）；不写 place: 就是 visibility 让读的地方都带' % (tag, '、'.join(PLACES)))
     return tags
 
 

@@ -279,9 +279,10 @@ WRITE_GROUP_NOTES = ('记这个群的笔记（doc 写 group_notes），do 选一
 WRITE_OWN_DOCS = ('写你自己的文档（doc 写文档名：persona、voice、self、core、work_log，或你自己建的名字），do 选一样：'
                   'replace_section 你想重写一节；append_section 你想加新的一节；set_tags 你想改一节的 visibility、when_shown 或 tags；'
                   'adopt_seed 你想接收人格包里更新的种子；let_go 你想把一节放下一层。正文写在 content。'
-                  'visibility：public 你在每个对话里都读得到，owner_private（默认）只在家里。'
+                  'visibility：public 你在每个对话里都读得到，外面的群和别人的私聊也算；owner_private 只在家里（家里那个群和线也算）；'
+                  '加一节时不写它：self 和 core 是 public，别的是 owner_private。'
                   '每次随身带的（开头的说明、persona、voice、self、core）每处合起来有上限：不常用的改成 on_demand（recall 还读得到）；'
-                  '只在某类对话用的，tags 加 place:group、place:home、place:peer 或 place:dm。写发生过的事。')
+                  '只在某类对话用的，tags 加 place:home、place:group（每个群，外面的也算）、place:peer 或 place:dm。写发生过的事。')
 PLAN_LINE = 'create 时可以写 place：你想到点在那条线里醒来，之后在那条线里看和改。'
 # ADR-135 landing 9: what a home turn reaches in her other conversations.
 PLAN_ELSEWHERE = 'cancel 也能取消别的对话里的计划：plan_id 照抄它的。'
@@ -546,7 +547,7 @@ TOOLS = {
     'ask': {
         'description': ('问人或报问题，do 选一样：ask 你想问一个问题，或报一个问题（to 写问谁，可同时问几处；patience 写等多久，'
                          '不写是一小时）；read 你想看一个问题的回答，或只写 to 看以前问那处怎样；close 你决定这个问题到此为止'
-                         '（took 写得到了什么）。问了谁、谁答了、多久，都记着。问别的对话时，那边的你会带着 question 醒来。'
+                         '（took 写得到了什么）。问了谁、谁答了、多久，都记着。问别的对话时，那边的你会带着 question 醒来；问这里时，由你自己在这一次里说出来。'
                          '拍板的事（权限、花钱、开哪条道）问主人。'),
         'parameters': {'op': _s('做哪一样（不写时：有 question 是 ask，有 took 是 close，否则 read）',
                                 enum=['ask', 'read', 'close']),
@@ -2982,7 +2983,7 @@ class RoleTools:
             if named:
                 item = {**item, 'sid': named['sid']}
         mutation_id = f"{ep['_id']}:write:{call_id}"
-        from . import memory_tiers
+        from . import carried, memory_tiers
         item.pop('anchor', None)                 # the line an item rests on is set by the program and never by her
         for field, allowed in (('nature', memory_tiers.NATURES), ('from', memory_tiers.SOURCES)):
             if item.get(field) is not None and item[field] not in allowed and field not in self.flagged:
@@ -3046,6 +3047,8 @@ class RoleTools:
         for error in docs.problems(slug, item, body, budget=gate):
             self._found(words(error), code_of(error))
         self.checkpoint()
+        had = next((s for s in (before or {}).get('sections') or [] if s['sid'] == item.get('sid')), None)
+        laid = carried.laid_out(self.store, ep['persona']) if had and slug in carried.IDENTITY else None
         revision = docs.apply(slug, item, body, base_revision_id=base, author='character', mutation_id=mutation_id,
                               budget=gate)
         result = {'doc': slug, 'op': item['op'], 'revision_id': revision['_id'], 'sid': item.get('sid'),
@@ -3072,10 +3075,13 @@ class RoleTools:
             result['sid'] = sections[-1]['sid']          # the new section's sid, for a later replace or set_tags
         written = next((s for s in sections if s['sid'] == result['sid']), None) if result['sid'] else None
         if written:
-            # What the section is now, tags included: she checks a place tag took, not just that the write did.
-            result['now'] = {'visibility': written['visibility'], 'inject': written['inject'], 'tags': written.get('tags') or [],
-                             'places': visibility.section_places(written) or '到处都带'}
-            self._carried_lines(ep, slug, written, result)
+            # What the section is now, tags included: she checks a place tag took, not just that the write did; and what
+            # this write changed of that, as it was before.
+            result['now'] = self._seen_as(slug, written)
+            was = self._seen_as(slug, had) if had else {}
+            if any(was[field] != result['now'][field] for field in was):
+                result['was'] = {field: value for field, value in was.items() if value != result['now'][field]}
+            self._carried_lines(ep, slug, written, result, laid)
             from . import key_words
             tags = key_words.tag_keys(item.get('tags'))
             if tags:
@@ -3190,11 +3196,18 @@ class RoleTools:
             note += '；' + self.SOURCE_NOT_A_FACT
         return {**item, 'from': hers}, note
 
-    def _carried_lines(self, ep, slug, section, result, was=0):
-        """ADR-096: a write to her identity, or a let_go, says the section's weight and each place's room, in exact
-        numbers; a section whose `inject` and tier differ says both."""
+    def _seen_as(self, slug, section):
+        """A section's tags and where it can be read. A group's notes are read in that group only, whatever their tags."""
         from . import carried
-        room = carried.room_line(self.store, ep['persona'], slug, section, was)
+        return {'visibility': section['visibility'], 'inject': section['inject'], 'tags': section.get('tags') or [],
+                **({} if slug.startswith('group:') else {'places': carried.readers(self.store.config, section)})}
+
+    def _carried_lines(self, ep, slug, section, result, before=None):
+        """ADR-096: a write to her identity, or a let_go, says the section's weight, each place's room and what the change
+        did to it (`before`: `carried.laid_out` before it), in exact numbers; a section whose `inject` and tier differ
+        says both."""
+        from . import carried
+        room = carried.room_line(self.store, ep['persona'], slug, section, before)
         if room:
             result['room'] = room
         tier = carried.tier_line(self.store, ep['persona'], slug, section)
@@ -3212,11 +3225,11 @@ class RoleTools:
         sid = found['sid']
         tiers = memory_tiers.Tiers(self.store, ep['persona'])
         from . import carried
-        was = len(carried.carrying(self.store, ep['persona'], slug, sid)) if slug in carried.IDENTITY else 0
+        before = carried.laid_out(self.store, ep['persona']) if slug in carried.IDENTITY else None
         move = tiers.let_go(slug, sid, scene_id=ep['scene_id'])
         result = {'doc': slug, 'op': 'let_go', 'sid': sid,
                   'note': memory_tiers.told(move) if move else '它已经收着了，再放就没有更下面的地方了；什么都没改。'}
-        self._carried_lines(ep, slug, found, result, was)
+        self._carried_lines(ep, slug, found, result, before)
         return result
 
     def tool_understand_person(self, ep, call_id, args):
@@ -3967,7 +3980,7 @@ class RoleTools:
                     source['task'] = task['_id']
             row = questions.record(self.store, ep, qid, text, patience, sources)
         return {'id': qid, 'to': [questions.place_words(source) for source in row['sources']],
-                'note': questions.ASKED}, False
+                'note': questions.asked_note(row['sources'])}, False
 
     def tool_ask_read(self, ep, call_id, args):
         from . import questions

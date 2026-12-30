@@ -66,6 +66,8 @@ BLOCK_NOTE = ('你问出去的问题，还没结束的：每处问在哪、到�
               '每处都答了或过了耐心，程序就收掉，在每个对话里说一次收成了什么；要写你自己的结论，照常 close 写 took。')
 BRIEF = '这是一个问题：查清楚，在报告里回答。\n%s'
 ASKED = '问出去了：答了没有、到几点不等，看你问过的问题；回答用 ask 的 read 读，问完用 close 结束。'
+# Asked where she is: nothing is sent for her, the question is her own line there (`_question_line`).
+ASKED_HERE = '这里的还没问出去，要你自己说出来：你这一次在这里说的第一句，程序记成这个问题；这一次没说，就记成没问。'
 # How the program closed it, by what came of its places (state_of before closing).
 CLOSED_TOOK = {'answered': '程序收的：都有了结果，有回答', 'unanswered': '程序收的：没有回答',
                'open': '程序收的：问出去一周了还没回音'}
@@ -202,6 +204,14 @@ def record(store, ep, qid, text, patience, sources):
     store.audit(qid, 'question.asked', {'question': qid, 'places': len(sources), 'chars': len(text),
                                         'patience': patience}, row['scope_key'])
     return row
+
+
+def asked_note(sources):
+    """What an ask returns, by where it went: only a question that has left says so."""
+    here = any(source['kind'] == 'here' for source in sources)
+    if not here:
+        return ASKED
+    return ASKED_HERE if len(sources) == 1 else ASKED_HERE + '别处的' + ASKED
 
 
 # ── a question in a group (ADR-061 step 2): a reply with wait=question ──

@@ -472,8 +472,8 @@ her plans, her journal and her open items intact. The first notice after it gave
 copies the compaction took were no longer counted as in view), so 0.3.0's surface leaves out what a compaction
 shadows.
 
-The rollback stays ready (her previous patched packages saved, `dsh030_rollback.sh`) until the owner accepts the
-upgrade; the staging worktree, its demo database and the upgrade's worktree are removed. This run is closed.
+The staging worktree, its demo database and the upgrade's worktree are removed; the saved packages and
+`dsh030_rollback.sh` went with the owner's acceptance of 0.4.0 (2026-12-31). This run is closed.
 
 ## Seventh run (0.4.0-rc.1, 2026-12-28)
 
@@ -558,8 +558,8 @@ profile (it is refused in `persistence.js`, unlike the other three).
 
 Computer use stays off; the owner takes it up in the next ADR (2026-12-29).
 
-The rollback stays ready (`dsh040_rollback.sh`, the saved packages and stores) until the owner accepts the upgrade; the
-upgrade's worktree is removed. This run is closed.
+**Accepted by the owner 2026-12-31:** the saved packages and stores and `dsh040_rollback.sh` are deleted, and there is no way
+back to 0.3.0 kept. The upgrade's worktree is removed. This run is closed.
 
 Group names that begin with a broken character in the sidebar are older than this upgrade (first written 2026-10-05).
 
